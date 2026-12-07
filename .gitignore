@@ -28,3 +28,6 @@ FINAL-QA-*.md
 FIX-*.md
 QA-*.md
 REMOVE-*.md
+
+# QA screenshots
+qa/shots/
