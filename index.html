@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDFNOVA — Your PDFs. Handled Beautifully.</title>
+<meta name="description" content="Free, private, browser-based PDF tools. Merge, split, rotate and compress PDFs — no uploads, no accounts.">
+<script>
+/* Apply saved/system theme before first paint to avoid flash */
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('pdfnova-theme'); } catch (e) {}
+  if (t !== 'light' && t !== 'dark') {
+    t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ BOOT / LOADING ============ -->
+<div id="boot" class="boot">
+  <div class="boot-card">
+    <div class="boot-mark">PDFNOVA</div>
+    <div class="boot-bar"><div id="boot-fill"></div></div>
+    <pre id="boot-log"></pre>
+  </div>
+</div>
+
+<!-- ============ NAV ============ -->
+<header class="nav">
+  <div class="nav-inner">
+    <a href="#/" class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+      </span>
+      PDFNOVA
+    </a>
+    <nav class="nav-links" aria-label="Tools">
+      <a href="#/" data-route="home" class="nav-link active">Home</a>
+      <a href="#/merge" data-route="merge" class="nav-link">Merge</a>
+      <a href="#/split" data-route="split" class="nav-link">Split</a>
+      <a href="#/rotate" data-route="rotate" class="nav-link">Rotate</a>
+      <a href="#/compress" data-route="compress" class="nav-link">Compress</a>
+      <a href="#/imgpdf" data-route="imgpdf" class="nav-link">Image to PDF</a>
+    </nav>
+    <button id="theme-toggle" class="theme-toggle" type="button"
+            aria-label="Switch to dark mode" title="Toggle theme">
+      <span class="toggle-track">
+        <span class="toggle-thumb"></span>
+        <svg class="toggle-icon toggle-sun" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="7" y2="7"/><line x1="17" y1="17" x2="19.1" y2="19.1"/><line x1="4.9" y1="19.1" x2="7" y2="17"/><line x1="17" y1="7" x2="19.1" y2="4.9"/></svg>
+        <svg class="toggle-icon toggle-moon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </span>
+    </button>
+    <a href="#/merge" class="btn btn-primary btn-sm nav-cta">Get started</a>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- ============ HOME ============ -->
+  <section id="page-home" class="page active">
+
+    <!-- Hero -->
+    <div class="hero">
+      <p class="eyebrow">Free · Private · In your browser</p>
+      <h1 class="hero-title">Your PDFs.<br><em>Handled Beautifully.</em></h1>
+      <p class="hero-sub">
+        Merge, split, rotate and compress PDF files in seconds.
+        Everything runs locally on your device — your documents never leave your hands.
+      </p>
+      <div class="hero-actions">
+        <a href="#/merge" class="btn btn-primary">Merge PDFs</a>
+        <a href="#tools" class="btn btn-ghost">Explore tools</a>
+      </div>
+      <p class="hero-note">No sign-up · No uploads · No watermarks</p>
+    </div>
+
+    <!-- Upload -->
+    <div class="upload-card">
+      <div id="quick-drop" class="dropzone">
+        <div class="dropzone-icon">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <p class="dropzone-title">Drag &amp; drop your PDF here</p>
+        <p class="dropzone-sub">or <span class="dropzone-link">browse your files</span> — processed instantly, never uploaded</p>
+        <input type="file" id="quick-input" accept="application/pdf" multiple hidden>
+      </div>
+      <p id="quick-status" class="upload-status">Ready when you are.</p>
+    </div>
+
+    <!-- Popular tools -->
+    <div class="section-head" id="tools">
+      <p class="eyebrow">Popular tools</p>
+      <h2 class="section-title">Everything you need,<br>nothing you don't.</h2>
+    </div>
+
+    <div class="tool-grid">
+      <a href="#/merge" class="tool-card">
+        <div class="tool-icon icon-merge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        </div>
+        <h3>Merge PDF</h3>
+        <p>Combine multiple PDFs into one clean document, in the order you choose.</p>
+        <span class="tool-arrow">Open tool →</span>
+      </a>
+
+      <a href="#/split" class="tool-card">
+        <div class="tool-icon icon-split">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+        </div>
+        <h3>Split PDF</h3>
+        <p>Extract a page range or split every page into its own file.</p>
+        <span class="tool-arrow">Open tool →</span>
+      </a>
+
+      <a href="#/rotate" class="tool-card">
+        <div class="tool-icon icon-rotate">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </div>
+        <h3>Rotate PDF</h3>
+        <p>Fix sideways scans — rotate all pages or pick the ones you need.</p>
+        <span class="tool-arrow">Open tool →</span>
+      </a>
+
+      <a href="#/compress" class="tool-card">
+        <div class="tool-icon icon-compress">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        </div>
+        <h3>Compress PDF</h3>
+        <p>Shrink file size for email and uploads, often dramatically.</p>
+        <span class="tool-arrow">Open tool →</span>
+      </a>
+
+      <a href="#/imgpdf" class="tool-card">
+        <div class="tool-icon icon-imgpdf">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </div>
+        <h3>Image to PDF</h3>
+        <p>Turn JPG, PNG and WebP images into a polished, shareable PDF.</p>
+        <span class="tool-arrow">Open tool →</span>
+      </a>
+    </div>
+
+    <!-- Categories -->
+    <div class="categories">
+      <div class="cat-block">
+        <h3 class="cat-title">Organize</h3>
+        <p>Bring order to scattered documents — combine files, break them apart, or build PDFs from images.</p>
+        <div class="cat-links">
+          <a href="#/merge">Merge →</a>
+          <a href="#/split">Split →</a>
+          <a href="#/imgpdf">Image to PDF →</a>
+        </div>
+      </div>
+      <div class="cat-block">
+        <h3 class="cat-title">Fix &amp; Optimize</h3>
+        <p>Correct orientation and slim files down for sharing.</p>
+        <div class="cat-links">
+          <a href="#/rotate">Rotate →</a>
+          <a href="#/compress">Compress →</a>
+        </div>
+      </div>
+      <div class="cat-block">
+        <h3 class="cat-title">Private by design</h3>
+        <p>Every tool runs entirely in your browser. Files never touch a server.</p>
+        <div class="cat-links">
+          <a href="#/">How it works →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Features -->
+    <div class="section-head">
+      <p class="eyebrow">Why PDFNOVA</p>
+      <h2 class="section-title">Serious tools,<br>effortless experience.</h2>
+    </div>
+    <div class="feature-grid">
+      <div class="feature">
+        <div class="feature-icon">🔒</div>
+        <h3>Private by default</h3>
+        <p>Your files are processed locally in your browser. Nothing is uploaded, stored, or tracked.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">⚡</div>
+        <h3>Instant results</h3>
+        <p>No queues and no waiting rooms. Drop a file and get your result in seconds.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🆓</div>
+        <h3>Free forever</h3>
+        <p>No accounts, no watermarks, no page limits, no "pro" tier hiding behind a paywall.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📱</div>
+        <h3>Works everywhere</h3>
+        <p>Fully responsive — the same polished experience on desktop, tablet, and mobile.</p>
+      </div>
+    </div>
+
+    <!-- Privacy -->
+    <div class="privacy-band">
+      <div class="privacy-text">
+        <p class="eyebrow">Privacy &amp; security</p>
+        <h2>Your documents stay yours.</h2>
+        <p>
+          PDFNOVA is built on a simple promise: your files never leave your device.
+          All processing happens inside your browser using open-source libraries —
+          there is no server receiving, storing, or even seeing your PDFs.
+          Close the tab and every trace is gone.
+        </p>
+        <ul class="privacy-list">
+          <li>No file uploads to any server</li>
+          <li>No accounts or personal data collected</li>
+          <li>No tracking or analytics on your documents</li>
+          <li>Works offline after first load</li>
+        </ul>
+      </div>
+      <div class="privacy-card" aria-hidden="true">
+        <div class="privacy-shield">
+          <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        </div>
+        <p class="privacy-stamp">100% LOCAL</p>
+      </div>
+    </div>
+
+    <!-- FAQ -->
+    <div class="section-head">
+      <p class="eyebrow">FAQ</p>
+      <h2 class="section-title">Questions,<br>answered.</h2>
+    </div>
+    <div class="faq">
+      <details class="faq-item">
+        <summary>Are my PDFs uploaded to a server?</summary>
+        <p>No. Every tool runs entirely in your browser using client-side libraries. Your files are read, processed, and saved locally — they never touch the network after the page loads.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Is PDFNOVA really free?</summary>
+        <p>Yes — completely free, with no accounts, watermarks, file-size limits, or premium tiers.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Why did my file size not shrink much when compressing?</summary>
+        <p>Compression works best on PDFs containing large embedded images. If your file is mostly vector text, it's likely already efficient. The tool shows you the exact before/after sizes so you always know the result.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Which image formats can I convert to PDF?</summary>
+        <p>JPG, JPEG, PNG and WebP are all supported. You can mix formats in a single conversion, reorder images by dragging, rotate individual images, and choose page size, orientation, scaling and margins.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Can I use PDFNOVA on my phone?</summary>
+        <p>Absolutely. The site is fully responsive — drag-and-drop works with touch, and you can also tap to browse files on mobile.</p>
+      </details>
+      <details class="faq-item">
+        <summary>What happens to my files when I close the tab?</summary>
+        <p>They're gone. Since nothing is uploaded or stored, closing the tab removes all traces of your session.</p>
+      </details>
+    </div>
+
+  </section>
+
+  <!-- ============ TOOL PAGE ============ -->
+  <section id="page-tool" class="page">
+    <div class="tool-header">
+      <a href="#/" class="back-link">← All tools</a>
+      <h1 id="tool-title">Tool</h1>
+      <p id="tool-desc" class="tool-desc"></p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-body">
+
+        <!-- Input -->
+        <div id="tool-input" class="tool-input"></div>
+
+        <!-- Preview -->
+        <div id="tool-preview" class="hidden">
+          <div class="preview-head">
+            <span id="preview-label" class="preview-label">Your files</span>
+            <button id="btn-clear" class="btn-ghost btn-sm">Clear all</button>
+          </div>
+          <div id="preview-content"></div>
+        </div>
+
+        <!-- Options -->
+        <div id="tool-options" class="tool-options hidden"></div>
+
+        <!-- Progress -->
+        <div id="tool-progress" class="hidden">
+          <div class="progress-track"><div id="progress-fill"></div></div>
+          <div class="progress-meta">
+            <span id="progress-msg">Working…</span>
+            <span id="progress-pct">0%</span>
+          </div>
+        </div>
+
+        <!-- Result -->
+        <div id="tool-result" class="hidden">
+          <div class="result-box">
+            <div class="result-icon">✓</div>
+            <div class="result-info">
+              <strong id="result-name">output.pdf</strong>
+              <small id="result-meta"></small>
+            </div>
+            <a id="result-download" class="btn btn-primary btn-sm" download>Download</a>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="tool-actions">
+          <button id="btn-process" class="btn btn-primary" disabled>Process</button>
+          <span id="btn-hint" class="btn-hint">Load a file to begin</span>
+        </div>
+        <p id="tool-status" class="tool-status">Ready.</p>
+
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark small">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </span>
+      <span>PDFNOVA</span>
+    </div>
+    <nav class="footer-links">
+      <a href="#/merge">Merge</a>
+      <a href="#/split">Split</a>
+      <a href="#/rotate">Rotate</a>
+      <a href="#/compress">Compress</a>
+      <a href="#/imgpdf">Image to PDF</a>
+    </nav>
+    <p class="footer-note">Made with care for your documents. © 2026 PDFNOVA.</p>
+  </div>
+  <div class="footer-progress"><div id="footer-progress"></div></div>
+</footer>
+
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

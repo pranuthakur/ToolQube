@@ -1,0 +1,466 @@
+"use client";
+
+import { useState, useCallback, useRef } from "react";
+import JSZip from "jszip";
+import { PDFDocument, degrees } from "@/lib/pdf";
+import { usePdfThumbs } from "@/hooks/use-pdf-thumbs";
+import { UploadZone } from "@/components/upload-zone";
+import { ProcessingProgress } from "@/components/processing-progress";
+import { ResultCard } from "@/components/result-card";
+import { toast } from "@/lib/toast";
+import { fmtSize, baseName, PDF_ACCEPT } from "@/lib/utils";
+import { useProcessor, PdfFileList, SectionLabel, type PdfFile, type Progress } from "./shared";
+
+const tick = () => new Promise((r) => setTimeout(r, 25));
+
+/* ============================================================
+   MERGE PDF
+   ============================================================ */
+export function MergeTool() {
+  const [files, setFiles] = useState<PdfFile[]>([]);
+  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const seq = useRef(0);
+
+  const addFiles = useCallback(async (fs: File[]) => {
+    const pdfs = fs.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+    if (!pdfs.length) { toast("⚠ Please drop PDF files only."); return; }
+    const items = await Promise.all(pdfs.map(async (f) => ({
+      id: ++seq.current, name: f.name, size: f.size, buf: await f.arrayBuffer(),
+    })));
+    setFiles((p) => [...p, ...items]);
+  }, []);
+
+  const move = (id: number, dir: -1 | 1) =>
+    setFiles((p) => {
+      const i = p.findIndex((f) => f.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= p.length) return p;
+      const n = [...p]; [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
+
+  const process = () => run(async (setP: (p: number, m?: string) => void) => {
+    const out = await PDFDocument.create();
+    for (let i = 0; i < files.length; i++) {
+      setP((i / files.length) * 90, `Merging ${files[i].name}…`);
+      const src = await PDFDocument.load(new Uint8Array(files[i].buf), { ignoreEncryption: true });
+      const pages = await out.copyPages(src, src.getPageIndices());
+      pages.forEach((p) => out.addPage(p));
+      await tick();
+    }
+    setP(95, "Saving…");
+    const bytes = await out.save();
+    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: "pdfnova-merged.pdf", meta: `${files.length} files combined` });
+  });
+
+  return (
+    <ToolShell
+      upload={<UploadZone accept={PDF_ACCEPT} onFiles={addFiles} title="Drop PDF files here" subtitle="Add as many as you like — order matters" />}
+      preview={files.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <SectionLabel>Merge order</SectionLabel>
+            <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => setFiles([])}>Clear all</button>
+          </div>
+          <PdfFileList files={files} onRemove={(id) => setFiles((p) => p.filter((f) => f.id !== id))} onMove={move} />
+        </div>
+      )}
+      action={{ label: "Merge PDFs", disabled: files.length < 2, busy, onClick: process }}
+      progress={progress}
+      result={result}
+      onReset={reset}
+    />
+  );
+}
+
+/* ============================================================
+   SPLIT PDF
+   ============================================================ */
+export function SplitTool() {
+  const [file, setFile] = useState<PdfFile | null>(null);
+  const [mode, setMode] = useState<"range" | "all" | "selected">("range");
+  const [from, setFrom] = useState(1);
+  const [to, setTo] = useState(1);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const thumbs = usePdfThumbs(file?.buf ?? null);
+  const count = thumbs.count;
+
+  const addFile = useCallback(async (fs: File[]) => {
+    const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
+    if (!f) { toast("⚠ Please drop a PDF file."); return; }
+    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    setSelected(new Set()); setMode("range"); setFrom(1); setTo(1);
+  }, []);
+
+  const toggle = (i: number) => setSelected((s) => {
+    const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n;
+  });
+
+  const process = () => run(async (setP) => {
+    const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
+    const base = baseName(file!.name);
+    if (mode === "all") {
+      setP(5, "Extracting pages…");
+      const zip = new JSZip();
+      const n = doc.getPageCount();
+      for (let i = 0; i < n; i++) {
+        setP(5 + (i / n) * 80, `Page ${i + 1}/${n}…`);
+        const out = await PDFDocument.create();
+        const [p] = await out.copyPages(doc, [i]);
+        out.addPage(p);
+        zip.file(`${base}_page-${String(i + 1).padStart(3, "0")}.pdf`, await out.save());
+        await tick();
+      }
+      setP(92, "Zipping…");
+      const blob = await zip.generateAsync({ type: "blob" });
+      setResult({ blob, name: `${base}_split.zip`, meta: `${n} separate PDFs` });
+      return;
+    }
+    const idx = mode === "range"
+      ? Array.from({ length: Math.max(0, Math.min(to, count) - from + 1) }, (_, k) => from - 1 + k)
+      : [...selected].sort((a, b) => a - b);
+    if (!idx.length) throw new Error("No pages selected");
+    setP(20, "Copying pages…");
+    const out = await PDFDocument.create();
+    const pages = await out.copyPages(doc, idx);
+    pages.forEach((p) => out.addPage(p));
+    setP(90, "Saving…");
+    const bytes = await out.save();
+    const label = mode === "range" ? `p${idx[0] + 1}-${idx[idx.length - 1] + 1}` : `${idx.length} pages`;
+    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: `${base}_${label}.pdf`, meta: `${idx.length} page(s)` });
+  });
+
+  return (
+    <ToolShell
+      upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Click thumbnails to select pages for extraction" />}
+      preview={file && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {fmtSize(file.size)}{count ? ` · ${count} pages` : ""}</span></p>
+            <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => { setFile(null); setSelected(new Set()); }}>Remove</button>
+          </div>
+          {thumbs.loading && <p className="text-sm text-[var(--muted)]">Rendering page previews…</p>}
+          {count > 0 && (
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
+              {Array.from({ length: count }, (_, i) => (
+                <button key={i} onClick={() => toggle(i)} className={`page-thumb ${selected.has(i) ? "selected" : ""}`}>
+                  {thumbs.thumbs[i] && <img src={thumbs.thumbs[i]} alt={`Page ${i + 1}`} className="w-full" />}
+                  <span className="absolute left-1.5 top-1.5 rounded-full bg-[rgba(var(--ink-rgb),0.8)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--bg)]">{i + 1}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      options={file && count > 0 && (
+        <div className="space-y-4">
+          <SectionLabel>What to extract</SectionLabel>
+          <div className="flex flex-wrap gap-2">
+            {([["range", "Page range"], ["selected", `Selected (${selected.size})`], ["all", "Every page (ZIP)"]] as const).map(([v, l]) => (
+              <button key={v} onClick={() => setMode(v)} className={`btn px-4 py-2 text-sm ${mode === v ? "btn-primary" : "btn-soft"}`}>{l}</button>
+            ))}
+          </div>
+          {mode === "range" && (
+            <div className="flex items-center gap-3">
+              <label className="text-sm text-[var(--muted)]">From <input type="number" min={1} max={count} value={from} onChange={(e) => setFrom(+e.target.value)} className="input ml-2 w-20" /></label>
+              <label className="text-sm text-[var(--muted)]">To <input type="number" min={1} max={count} value={to} onChange={(e) => setTo(+e.target.value)} className="input ml-2 w-20" /></label>
+            </div>
+          )}
+        </div>
+      )}
+      action={{
+        label: mode === "all" ? "Split all pages" : "Extract pages",
+        disabled: !file || (mode === "selected" && selected.size === 0) || (mode === "range" && to < from),
+        busy, onClick: process,
+      }}
+      progress={progress}
+      result={result}
+      onReset={reset}
+    />
+  );
+}
+
+/* ============================================================
+   ROTATE PDF
+   ============================================================ */
+export function RotateTool() {
+  const [file, setFile] = useState<PdfFile | null>(null);
+  const [mode, setMode] = useState<"all" | "pick">("all");
+  const [angle, setAngle] = useState<-90 | 90 | 180>(90);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const thumbs = usePdfThumbs(file?.buf ?? null);
+  const count = thumbs.count;
+
+  const addFile = useCallback(async (fs: File[]) => {
+    const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
+    if (!f) { toast("⚠ Please drop a PDF file."); return; }
+    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    setPicked(new Set()); setMode("all");
+  }, []);
+
+  const process = () => run(async (setP) => {
+    setP(10, "Loading document…");
+    const src = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
+    const out = await PDFDocument.create();
+    const pages = await out.copyPages(src, src.getPageIndices());
+    const targets = mode === "all" ? pages.map((_, i) => i) : [...picked].sort((a, b) => a - b);
+    for (let k = 0; k < pages.length; k++) {
+      setP(10 + (k / pages.length) * 75, `Page ${k + 1}/${pages.length}…`);
+      if (targets.includes(k)) {
+        const cur = pages[k].getRotation().angle;
+        pages[k].setRotation(degrees(((cur + angle) % 360 + 360) % 360));
+      }
+      out.addPage(pages[k]);
+      await tick();
+    }
+    setP(92, "Saving…");
+    const bytes = await out.save();
+    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: `${baseName(file!.name)}_rotated.pdf`, meta: `${targets.length} page(s) rotated ${angle}°` });
+  });
+
+  return (
+    <ToolShell
+      upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Fix sideways scans in seconds" />}
+      preview={file && (
+        <div className="space-y-4">
+          <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {count ? `${count} pages` : ""}</span></p>
+          {mode === "pick" && count > 0 && (
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
+              {Array.from({ length: count }, (_, i) => (
+                <button key={i} onClick={() => setPicked((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} className={`page-thumb ${picked.has(i) ? "selected" : ""}`}>
+                  {thumbs.thumbs[i] && <img src={thumbs.thumbs[i]} alt={`Page ${i + 1}`} className="w-full" />}
+                  <span className="absolute left-1.5 top-1.5 rounded-full bg-[rgba(var(--ink-rgb),0.8)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--bg)]">{i + 1}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      options={file && count > 0 && (
+        <div className="space-y-4">
+          <SectionLabel>Rotation</SectionLabel>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setMode("all")} className={`btn px-4 py-2 text-sm ${mode === "all" ? "btn-primary" : "btn-soft"}`}>All pages</button>
+            <button onClick={() => setMode("pick")} className={`btn px-4 py-2 text-sm ${mode === "pick" ? "btn-primary" : "btn-soft"}`}>Pick pages ({picked.size})</button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {([90, -90, 180] as const).map((a) => (
+              <button key={a} onClick={() => setAngle(a)} className={`btn px-4 py-2 text-sm ${angle === a ? "btn-primary" : "btn-soft"}`}>{a > 0 ? "+" : ""}{a}°</button>
+            ))}
+          </div>
+        </div>
+      )}
+      action={{
+        label: "Rotate PDF",
+        disabled: !file || (mode === "pick" && picked.size === 0),
+        busy, onClick: process,
+      }}
+      progress={progress}
+      result={result}
+      onReset={reset}
+    />
+  );
+}
+
+/* ============================================================
+   EXTRACT PAGES
+   ============================================================ */
+export function ExtractTool() {
+  const [file, setFile] = useState<PdfFile | null>(null);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const thumbs = usePdfThumbs(file?.buf ?? null);
+  const count = thumbs.count;
+
+  const addFile = useCallback(async (fs: File[]) => {
+    const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
+    if (!f) { toast("⚠ Please drop a PDF file."); return; }
+    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    setSelected(new Set());
+  }, []);
+
+  const process = () => run(async (setP) => {
+    const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
+    const idx = [...selected].sort((a, b) => a - b);
+    setP(20, "Copying selected pages…");
+    const out = await PDFDocument.create();
+    const pages = await out.copyPages(doc, idx);
+    pages.forEach((p) => out.addPage(p));
+    setP(90, "Saving…");
+    const bytes = await out.save();
+    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: `${baseName(file!.name)}_extract.pdf`, meta: `${idx.length} page(s) extracted` });
+  });
+
+  return (
+    <ToolShell
+      upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Click pages to select them" />}
+      preview={file && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {count ? `${count} pages` : ""}</span></p>
+            {count > 0 && <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => setSelected(new Set())}>Clear selection</button>}
+          </div>
+          {count > 0 && (
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
+              {Array.from({ length: count }, (_, i) => (
+                <button key={i} onClick={() => setSelected((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} className={`page-thumb ${selected.has(i) ? "selected" : ""}`}>
+                  {thumbs.thumbs[i] && <img src={thumbs.thumbs[i]} alt={`Page ${i + 1}`} className="w-full" />}
+                  <span className="absolute left-1.5 top-1.5 rounded-full bg-[rgba(var(--ink-rgb),0.8)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--bg)]">{i + 1}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      action={{ label: `Extract ${selected.size || ""} page(s)`, disabled: !file || selected.size === 0, busy, onClick: process }}
+      progress={progress}
+      result={result}
+      onReset={reset}
+    />
+  );
+}
+
+/* ============================================================
+   ORGANIZE PDF — reorder / rotate / delete pages
+   ============================================================ */
+interface OrgPage { idx: number; rot: number; deleted: boolean }
+
+export function OrganizeTool() {
+  const [file, setFile] = useState<PdfFile | null>(null);
+  const [order, setOrder] = useState<number[]>([]);
+  const [rots, setRots] = useState<Record<number, number>>({});
+  const [deleted, setDeleted] = useState<Set<number>>(new Set());
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const thumbs = usePdfThumbs(file?.buf ?? null);
+  const count = thumbs.count || order.length;
+
+  const addFile = useCallback(async (fs: File[]) => {
+    const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
+    if (!f) { toast("⚠ Please drop a PDF file."); return; }
+    const buf = await f.arrayBuffer();
+    try {
+      const doc = await PDFDocument.load(new Uint8Array(buf), { ignoreEncryption: true });
+      const n = doc.getPageCount();
+      setFile({ id: 1, name: f.name, size: f.size, buf });
+      setOrder(Array.from({ length: n }, (_, i) => i));
+      setRots({}); setDeleted(new Set());
+    } catch {
+      toast("⚠ Couldn't read that PDF — the file may be corrupted or empty.");
+    }
+  }, []);
+
+  const move = (pos: number, dir: -1 | 1) => setOrder((o) => {
+    const j = pos + dir;
+    if (j < 0 || j >= o.length) return o;
+    const n = [...o]; [n[pos], n[j]] = [n[j], n[pos]];
+    return n;
+  });
+
+  const process = () => run(async (setP) => {
+    const src = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
+    const out = await PDFDocument.create();
+    const kept = order.filter((i) => !deleted.has(i));
+    for (let k = 0; k < kept.length; k++) {
+      setP(10 + (k / kept.length) * 80, `Page ${k + 1}/${kept.length}…`);
+      const [p] = await out.copyPages(src, [kept[k]]);
+      const cur = p.getRotation().angle;
+      if (rots[kept[k]]) p.setRotation(degrees(((cur + rots[kept[k]]) % 360 + 360) % 360));
+      out.addPage(p);
+      await tick();
+    }
+    setP(95, "Saving…");
+    const bytes = await out.save();
+    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: `${baseName(file!.name)}_organized.pdf`, meta: `${kept.length} of ${order.length} pages` });
+  });
+
+  const kept = order.filter((i) => !deleted.has(i)).length;
+
+  return (
+    <ToolShell
+      upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Drag pages to reorder — rotate or delete as needed" />}
+      preview={file && (
+        <div className="space-y-3">
+          <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {kept} of {order.length} pages kept</span></p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5">
+            {order.map((pageIdx, pos) => {
+              const del = deleted.has(pageIdx);
+              const rot = ((rots[pageIdx] || 0) % 360 + 360) % 360;
+              return (
+                <div
+                  key={pageIdx}
+                  draggable
+                  onDragStart={() => setDragIdx(pos)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragIdx === null || dragIdx === pos) return;
+                    setOrder((o) => {
+                      const n = [...o];
+                      const [m] = n.splice(dragIdx, 1);
+                      n.splice(pos, 0, m);
+                      return n;
+                    });
+                    setDragIdx(null);
+                  }}
+                  onDragEnd={() => setDragIdx(null)}
+                  className={`card relative p-2 transition-opacity ${del ? "opacity-35" : ""} ${dragIdx === pos ? "ring-2 ring-[var(--primary)]" : ""}`}
+                >
+                  <div className="relative">
+                    {thumbs.thumbs[pageIdx]
+                      ? <img src={thumbs.thumbs[pageIdx]} alt={`Page ${pageIdx + 1}`} className="w-full rounded-md" style={{ transform: `rotate(${rot}deg)` }} />
+                      : <div className="grid h-28 place-items-center rounded-md bg-[var(--elevated)] text-xs text-[var(--muted)]">P{pageIdx + 1}</div>}
+                    <span className="absolute left-1 top-1 rounded-full bg-[rgba(var(--ink-rgb),0.8)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--bg)]">{pos + 1}</span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-1">
+                    <div className="flex gap-1">
+                      <button className="rounded-md border border-[var(--line)] px-1.5 py-1 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--primary)]" onClick={() => move(pos, -1)} disabled={pos === 0} aria-label="Move left">←</button>
+                      <button className="rounded-md border border-[var(--line)] px-1.5 py-1 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--primary)]" onClick={() => move(pos, 1)} disabled={pos === order.length - 1} aria-label="Move right">→</button>
+                    </div>
+                    <div className="flex gap-1">
+                      <button className="rounded-md border border-[var(--line)] px-1.5 py-1 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--primary)]" onClick={() => setRots((r) => ({ ...r, [pageIdx]: ((r[pageIdx] || 0) + 90) % 360 }))} aria-label="Rotate page">⟳</button>
+                      <button className={`rounded-md border px-1.5 py-1 text-[10px] font-bold ${del ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--line)] text-[var(--muted)] hover:text-[var(--primary)]"}`} onClick={() => setDeleted((s) => { const n = new Set(s); n.has(pageIdx) ? n.delete(pageIdx) : n.add(pageIdx); return n; })} aria-label={del ? "Restore page" : "Delete page"}>{del ? "↩" : "✕"}</button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      action={{ label: "Save organized PDF", disabled: !file || kept === 0, busy, onClick: process }}
+      progress={progress}
+      result={result}
+      onReset={reset}
+    />
+  );
+}
+
+/* ============================================================
+   shared shell
+   ============================================================ */
+function ToolShell({ upload, preview, options, action, progress, result, onReset }: {
+  upload: React.ReactNode;
+  preview?: React.ReactNode;
+  options?: React.ReactNode;
+  action: { label: string; disabled: boolean; busy: boolean; onClick: () => void };
+  progress: Progress | null;
+  result: { blob: Blob; name: string; meta: string } | null;
+  onReset: () => void;
+}) {
+  return (
+    <div className="space-y-6">
+      {upload}
+      {preview}
+      {options}
+      <ProcessingProgress pct={progress?.pct ?? null} msg={progress?.msg} />
+      {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta} onReset={onReset} />}
+      <div>
+        <button className="btn btn-primary px-7 py-3 text-sm" disabled={action.disabled || action.busy} onClick={action.onClick}>
+          {action.busy ? "Processing…" : action.label}
+        </button>
+      </div>
+    </div>
+  );
+}

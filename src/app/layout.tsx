@@ -1,0 +1,64 @@
+import type { Metadata, Viewport } from "next";
+import { Playfair_Display, DM_Sans, DM_Mono } from "next/font/google";
+import { ThemeProvider } from "@/components/theme-provider";
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+import { Toaster } from "@/components/toaster";
+import "./globals.css";
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-playfair",
+  display: "swap",
+});
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+  display: "swap",
+});
+const dmMono = DM_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-dm-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL("https://pdfnova.app"),
+  title: {
+    default: "PDFNOVA — Your PDFs. Handled Beautifully.",
+    template: "%s · PDFNOVA",
+  },
+  description:
+    "Everything you need to convert, edit, compress and organize your PDFs. All in one simple place — free, private, in your browser.",
+  openGraph: {
+    title: "PDFNOVA — Your PDFs. Handled Beautifully.",
+    description:
+      "Merge, split, compress, convert and organize PDFs — free, private, entirely in your browser.",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F5EBDD" },
+    { media: "(prefers-color-scheme: dark)", color: "#1D1B19" },
+  ],
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning className={`${playfair.variable} ${dmSans.variable} ${dmMono.variable}`}>
+      <body className="min-h-screen antialiased">
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <div className="relative z-10 flex min-h-screen flex-col">
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <Toaster />
+          </div>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,30 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+backup-v1/
+
+# env files (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# QA fixtures & test artifacts
+qa/fixtures/
+test-results/
+playwright-report/
+qa/results/
+
+# logs
+next-server.log
+server.log
+*.log
+
+# QA / deployment / fix report files (markdown reports, not project docs)
+DEPLOYMENT-*.md
+FINAL-QA-*.md
+FIX-*.md
+QA-*.md
+REMOVE-*.md
