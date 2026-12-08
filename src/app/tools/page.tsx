@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { TOOLS, CATEGORY_LABELS, type ToolCategory } from "@/lib/tools";
 import { ToolCard } from "@/components/tool-card";
+import { SavedFiles } from "@/components/saved-files";
 import { cn } from "@/lib/utils";
 
 export default function ToolsPage() {
@@ -56,6 +57,8 @@ export default function ToolsPage() {
       {filtered.length === 0 && (
         <p className="py-16 text-center text-[var(--muted)]">No tools match “{query}”. Try another search.</p>
       )}
+
+      <SavedFiles />
     </div>
   );
 }

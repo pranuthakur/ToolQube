@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useDropzone, type Accept, type FileRejection } from "react-dropzone";
 import { UploadCloud } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { autoSaveUpload, peekPendingFile, clearPendingFile, storedFileToFile } from "@/lib/local-files";
 
 interface Props {
   accept: Accept;
@@ -18,8 +19,45 @@ interface Props {
 
 export function UploadZone({ accept, multiple = true, onFiles, title, subtitle, className, compact }: Props) {
   const onDrop = useCallback((files: File[]) => {
-    if (files.length) onFiles(files);
+    if (!files.length) return;
+    onFiles(files);
+    // Persist PDFs to on-device storage (fire-and-forget; errors toast inside).
+    files.forEach((f) => {
+      autoSaveUpload(f).catch((e) =>
+        toast("⚠ " + (e instanceof Error ? e.message : "Could not save file locally"))
+      );
+    });
   }, [onFiles]);
+
+  // If a saved file was staged from the Saved Files list, load it automatically —
+  // but ONLY if this zone accepts its type. Zones that don't match (e.g. the image
+  // zone on AddImagesTool when a PDF is staged) must leave the pending file
+  // untouched so the correct zone can consume it.
+  const onFilesRef = useRef(onFiles);
+  onFilesRef.current = onFiles;
+  const acceptRef = useRef(accept);
+  acceptRef.current = accept;
+  useEffect(() => {
+    let live = true;
+    const matchesAccept = (name: string, type: string) => {
+      const acc = acceptRef.current;
+      const mimes = Object.keys(acc);
+      const exts = mimes.flatMap((m) => acc[m] ?? []);
+      return mimes.includes(type) || exts.some((e) => name.toLowerCase().endsWith(e.toLowerCase()));
+    };
+    peekPendingFile()
+      .then((rec) => {
+        if (!live || !rec) return;
+        if (!matchesAccept(rec.name, rec.type || "")) return; // leave pending for a matching zone
+        clearPendingFile();
+        const f = storedFileToFile(rec);
+        onFilesRef.current([f]);
+        toast(`📂 Loaded saved file “${f.name}”.`);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onDropRejected = useCallback((rejections: FileRejection[]) => {
     if (!rejections.length) return;
