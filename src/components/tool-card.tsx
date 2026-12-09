@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import {
   Combine, Split, LayoutGrid, Scissors, RotateCw, Shrink,
   ImageDown, Image, Images, Stamp, ListOrdered, ImagePlus, Lock, LockOpen,
-  ArrowRight, Clock,
+  ArrowRight, Clock, FileSpreadsheet,
 } from "lucide-react";
 import type { Tool } from "@/lib/tools";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,7 @@ const ICONS: Record<string, React.ComponentType<{ size?: number | string; classN
   combine: Combine, split: Split, "layout-grid": LayoutGrid, scissors: Scissors,
   "rotate-cw": RotateCw, shrink: Shrink, "image-down": ImageDown, image: Image,
   images: Images, stamp: Stamp, "list-ordered": ListOrdered, "image-plus": ImagePlus,
-  lock: Lock, "lock-open": LockOpen,
+  lock: Lock, "lock-open": LockOpen, "file-spreadsheet": FileSpreadsheet,
 };
 
 const TINTS = [

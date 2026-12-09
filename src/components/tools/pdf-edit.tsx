@@ -454,7 +454,7 @@ export function AddImagesTool() {
 /* ============================================================
    shared shell
    ============================================================ */
-function Shell({ upload, preview, options, action, progress, result, onReset }: {
+export function Shell({ upload, preview, options, action, progress, result, onReset }: {
   upload: React.ReactNode;
   preview?: React.ReactNode;
   options?: React.ReactNode;

@@ -37,7 +37,7 @@ export function ResultCard({ blob, filename, meta, onReset, resetLabel = "Start 
         <p className="truncate text-sm font-semibold">{filename}</p>
         {meta && <p className="text-xs text-[var(--muted)]">{meta}</p>}
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary px-5 py-2.5 text-sm" onClick={() => downloadBlob(blob, filename)}>
           <Download size={15} /> Download
         </button>

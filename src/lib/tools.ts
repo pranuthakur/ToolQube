@@ -103,6 +103,17 @@ export const TOOLS: Tool[] = [
     keywords: ["pdf to jpg", "image", "convert", "png"],
   },
   {
+    slug: "pdf-to-excel",
+    title: "PDF to Excel",
+    short: "Extract tables and text into a spreadsheet.",
+    description: "Pull table-like data and text out of your PDF into a clean .xlsx workbook — one sheet per page. Processed locally; scanned PDFs need OCR (not supported yet).",
+    category: "convert",
+    icon: "file-spreadsheet",
+    status: "live",
+    keywords: ["pdf to excel", "xlsx", "table", "spreadsheet", "csv", "data"],
+    popular: true,
+  },
+  {
     slug: "jpg-to-pdf",
     title: "JPG to PDF",
     short: "Photos to a clean PDF document.",
