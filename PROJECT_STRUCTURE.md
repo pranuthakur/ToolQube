@@ -1,7 +1,7 @@
 # Project Structure
 
 ```
-PDFNOVA/
+ToolQube/
 ├── package.json / next.config.ts / tsconfig.json / postcss.config.mjs
 ├── backup-v1/                  # legacy vanilla site (index.html, styles.css, app.js)
 ├── public/                     # static assets (empty — fonts/icons via CDN/packages)

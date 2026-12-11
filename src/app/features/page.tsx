@@ -5,7 +5,7 @@ import { Reveal } from "@/components/reveal";
 
 export const metadata: Metadata = {
   title: "Features",
-  description: "Everything PDFNOVA offers — private, instant, browser-based PDF tools.",
+  description: "Everything ToolQube offers — private, instant, browser-based PDF, image, text and document tools.",
 };
 
 export default function FeaturesPage() {

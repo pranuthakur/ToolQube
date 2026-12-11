@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Clock } from "lucide-react";
-import { TOOLS, getTool, CATEGORY_LABELS } from "@/lib/tools";
+import { TOOLS, getTool, SECTION_LABELS, SUBCATEGORY_LABELS } from "@/lib/tools";
 import { ToolRunner } from "@/components/tools/tool-runner";
 
 export function generateStaticParams() {
@@ -16,7 +16,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: tool.title,
     description: tool.description,
-    openGraph: { title: `${tool.title} · PDFNOVA`, description: tool.description },
+    alternates: { canonical: `/tools/${slug}` },
+    openGraph: {
+      title: `${tool.title} · ToolQube`,
+      description: tool.description,
+      url: `/tools/${slug}`,
+      images: [{ url: "/icon-512.png", width: 512, height: 512 }],
+    },
   };
 }
 
@@ -31,7 +37,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         <ArrowLeft size={15} /> All tools
       </Link>
       <header className="mb-10">
-        <p className="label-mono">{CATEGORY_LABELS[tool.category]}</p>
+        <p className="label-mono">{SECTION_LABELS[tool.section]} · {SUBCATEGORY_LABELS[tool.category]}</p>
         <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight md:text-5xl">{tool.title}</h1>
         <p className="mt-4 max-w-xl text-[var(--muted)]">{tool.description}</p>
       </header>

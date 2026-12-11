@@ -1,0 +1,93 @@
+import { test, expect, type Page } from "@playwright/test";
+import * as fs from "fs";
+import * as path from "path";
+
+const F = (n: string) => path.join(__dirname, "fixtures", n);
+const OUT = path.join(__dirname, "results");
+fs.mkdirSync(OUT, { recursive: true });
+
+async function convert(page: Page) {
+  await page.goto("/tools/docx-to-html");
+  await page.waitForTimeout(400); // hydration before file input is live
+  await page.locator('input[type="file"]').setInputFiles(F("sample.docx"));
+  await expect(page.getByText("sample.docx")).toBeVisible({ timeout: 10000 });
+  await page.getByRole("button", { name: "Convert to HTML" }).click();
+  await expect(page.locator(".md-body h1")).toBeVisible({ timeout: 30000 });
+}
+
+test.describe("DOCX to HTML", () => {
+  test("route loads", async ({ page }) => {
+    const res = await page.goto("/tools/docx-to-html");
+    expect(res?.status()).toBe(200);
+    await expect(page.locator("h1")).toContainText("DOCX to HTML");
+  });
+
+  test("renders headings, formatting, lists, table and link", async ({ page }) => {
+    await convert(page);
+    const body = page.locator(".md-body");
+    await expect(body.locator("h1")).toHaveText("Quarterly Report");
+    await expect(body.locator("h2")).toHaveText("Details");
+    await expect(body.locator("strong")).toHaveText("first paragraph");
+    await expect(body.locator("em")).toHaveText("italic text");
+    await expect(body.locator("ul li")).toHaveCount(2);
+    await expect(body.locator("ul li").first()).toContainText("Bullet one");
+    const table = body.locator("table");
+    await expect(table).toBeVisible();
+    await expect(table).toContainText("Name");
+    await expect(table).toContainText("Alpha");
+    await expect(table).toContainText("Beta");
+    const link = body.locator('a[href="https://example.com"]');
+    await expect(link).toHaveText("Example link");
+  });
+
+  test("unicode content preserved", async ({ page }) => {
+    await convert(page);
+    const body = page.locator(".md-body");
+    await expect(body).toContainText("café");
+    await expect(body).toContainText("naïve");
+    await expect(body).toContainText("emoji 😀");
+  });
+
+  test("script injection is neutralized", async ({ page }) => {
+    await convert(page);
+    const body = page.locator(".md-body");
+    // source markup appears as escaped text, never as live elements
+    await expect(body.locator("script")).toHaveCount(0);
+    await expect(body.locator("img")).toHaveCount(0);
+    await expect(body).toContainText("<script>alert(1)</script>");
+  });
+
+  test("copy HTML puts markup on clipboard", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await convert(page);
+    await page.getByRole("button", { name: "Copy HTML" }).click();
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toContain("<h1>Quarterly Report</h1>");
+    expect(clip).toContain("<strong>first paragraph</strong>");
+  });
+
+  test("download .html is a full sanitized document", async ({ page }) => {
+    await convert(page);
+    const dlBtn = page.getByRole("button", { name: "Download", exact: true }).first();
+    const [dl] = await Promise.all([
+      page.waitForEvent("download", { timeout: 30000 }),
+      dlBtn.click(),
+    ]);
+    const p = path.join(OUT, "sample.html");
+    await dl.saveAs(p);
+    const html = fs.readFileSync(p, "utf8");
+    expect(html).toContain("<!DOCTYPE html>");
+    expect(html).toContain("<h1>Quarterly Report</h1>");
+    expect(html).not.toContain("<script>alert");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  test("corrupt docx shows error toast", async ({ page }) => {
+    await page.goto("/tools/docx-to-html");
+    await page.waitForTimeout(400);
+    await page.locator('input[type="file"]').setInputFiles(F("corrupt.docx"));
+    await expect(page.getByText("corrupt.docx")).toBeVisible({ timeout: 10000 });
+    await page.getByRole("button", { name: "Convert to HTML" }).click();
+    await expect(page.locator(".toast")).toBeVisible({ timeout: 10000 });
+  });
+});

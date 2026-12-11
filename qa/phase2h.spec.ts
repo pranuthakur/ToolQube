@@ -88,7 +88,7 @@ test.describe("Phase 2H — JPG to PDF", () => {
     expect(fs.readFileSync(out).subarray(0, 5).toString()).toBe("%PDF-");
     const doc = await PDFDocument.load(fs.readFileSync(out));
     expect(doc.getPageCount()).toBe(2);
-    await expect(page.getByText("pdfnova-images.pdf")).toBeVisible();
+    await expect(page.getByText("toolqube-images.pdf")).toBeVisible();
     await expect(page.getByText("2 image(s) → PDF")).toBeVisible();
   });
 

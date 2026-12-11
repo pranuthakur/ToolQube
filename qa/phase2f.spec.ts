@@ -50,7 +50,7 @@ test.describe("Phase 2F — Optimize PDF", () => {
     const r = await compress(page, SMALL_PDF, "cmp-small.pdf");
     const pct = ((r.origSize - r.outSize) / r.origSize * 100).toFixed(1);
     console.log(`TC3 merge-a: ${r.origSize}B → ${r.outSize}B (${pct}%) pages=${r.pages} meta="${r.meta}"`);
-    console.log("TC3 meta contains honest message:", /no reduction|optimal/i.test(r.meta) || pct <= 0 ? "YES" : "check");
+    console.log("TC3 meta contains honest message:", /no reduction|optimal/i.test(r.meta) || Number(pct) <= 0 ? "YES" : "check");
     expect(r.pages).toBe(1);
   });
 

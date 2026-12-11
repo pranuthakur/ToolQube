@@ -26,16 +26,17 @@ const dmMono = DM_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://pdfnova.app"),
   title: {
-    default: "PDFNOVA — Your PDFs. Handled Beautifully.",
-    template: "%s · PDFNOVA",
+    default: "ToolQube — Everything You Need. One Powerful Toolkit.",
+    template: "%s · ToolQube",
   },
   description:
-    "Everything you need to convert, edit, compress and organize your PDFs. All in one simple place — free, private, in your browser.",
+    "120+ free tools to convert, edit, compress and organize PDFs, images, text and documents — all in one place, private, in your browser.",
   openGraph: {
-    title: "PDFNOVA — Your PDFs. Handled Beautifully.",
+    title: "ToolQube — Everything You Need. One Powerful Toolkit.",
     description:
       "Merge, split, compress, convert and organize PDFs — free, private, entirely in your browser.",
     type: "website",
+    images: [{ url: "/icon-512.png", width: 512, height: 512 }],
   },
 };
 

@@ -50,7 +50,7 @@ export function MergeTool() {
     }
     setP(95, "Saving…");
     const bytes = await out.save();
-    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: "pdfnova-merged.pdf", meta: `${files.length} files combined` });
+    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: "toolqube-merged.pdf", meta: `${files.length} files combined` });
   });
 
   return (

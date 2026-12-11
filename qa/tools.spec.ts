@@ -20,9 +20,12 @@ async function pagesOf(file: string) {
 }
 
 async function runAndDownload(page: Page, btnText: string | RegExp, saveAs: string) {
+  await page.getByRole("button", { name: btnText }).click();
+  const dlBtn = page.getByRole("button", { name: "Download", exact: true }).first();
+  await expect(dlBtn).toBeVisible({ timeout: 90_000 });
   const [dl] = await Promise.all([
-    page.waitForEvent("download", { timeout: 90_000 }),
-    page.getByRole("button", { name: btnText }).click(),
+    page.waitForEvent("download", { timeout: 30_000 }),
+    dlBtn.click(),
   ]);
   const p = path.join(OUT, saveAs);
   await dl.saveAs(p);
@@ -35,7 +38,15 @@ test.describe("Routes", () => {
     "merge-pdf", "split-pdf", "organize-pdf", "extract-pages", "rotate-pdf",
     "compress-pdf", "pdf-to-jpg", "jpg-to-pdf", "image-to-pdf",
     "watermark-pdf", "page-numbers", "add-images",
-    "protect-pdf", "unlock-pdf",
+    "protect-pdf", "unlock-pdf", "image-resizer", "image-compressor",
+    "image-cropper", "image-rotator", "image-flipper", "image-converter",
+    "image-metadata-viewer",
+    "word-counter", "character-counter", "case-converter", "text-reverser",
+    "markdown-editor",
+    "docx-to-pdf", "docx-to-html", "docx-to-text", "txt-to-docx", "rtf-to-text",
+    "pdf-to-png", "sign-pdf", "image-watermark", "text-diff-checker", "csv-to-json",
+    "pdf-to-word", "pdf-metadata-editor", "image-to-base64",
+    "remove-duplicate-lines", "json-to-csv",
   ];
   for (const slug of slugs) {
     test(`/tools/${slug} loads`, async ({ page }) => {
@@ -44,7 +55,7 @@ test.describe("Routes", () => {
       expect(res?.status()).toBe(200);
       await expect(page.locator("h1")).toBeVisible();
       // no blank screen
-      expect(await page.locator("body").innerText()).toContain("PDFNOVA");
+      expect(await page.locator("body").innerText()).toContain("ToolQube");
       const real = errs.filter((e) => !/favicon|Download the React DevTools/i.test(e));
       expect(real, `console errors on ${slug}: ${real.join(" | ")}`).toEqual([]);
     });
@@ -129,7 +140,7 @@ test.describe("PDF tools", () => {
   test("compress → result shows size comparison", async ({ page }) => {
     await page.goto("/tools/compress-pdf");
     await page.locator('input[type="file"]').setInputFiles(F("doc3.pdf"));
-    await runAndDownload(page, "Compress PDF", "comp.pdf");
+    await runAndDownload(page, "Optimize PDF", "comp.pdf");
     expect(await pagesOf(OUT + "/comp.pdf")).toBe(3);
   });
 
@@ -152,7 +163,7 @@ test.describe("PDF tools", () => {
   test("image-to-pdf: png+jpg+webp → 3-page PDF (per-page default)", async ({ page }) => {
     await page.goto("/tools/image-to-pdf");
     await page.locator('input[type="file"]').setInputFiles([F("photo.png"), F("photo.jpg"), F("photo.webp")]);
-    await expect(page.locator(".card").filter({ hasText: "photo.webp" })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator(".card.overflow-hidden").filter({ hasText: "photo.webp" })).toBeVisible({ timeout: 15000 });
     const out = await runAndDownload(page, "Convert to PDF", "img2pdf.pdf");
     expect(await pagesOf(out)).toBe(3);
   });

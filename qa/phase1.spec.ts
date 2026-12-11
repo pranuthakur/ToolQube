@@ -50,9 +50,9 @@ test.describe("Phase 1 — routes", () => {
 test.describe("Phase 1 — navigation", () => {
   test("logo returns to homepage from a tool page", async ({ page }) => {
     await page.goto("/tools/merge-pdf");
-    await page.locator("header a.font-display").first().click();
+    await page.locator('header a[href="/"]').first().click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator("h1")).toContainText("Handled Beautifully");
+    await expect(page.locator("h1")).toContainText("One Powerful Toolkit");
   });
 
   test("all navbar links navigate", async ({ page }) => {

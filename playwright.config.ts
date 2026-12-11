@@ -7,7 +7,7 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: process.env.TOOLQUBE_BASE_URL ?? "http://localhost:3000",
     headless: true,
     viewport: { width: 1280, height: 900 },
   },

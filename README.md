@@ -1,4 +1,4 @@
-# PDFNOVA 2.0
+# ToolQube
 
 **Your PDFs. Handled Beautifully.**
 

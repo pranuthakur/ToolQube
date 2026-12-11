@@ -7,7 +7,7 @@ const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "results");
 fs.mkdirSync(OUT, { recursive: true });
 
-const BASE = process.env.PDFNOVA_BASE_URL ?? "http://localhost:3100";
+const BASE = process.env.TOOLQUBE_BASE_URL ?? process.env.PDFNOVA_BASE_URL ?? "http://localhost:3000";
 
 async function uploadAndConvert(page: Page, fixture: string) {
   await page.goto(`${BASE}/tools/pdf-to-excel`);

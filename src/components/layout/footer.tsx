@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText } from "lucide-react";
+import { LogoMark } from "@/components/logo";
 import { TOOLS } from "@/lib/tools";
 
 export function Footer() {
@@ -8,14 +8,14 @@ export function Footer() {
     <footer className="mt-24 border-t border-[var(--line)] bg-[var(--surface)]">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
-          <div className="flex items-center gap-2.5 font-display text-lg font-bold">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--primary-fill)] text-white">
-              <FileText size={15} />
+          <div className="flex items-center gap-2.5">
+            <LogoMark className="h-8 w-8" />
+            <span className="font-display text-lg font-bold">
+              Tool<span className="text-[var(--primary)]">Qube</span>
             </span>
-            PDFNOVA
           </div>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-[var(--muted)]">
-            Your PDFs. Handled Beautifully. Free, private PDF tools that run entirely in your browser.
+            Everything You Need. One Powerful Toolkit. Free, private tools that run entirely in your browser.
           </p>
         </div>
         <div>
@@ -40,7 +40,7 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t border-[var(--line)] py-5 text-center text-xs text-[var(--muted)]">
-        © {new Date().getFullYear()} PDFNOVA — Made for your documents. All processing happens locally in your browser.
+        © {new Date().getFullYear()} ToolQube — Made for your documents. All processing happens locally in your browser.
       </div>
     </footer>
   );

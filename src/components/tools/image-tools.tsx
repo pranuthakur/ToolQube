@@ -166,7 +166,7 @@ export function JpgToPdfTool() {
     }
     setP(95, "Saving…");
     const bytes = await doc.save();
-    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: "pdfnova-images.pdf", meta: `${images.length} image(s) → PDF` });
+    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: "toolqube-images.pdf", meta: `${images.length} image(s) → PDF` });
   });
 
   return (
@@ -306,7 +306,7 @@ export function ImageToPdfTool() {
     }
     setP(95, "Saving PDF…");
     const bytes = await doc.save();
-    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: "PDFNOVA-Images.pdf", meta: `${images.length} image(s) → ${groups.length} page(s)` });
+    setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: "toolqube-images-grid.pdf", meta: `${images.length} image(s) → ${groups.length} page(s)` });
   });
 
   const sel = <K extends keyof typeof cfg>(k: K, v: (typeof cfg)[K]) => setCfg((c) => ({ ...c, [k]: v }));

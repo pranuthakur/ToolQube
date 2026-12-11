@@ -100,7 +100,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
     expect(await idbCount(page)).toBe(3); // 2 uploads + 1 output
 
     await page.goto(`${BASE}/tools`);
-    await expect(page.getByText("pdfnova-merged.pdf")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("toolqube-merged.pdf")).toBeVisible({ timeout: 10000 });
     await expect(page.getByText("processed result")).toBeVisible();
 
     // delete one file individually (no confirmation on single delete)
@@ -111,7 +111,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
     // Clear All with confirmation
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Clear all" }).click();
-    await expect(page.getByText("pdfnova-merged.pdf")).toHaveCount(0, { timeout: 10000 });
+    await expect(page.getByText("toolqube-merged.pdf")).toHaveCount(0, { timeout: 10000 });
     await expect(page.getByText("merge-b.pdf")).toHaveCount(0);
     expect(await idbCount(page)).toBe(0);
   });
@@ -168,7 +168,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
 
     // The pending file must still be staged → a PDF tool consumes it
     await page.goto(`${BASE}/tools/merge-pdf`);
-    await expect(page.getByText("merge-a.pdf")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("merge-a.pdf", { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/Loaded saved file/)).toBeVisible({ timeout: 10000 });
   });
 });

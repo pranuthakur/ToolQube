@@ -57,7 +57,7 @@ test.describe("Phase 2A — Merge PDF", () => {
     expect(head).toBe("%PDF-");
     expect(await pageSizes(out)).toEqual(["200x200", "400x300", "400x300"]);
 
-    await expect(page.getByText("pdfnova-merged.pdf")).toBeVisible();
+    await expect(page.getByText("toolqube-merged.pdf")).toBeVisible();
     await expect(page.getByText("2 files combined")).toBeVisible();
   });
 
@@ -96,7 +96,7 @@ test.describe("Phase 2A — Merge PDF", () => {
     if (inList > 0) {
       await page.getByRole("button", { name: "Merge PDFs" }).click();
       await page.waitForTimeout(3000);
-      const resultVisible = await page.getByText("pdfnova-merged.pdf").count();
+      const resultVisible = await page.getByText("toolqube-merged.pdf").count();
       const toastCount = await page.locator(".toast").count();
       console.log(`TC5 OBSERVED: after merge click — resultCard=${resultVisible > 0}, toasts=${toastCount}`);
       expect(resultVisible).toBe(0); // no fake success
@@ -110,7 +110,7 @@ test.describe("Phase 2A — Merge PDF", () => {
     await expect(rows(page)).toHaveCount(2);
     await page.getByRole("button", { name: "Merge PDFs" }).click();
     await expect(page.locator(".toast").first()).toBeVisible({ timeout: 8000 });
-    await expect(page.getByText("pdfnova-merged.pdf")).toHaveCount(0);
+    await expect(page.getByText("toolqube-merged.pdf")).toHaveCount(0);
   });
 
   test("TC7: remove file and clear-all update the list", async ({ page }) => {

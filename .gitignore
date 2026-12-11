@@ -1,10 +1,13 @@
 node_modules/
 .next/
 out/
+dist/
+build/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
 backup-v1/
+release/
 
 # env files (keep .env.example)
 .env
@@ -28,6 +31,8 @@ FINAL-QA-*.md
 FIX-*.md
 QA-*.md
 REMOVE-*.md
+PDFNOVA-*.md
+ELECTRON-PERSISTENCE-TEST.md
 
 # QA screenshots
 qa/shots/

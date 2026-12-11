@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { FileText, Search, Menu, X } from "lucide-react";
+import { Search, Menu, X } from "lucide-react";
+import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
@@ -42,11 +43,8 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center gap-6 px-5 py-3.5">
-        <Link href="/" className="flex items-center gap-2.5 font-display text-xl font-bold tracking-wide">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-fill)] text-white shadow-md shadow-[rgba(var(--primary-rgb),0.3)]">
-            <FileText size={18} />
-          </span>
-          PDFNOVA
+        <Link href="/" className="flex items-center gap-2.5">
+          <Logo />
         </Link>
 
         <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Main">

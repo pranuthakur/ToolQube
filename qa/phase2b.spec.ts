@@ -106,7 +106,7 @@ test.describe("Phase 2B — Split PDF", () => {
     await nums.nth(1).fill("2");
     await page.getByRole("button", { name: "Extract pages" }).click();
     await expect(page.locator(".toast").first()).toBeVisible({ timeout: 8000 });
-    await expect(page.getByText("pdfnova").and(page.getByText("_p"))).toHaveCount(0);
+    await expect(page.getByText("toolqube").and(page.getByText("_p"))).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Download" })).toHaveCount(0);
   });
 

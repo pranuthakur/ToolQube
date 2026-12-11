@@ -109,7 +109,7 @@ test.describe("Phase 3B — Watermark PDF", () => {
     expect(c[0]).toContain(" gs");
     const doc = await PDFDocument.load(fs.readFileSync(out));
     expect(doc.getPageCount()).toBe(6);
-    console.log("TC4 watermark ops snippet:", c[0].match(/q\n[^Q]*Q/gs)?.[0]?.slice(0, 400));
+    console.log("TC4 watermark ops snippet:", c[0].match(/q\n[^Q]*Q/g)?.[0]?.slice(0, 400));
   });
 
   test("TC5: original page content preserved", async ({ page }) => {
@@ -125,7 +125,7 @@ test.describe("Phase 3B — Watermark PDF", () => {
 
   test("TC6: long watermark text", async ({ page }) => {
     await upload(page, PDF6);
-    const long = "DRAFT - DO NOT DISTRIBUTE - PROPERTY OF PDFNOVA - ".repeat(3);
+    const long = "DRAFT - DO NOT DISTRIBUTE - PROPERTY OF TOOLQUBE - ".repeat(3);
     const out = await stamp(page, "wm-long.pdf", long);
     const c = await pageContents(out);
     expect(hasText(c[0], "DO NOT DISTRIBUTE")).toBe(true);
@@ -147,7 +147,7 @@ test.describe("Phase 3B — Watermark PDF", () => {
     const dl = await page.getByRole("button", { name: "Download" }).count();
     console.log("TC8 unicode: toasts=", toasts, "download=", dl);
     if (dl) {
-      const out = "C:\\Users\\Jatin Thakur\\Downloads\\PDFNOVA\\qa\\results\\wm-unicode.pdf";
+      const out = path.join(OUT, "wm-unicode.pdf");
       const d = page.getByRole("button", { name: "Download" });
       const [x] = await Promise.all([page.waitForEvent("download"), d.click()]);
       await x.saveAs(out);

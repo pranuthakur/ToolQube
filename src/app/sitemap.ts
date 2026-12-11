@@ -8,7 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/tools`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.9 },
     { url: `${base}/features`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.4 },
-    ...TOOLS.map((t) => ({
+    ...TOOLS.filter((t) => t.status === "live").map((t) => ({
       url: `${base}/tools/${t.slug}`,
       lastModified: new Date(),
       changeFrequency: "monthly" as const,

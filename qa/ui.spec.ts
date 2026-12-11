@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import path from "path";
 
 function watch(page: Page) {
   const errors: string[] = [];
@@ -20,21 +21,44 @@ test.describe("UI & theme", () => {
   });
 
   test("tools dashboard: search + category filter", async ({ page }) => {
+    const main = page.locator("main");
+    const card = (t: string) => main.getByRole("heading", { name: t });
     await page.goto("/tools");
     await page.getByPlaceholder(/Search tools/i).fill("watermark");
-    await expect(page.getByText("Add Watermark")).toBeVisible();
-    await expect(page.getByText("Merge PDF")).not.toBeVisible();
+    await expect(card("Add Watermark")).toBeVisible();
+    await expect(card("Merge PDF")).not.toBeVisible();
     await page.getByPlaceholder(/Search tools/i).fill("");
-    await page.getByRole("button", { name: "Optimize PDF" }).click();
-    await expect(page.getByText("Compress PDF")).toBeVisible();
-    await expect(page.getByText("Add Watermark")).not.toBeVisible();
+    // section filter
+    await page.getByRole("button", { name: "PDF Tools", exact: true }).click();
+    await expect(card("Optimize PDF")).toBeVisible();
+    await expect(card("Add Watermark")).toBeVisible();
+    await expect(card("Image to PDF")).not.toBeVisible();
+    // subcategory filter narrows within the section
+    await page.getByRole("button", { name: "Optimize", exact: true }).click();
+    await expect(card("Optimize PDF")).toBeVisible();
+    await expect(card("Add Watermark")).not.toBeVisible();
   });
 
-  test("recently used appears after visiting a tool", async ({ page }) => {
-    await page.goto("/tools/merge-pdf");
+  test("saved files: section visible, empty state, uploaded PDF appears", async ({ page }) => {
+    const section = page.locator('section[aria-label="Saved files"]');
+    // Fresh browser context → IndexedDB is empty → empty state
     await page.goto("/tools");
-    await expect(page.getByText("Recently used")).toBeVisible();
-    await expect(page.getByText("Merge PDF").first()).toBeVisible();
+    await expect(section).toBeVisible();
+    await expect(section.getByRole("heading", { name: "Saved files" })).toBeVisible();
+    await expect(section.getByText(/No saved files yet/)).toBeVisible();
+
+    // Uploading a PDF in a tool auto-saves it to Saved files
+    await page.goto("/tools/merge-pdf");
+    await page
+      .locator(".dropzone input[type=file]")
+      .setInputFiles(path.join(__dirname, "fixtures", "merge-a.pdf"));
+    await expect(page.getByText("merge-a.pdf")).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(800); // allow auto-save to finish
+
+    await page.goto("/tools");
+    await expect(section.getByText("merge-a.pdf")).toBeVisible({ timeout: 10000 });
+    await expect(section.getByRole("button", { name: "Delete merge-a.pdf" })).toBeVisible();
+    await expect(section.getByRole("button", { name: "Open merge-a.pdf in a tool" })).toBeVisible();
   });
 
   test("mobile viewport: no horizontal overflow", async ({ page }) => {

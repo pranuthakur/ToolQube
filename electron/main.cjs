@@ -1,5 +1,5 @@
 /**
- * PDFNOVA 2.0 — Electron main process
+ * ToolQube — Electron main process
  *
  * Spawns the Next.js standalone production server locally and loads it in a
  * BrowserWindow. No remote URLs are used; everything runs on 127.0.0.1.
@@ -38,7 +38,8 @@ function getStandaloneDir() {
   const root = getProjectRoot();
   const candidates = [
     path.join(root, ".next", "standalone"),
-    path.join(root, ".next", "standalone", "PDFNOVA"), // nested when tracing root differs
+    path.join(root, ".next", "standalone", "ToolQube"), // nested when tracing root differs
+    path.join(root, ".next", "standalone", "PDFNOVA"), // legacy nested name from previous project folder
   ];
   for (const dir of candidates) {
     if (fs.existsSync(path.join(dir, "server.js"))) return dir;
@@ -68,7 +69,7 @@ function ensureStandaloneAssets(standaloneDir, projectRoot) {
     if (fs.existsSync(to)) continue;
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.cpSync(from, to, { recursive: true });
-    console.log(`[pdfnova] copied assets: ${from} -> ${to}`);
+    console.log(`[toolqube] copied assets: ${from} -> ${to}`);
   }
 }
 
@@ -95,7 +96,7 @@ function startNextServer() {
 
     ensureStandaloneAssets(standaloneDir, projectRoot);
 
-    console.log(`[pdfnova] starting standalone server: ${serverEntry}`);
+    console.log(`[toolqube] starting standalone server: ${serverEntry}`);
 
     // ELECTRON_RUN_AS_NODE makes the Electron binary behave as plain Node,
     // so no system Node.js installation is required at runtime.
@@ -128,7 +129,7 @@ function startNextServer() {
     // process). Treat that as a startup failure rather than hanging.
     nextServer.on("exit", (code) => {
       if (!quitting && code !== 0 && code !== null) {
-        console.error(`[pdfnova] standalone server exited early (code ${code})`);
+        console.error(`[toolqube] standalone server exited early (code ${code})`);
       }
       nextServer = null;
     });
@@ -174,7 +175,7 @@ function createWindow() {
     height: 900,
     minWidth: 1000,
     minHeight: 700,
-    title: "PDFNOVA",
+    title: "ToolQube",
     backgroundColor: "#ffffff",
     show: false, // reveal only after content is ready
     webPreferences: {
@@ -190,7 +191,7 @@ function createWindow() {
   });
 
   mainWindow.webContents.on("did-fail-load", (_e, code, desc, url) => {
-    console.error(`[pdfnova] did-fail-load ${code} ${desc} (${url})`);
+    console.error(`[toolqube] did-fail-load ${code} ${desc} (${url})`);
   });
 
   mainWindow.on("closed", () => {
@@ -198,7 +199,7 @@ function createWindow() {
   });
 
   mainWindow.loadURL(APP_URL).catch((err) => {
-    console.error("[pdfnova] loadURL failed:", err);
+    console.error("[toolqube] loadURL failed:", err);
   });
 }
 
@@ -211,9 +212,9 @@ app.whenReady().then(async () => {
     await startNextServer();
     createWindow();
   } catch (err) {
-    console.error("[pdfnova] startup failed:", err);
+    console.error("[toolqube] startup failed:", err);
     dialog.showErrorBox(
-      "PDFNOVA failed to start",
+      "ToolQube failed to start",
       `${err instanceof Error ? err.message : String(err)}\n\n` +
         `Make sure the app was built correctly (npm run build).`
     );

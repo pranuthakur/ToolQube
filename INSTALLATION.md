@@ -8,7 +8,7 @@
 ## Steps
 
 ```bash
-cd PDFNOVA
+cd ToolQube
 npm install
 npm run dev
 ```

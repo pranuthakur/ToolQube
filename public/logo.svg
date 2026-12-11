@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#C75A3A"/>
+  <g transform="translate(2 2) scale(0.9375)" fill="#FAF7F0">
+    <rect x="9" y="13" width="26" height="8" rx="2"/>
+    <rect x="18" y="13" width="8" height="34" rx="2"/>
+  </g>
+  <g transform="translate(2 2) scale(0.9375)" fill="none" stroke="#FAF7F0" stroke-width="6">
+    <circle cx="44" cy="32" r="10.5"/>
+  </g>
+  <path transform="translate(2 2) scale(0.9375)" d="M52 40 L59 47" fill="none" stroke="#FAF7F0" stroke-width="6" stroke-linecap="round"/>
+  <text x="74" y="45" font-family="'DM Sans','Segoe UI',Arial,sans-serif" font-size="30" font-weight="700" letter-spacing="0.5">
+    <tspan fill="#2E2823">Tool</tspan><tspan fill="#C75A3A">Qube</tspan>
+  </text>
+</svg>
