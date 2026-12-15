@@ -133,7 +133,7 @@ export function SplitTool() {
 
   return (
     <ToolShell
-      upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Click thumbnails to select pages for extraction" />}
+      upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} inputLabel="Select a PDF to split" title="Drop a PDF here" subtitle="Click thumbnails to select pages for extraction" />}
       preview={file && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -293,6 +293,12 @@ export function ExtractTool() {
     setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: `${baseName(file!.name)}_extract.pdf`, meta: `${idx.length} page(s) extracted` });
   });
 
+  const removeFile = () => {
+    setFile(null);
+    setSelected(new Set());
+    reset();
+  };
+
   return (
     <ToolShell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Click pages to select them" />}
@@ -300,7 +306,10 @@ export function ExtractTool() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {count ? `${count} pages` : ""}</span></p>
-            {count > 0 && <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => setSelected(new Set())}>Clear selection</button>}
+            <div className="flex shrink-0 items-center gap-3">
+              {count > 0 && <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => setSelected(new Set())}>Clear selection</button>}
+              <button type="button" aria-label="Remove PDF" className="text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)]" onClick={removeFile}>Remove</button>
+            </div>
           </div>
           {count > 0 && (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
@@ -317,7 +326,7 @@ export function ExtractTool() {
       action={{ label: `Extract ${selected.size || ""} page(s)`, disabled: !file || selected.size === 0, busy, onClick: process }}
       progress={progress}
       result={result}
-      onReset={reset}
+      onReset={removeFile}
     />
   );
 }

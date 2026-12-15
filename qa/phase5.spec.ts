@@ -196,6 +196,9 @@ test.describe("A11y — deep", () => {
 
   test("identify unlabeled input on split-pdf", async ({ page }) => {
     await page.goto("/tools/split-pdf");
+    const uploadInput = page.locator('input[type="file"]');
+    await expect(uploadInput).toHaveAttribute("data-upload-ready", "true");
+    await expect(uploadInput).toHaveAttribute("aria-label", "Select a PDF to split");
     const info = await page.evaluate(() => {
       return Array.from(document.querySelectorAll("input,select,textarea")).map((i) => ({
         type: (i as HTMLInputElement).type,

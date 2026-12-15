@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument, PDFName, PDFArray, decodePDFRawStream } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { gotoTool } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -151,28 +152,40 @@ test.describe("Fix3 — alpha numbering >26 + fractional start", () => {
 
 test.describe("Fix4 — WEBP handling", () => {
   test("jpg-to-pdf: WEBP-only converts to valid PDF", async ({ page }) => {
-    await page.goto("/tools/jpg-to-pdf");
-    await page.locator(".dropzone input[type=file]").first().setInputFiles(WEBP);
+    await gotoTool(page, "jpg-to-pdf");
+    const input = page.locator(".dropzone input[type=file]").first();
+    await expect(input).toHaveAttribute("data-upload-ready", "true");
+    await input.setInputFiles(WEBP);
     await expect(page.getByText("photo.webp")).toBeVisible({ timeout: 5000 });
-    await page.getByRole("button", { name: "Convert to PDF" }).click();
+    const convert = page.getByRole("button", { name: "Convert to PDF" });
+    await expect(convert).toBeEnabled();
+    await convert.click();
     const out = await download(page);
     const doc = await PDFDocument.load(fs.readFileSync(out));
     expect(doc.getPageCount()).toBe(1);
   });
 
   test("jpg-to-pdf: mixed JPG+PNG+WEBP all included", async ({ page }) => {
-    await page.goto("/tools/jpg-to-pdf");
-    await page.locator(".dropzone input[type=file]").first().setInputFiles([JPG, PNG, WEBP]);
-    await page.waitForTimeout(800);
-    await page.getByRole("button", { name: "Convert to PDF" }).click();
+    await gotoTool(page, "jpg-to-pdf");
+    const input = page.locator(".dropzone input[type=file]").first();
+    await expect(input).toHaveAttribute("data-upload-ready", "true");
+    await input.setInputFiles([JPG, PNG, WEBP]);
+    await expect(page.getByText("photo.jpg")).toBeVisible();
+    await expect(page.getByText("photo.png")).toBeVisible();
+    await expect(page.getByText("photo.webp")).toBeVisible();
+    const convert = page.getByRole("button", { name: "Convert to PDF" });
+    await expect(convert).toBeEnabled();
+    await convert.click();
     const out = await download(page);
     const doc = await PDFDocument.load(fs.readFileSync(out));
     expect(doc.getPageCount()).toBe(3);
   });
 
   test("add-images: WEBP visibly rejected", async ({ page }) => {
-    await page.goto("/tools/add-images");
-    await page.locator(".dropzone input[type=file]").nth(1).setInputFiles(WEBP);
+    await gotoTool(page, "add-images");
+    const input = page.locator(".dropzone input[type=file]").nth(1);
+    await expect(input).toHaveAttribute("data-upload-ready", "true");
+    await input.setInputFiles(WEBP);
     await expect(page.locator(".toast").first()).toBeVisible({ timeout: 5000 });
     await expect(page.getByText(/unsupported|WebP/i)).toBeVisible();
   });

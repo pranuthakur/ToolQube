@@ -6,8 +6,36 @@ build/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+/0
+/1
 backup-v1/
 release/
+electron-dist/
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.blockmap
+
+# Vercel state and local deployment credentials
+.vercel/
+.npmrc
+!.npmrc.example
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Local caches and generated audit / QA reports
+.npm/
+.npm-cache/
+npm-cache/
+.cache/
+.turbo/
+coverage/
+audit-logs/
+playwright.edge.tmp.config.ts
 
 # env files (keep .env.example)
 .env

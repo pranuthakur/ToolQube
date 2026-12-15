@@ -16,6 +16,8 @@ import {
   Wand2, SlidersVertical, Circle, MonitorSmartphone, Printer, Files,
   BookOpen, Hash, Eraser, Link as LinkIcon, BadgeCheck, Wrench, PaintBucket,
   Type, Braces, ArrowDownAZ, Replace,
+  AlignCenter, Activity,
+  MoveRight,
 } from "lucide-react";
 import type { Tool } from "@/lib/tools";
 import { cn } from "@/lib/utils";
@@ -45,6 +47,8 @@ const ICONS: Record<string, React.ComponentType<{ size?: number | string; classN
   "book-open": BookOpen, hash: Hash, eraser: Eraser, link: LinkIcon,
   "badge-check": BadgeCheck, wrench: Wrench, "paint-bucket": PaintBucket,
   type: Type, braces: Braces, "arrow-down-a-z": ArrowDownAZ, replace: Replace,
+  "align-center": AlignCenter, activity: Activity, "scan-search": ScanSearch,
+  "move-right": MoveRight,
 };
 
 const TINTS = [

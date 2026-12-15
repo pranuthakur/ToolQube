@@ -22,7 +22,9 @@ test.describe("Local PDF.js worker", () => {
   test("TC1: worker loads from local /pdf.worker.min.mjs, zero unpkg requests", async ({ page }) => {
     const urls = watchRequests(page);
     await page.goto(`${BASE}/tools/split-pdf`);
+    await page.waitForLoadState("networkidle");
     await page.locator(".dropzone input[type=file]").setInputFiles(SPLIT);
+    await expect(page.getByRole("button", { name: "Extract pages" })).toBeEnabled({ timeout: 30000 });
     // thumbnails render → pdf.js worker must be fetched
     await expect(page.locator('img[alt*="page" i], [class*="thumb"] img').first()).toBeVisible({ timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(3000);
@@ -31,7 +33,7 @@ test.describe("Local PDF.js worker", () => {
     expect(workerReq, "expected a pdf.worker request").toBeTruthy();
     expect(workerReq).toContain("/pdf.worker.min.mjs");
     expect(workerReq).not.toContain("unpkg");
-    const expectedOrigin = new URL(BASE || "http://localhost:3000").origin;
+    const expectedOrigin = new URL(BASE || process.env.TOOLQUBE_BASE_URL || "http://localhost:3000").origin;
     expect(workerReq!.startsWith(expectedOrigin + "/")).toBe(true);
 
     const external = urls.filter((u) => /unpkg|cdn\.|googleapis|gstatic/.test(u));
@@ -41,6 +43,7 @@ test.describe("Local PDF.js worker", () => {
   test("TC2: PDF→JPG conversion works with local worker", async ({ page }) => {
     const urls = watchRequests(page);
     await page.goto(`${BASE}/tools/pdf-to-jpg`);
+    await page.waitForLoadState("networkidle");
     await page.locator(".dropzone input[type=file]").setInputFiles(SPLIT);
     await page.getByRole("button", { name: /convert|jpg/i }).first().click();
     const dl = page.getByRole("button", { name: "Download" });
@@ -57,6 +60,7 @@ test.describe("Local PDF.js worker", () => {
 
   test("TC3: merge + split still produce valid PDFs", async ({ page }) => {
     await page.goto(`${BASE}/tools/merge-pdf`);
+    await page.waitForLoadState("networkidle");
     await page.locator(".dropzone input[type=file]").setInputFiles([A, B]);
     await page.getByRole("button", { name: "Merge PDFs" }).click();
     const dl = page.getByRole("button", { name: "Download" });
@@ -69,6 +73,7 @@ test.describe("Local PDF.js worker", () => {
     expect(doc.getPageCount()).toBe(3);
 
     await page.goto(`${BASE}/tools/split-pdf`);
+    await page.waitForLoadState("networkidle");
     await page.locator(".dropzone input[type=file]").setInputFiles(SPLIT);
     await page.waitForTimeout(1500);
     const splitBtn = page.getByRole("button", { name: /split|extract|download/i }).first();
@@ -77,6 +82,7 @@ test.describe("Local PDF.js worker", () => {
 
   test("TC4: offline rendering after warm-up (honest check)", async ({ page, context }) => {
     await page.goto(`${BASE}/tools/split-pdf`);
+    await page.waitForLoadState("networkidle");
     await page.locator(".dropzone input[type=file]").setInputFiles(SPLIT);
     // warm up: let worker + assets load and thumbnails render once
     await page.waitForTimeout(4000);

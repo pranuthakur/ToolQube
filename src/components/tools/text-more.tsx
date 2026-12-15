@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Copy, Check, Eraser } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { useRegexWorker, type RegexWorkerRequest } from "@/lib/use-regex-worker";
 import { SectionLabel } from "./shared";
 
 async function copyText(text: string, okMsg = "📋 Copied to clipboard.") {
@@ -25,8 +26,8 @@ function useCopied(): [boolean, (t: string, msg?: string) => void] {
   return [copied, copy];
 }
 
-function TextArea({ value, onChange, placeholder, label, minH = "min-h-[200px]" }: {
-  value: string; onChange: (v: string) => void; placeholder?: string; label?: string; minH?: string;
+function TextArea({ value, onChange, placeholder, label, minH = "min-h-[200px]", maxLength }: {
+  value: string; onChange: (v: string) => void; placeholder?: string; label?: string; minH?: string; maxLength?: number;
 }) {
   return (
     <div>
@@ -37,6 +38,7 @@ function TextArea({ value, onChange, placeholder, label, minH = "min-h-[200px]" 
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder ?? "Paste or type your text here…"}
         spellCheck={false}
+        maxLength={maxLength}
       />
     </div>
   );
@@ -139,41 +141,15 @@ export function RegexTesterTool() {
   const [flags, setFlags] = useState<Set<string>>(new Set(["g"]));
   const [text, setText] = useState("");
   const [replaceWith, setReplaceWith] = useState("");
-  const [error, setError] = useState("");
-
-  const result = useMemo(() => {
-    setError("");
-    if (!pattern) return { matches: [] as { index: number; text: string; groups: string[] }[], replaced: "", count: 0 };
-    let re: RegExp;
-    try {
-      re = new RegExp(pattern, [...flags].join(""));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Invalid pattern");
-      return { matches: [] as { index: number; text: string; groups: string[] }[], replaced: "", count: 0 };
-    }
-    const matches: { index: number; text: string; groups: string[] }[] = [];
-    const g = new RegExp(pattern, [...flags].filter((f) => f !== "y").join(""));
-    g.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    let guard = 0;
-    const global = flags.has("g") || flags.has("y");
-    while ((m = global ? g.exec(text) : g.exec(text)) !== null && guard++ < 500) {
-      matches.push({
-        index: m.index,
-        text: m[0],
-        groups: m.slice(1).map((x) => x ?? "∅"),
-      });
-      if (!global) break;
-      if (m[0] === "") g.lastIndex++;
-      if (guard >= 500) break;
-    }
-    let replaced = text;
-    try {
-      replaced = text.replace(new RegExp(pattern, [...flags].join("")), replaceWith);
-    } catch { /* keep original */ }
-    return { matches, replaced, count: matches.length };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pattern, flags, text, replaceWith]);
+  const flagText = RX_FLAGS.filter((flag) => flags.has(flag)).join("");
+  const request = useMemo<RegexWorkerRequest | null>(() => pattern ? {
+    kind: "tester", pattern, flags: flagText, text, replacement: replaceWith,
+  } : null, [pattern, flagText, text, replaceWith]);
+  const { response, pending, cancel } = useRegexWorker(request);
+  const error = response && !response.ok ? response.error ?? "The regular expression could not be evaluated." : "";
+  const result = response?.ok && response.kind === "tester"
+    ? { matches: response.matches ?? [], replaced: response.replaced ?? "", count: response.count ?? 0 }
+    : { matches: [] as { index: number; text: string; groups: string[] }[], replaced: "", count: 0 };
 
   const toggleFlag = (f: string) => {
     setFlags((prev) => {
@@ -198,6 +174,7 @@ export function RegexTesterTool() {
                 placeholder="e.g. \b\w+@\w+\.\w+\b"
                 spellCheck={false}
                 aria-label="Regex pattern"
+                maxLength={2048}
               />
               <span className="font-mono text-[var(--muted)]">/</span>
             </div>
@@ -219,12 +196,13 @@ export function RegexTesterTool() {
             </div>
           </div>
         </div>
-        {error && <p className="text-sm text-red-600 dark:text-red-400">⚠ {error}</p>}
-        <TextArea value={text} onChange={setText} label="Test string" placeholder="Paste text to test against…" minH="min-h-[160px]" />
+        {error && <p role="status" className="text-sm text-red-600 dark:text-red-400">⚠ {error}</p>}
+        <TextArea value={text} onChange={setText} label="Test string" placeholder="Paste text to test against…" minH="min-h-[160px]" maxLength={200_000} />
       </div>
       <div className="card p-5">
         <div className="flex items-center justify-between">
-          <SectionLabel>{result.count} match{result.count === 1 ? "" : "es"}</SectionLabel>
+          <SectionLabel>{pending ? "Checking pattern…" : `${result.count} match${result.count === 1 ? "" : "es"}`}</SectionLabel>
+          {pending && <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={cancel}>Cancel analysis</button>}
           <CopyBtn text={result.replaced} label="Copy replaced text" disabled={!text} />
         </div>
         {result.matches.length > 0 && (
@@ -247,7 +225,7 @@ export function RegexTesterTool() {
       </div>
       <div className="card p-5">
         <SectionLabel>Replace with (preview)</SectionLabel>
-        <input className="input w-full font-mono" value={replaceWith} onChange={(e) => setReplaceWith(e.target.value)} placeholder="$1, $&, $` etc. — blank = delete matches" aria-label="Replacement" />
+        <input className="input w-full font-mono" value={replaceWith} onChange={(e) => setReplaceWith(e.target.value)} placeholder="$1, $&, $` etc. — blank = delete matches" aria-label="Replacement" maxLength={200_000} />
         <div className="mt-3">
           <SectionLabel>Replaced output</SectionLabel>
           <div className="input min-h-[120px] w-full whitespace-pre-wrap break-words bg-[var(--surface)] p-3 font-mono text-sm">
@@ -345,41 +323,27 @@ export function TextFindReplaceTool() {
   const [wholeWord, setWholeWord] = useState(false);
   const [all, setAll] = useState(true);
 
-  const { output, count, error } = useMemo(() => {
-    if (!find) return { output: text, count: 0, error: "" };
-    try {
-      let re: RegExp;
-      if (regex) {
-        re = new RegExp(find, `${ignoreCase ? "i" : ""}g`);
-      } else {
-        const esc = find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const body = wholeWord ? `\\b${esc}\\b` : esc;
-        re = new RegExp(body, `${ignoreCase ? "i" : ""}g`);
-      }
-      let n = 0;
-      const out = text.replace(re, (...args) => {
-        n++;
-        if (!all && n > 1) return args[0];
-        return replace;
-      });
-      return { output: out, count: n, error: "" };
-    } catch (e) {
-      return { output: text, count: 0, error: e instanceof Error ? e.message : "Invalid pattern" };
-    }
-  }, [text, find, replace, regex, ignoreCase, wholeWord, all]);
+  const request = useMemo<RegexWorkerRequest | null>(() => find ? {
+    kind: "replace", pattern: find, text, replacement: replace, literal: !regex,
+    wholeWord, ignoreCase, all,
+  } : null, [text, find, replace, regex, ignoreCase, wholeWord, all]);
+  const { response, pending, cancel } = useRegexWorker(request);
+  const error = response && !response.ok ? response.error ?? "Invalid regular expression." : "";
+  const output = response?.ok && response.kind === "replace" ? response.output ?? text : text;
+  const count = response?.ok && response.kind === "replace" ? response.count ?? 0 : 0;
 
   return (
     <div className="space-y-6">
       <div className="card space-y-4 p-5">
-        <TextArea value={text} onChange={setText} label="Input text" minH="min-h-[200px]" />
+        <TextArea value={text} onChange={setText} label="Input text" minH="min-h-[200px]" maxLength={200_000} />
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <SectionLabel>Find</SectionLabel>
-            <input className="input w-full font-mono" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Text or pattern to find" aria-label="Find" />
+            <input className="input w-full font-mono" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Text or pattern to find" aria-label="Find" maxLength={2048} />
           </div>
           <div>
             <SectionLabel>Replace with</SectionLabel>
-            <input className="input w-full font-mono" value={replace} onChange={(e) => setReplace(e.target.value)} placeholder="Replacement (blank = delete)" aria-label="Replace with" />
+            <input className="input w-full font-mono" value={replace} onChange={(e) => setReplace(e.target.value)} placeholder="Replacement (blank = delete)" aria-label="Replace with" maxLength={200_000} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-4">
@@ -399,8 +363,9 @@ export function TextFindReplaceTool() {
             );
           })}
         </div>
-        {error && <p className="text-sm text-red-600 dark:text-red-400">⚠ {error}</p>}
-        {find && !error && <p className="text-sm text-[var(--muted)]">{count} replacement{count === 1 ? "" : "s"} made.</p>}
+        {error && <p role="status" className="text-sm text-red-600 dark:text-red-400">⚠ {error}</p>}
+        {pending && <div className="flex items-center gap-3 text-sm text-[var(--muted)]" role="status"><span>Finding and replacing…</span><button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={cancel}>Cancel operation</button></div>}
+        {find && !pending && !error && <p className="text-sm text-[var(--muted)]">{count} replacement{count === 1 ? "" : "s"} made.</p>}
       </div>
       <div className="card p-5">
         <div className="flex items-center justify-between">

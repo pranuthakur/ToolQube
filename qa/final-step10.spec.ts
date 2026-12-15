@@ -1,11 +1,13 @@
 import { test, expect } from "@playwright/test";
 import path from "path";
+import { waitForAppReady, waitForToolReady } from "./readiness";
 
 const PDF6 = path.join(__dirname, "fixtures", "split6.pdf");
 
 test.describe("Final Step10 — keyboard accessibility", () => {
   test("dropzone: Tab focus, Enter opens picker once, Space opens picker once", async ({ page }) => {
     await page.goto("/tools/merge-pdf");
+    await waitForToolReady(page, "merge-pdf");
     // instrument input.click to count picker invocations
     await page.evaluate(() => {
       (window as any).__clicks = 0;
@@ -36,6 +38,7 @@ test.describe("Final Step10 — keyboard accessibility", () => {
   test("mobile menu: keyboard open, focus to first link, Escape restores focus", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
+    await waitForAppReady(page);
     const burger = page.getByRole("button", { name: "Open menu" });
     await burger.focus();
     await page.keyboard.press("Enter");

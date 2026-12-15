@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import path from "path";
+import { waitForAppReady } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const PDF6 = path.join(FIX, "split6.pdf");
@@ -73,7 +74,11 @@ test.describe("Fix2 — dropzone keyboard activation", () => {
     });
     const failures: string[] = [];
     for (const slug of SLUGS) {
-      await page.goto(`/tools/${slug}`, { waitUntil: "networkidle" });
+      await page.goto(`/tools/${slug}`, { waitUntil: "domcontentloaded" });
+      await waitForAppReady(page);
+      await expect(page.locator("h1")).toBeVisible();
+      const toolRoot = page.locator(`[data-tool-root="${slug}"]`);
+      if (await toolRoot.count()) await expect(toolRoot).toHaveAttribute("data-tool-ready", "true");
       const zones = page.locator(".dropzone[role=button]");
       const n = await zones.count();
       if (n === 0) {
@@ -87,13 +92,10 @@ test.describe("Fix2 — dropzone keyboard activation", () => {
         const before = await page.evaluate(() => (window as any).__pickCount);
         await zone.focus();
         await page.keyboard.press("Enter");
-        await page.waitForTimeout(250);
         const afterEnter = await page.evaluate(() => (window as any).__pickCount);
         await page.keyboard.press(" ");
-        await page.waitForTimeout(250);
         const afterSpace = await page.evaluate(() => (window as any).__pickCount);
         await zone.click(); // real mouse click
-        await page.waitForTimeout(250);
         const afterClick = await page.evaluate(() => (window as any).__pickCount);
         const okE = afterEnter === before + 1, okS = afterSpace === afterEnter + 1, okC = afterClick === afterSpace + 1;
         console.log(`${slug} zone${i}: enter=${okE} space=${okS} click=${okC}`);

@@ -55,7 +55,7 @@ test.describe("Final Step4 — core PDF ops smoke", () => {
     page.on("pageerror", (e) => errs.push(e.message));
     await page.goto("/tools/organize-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(F("split6.pdf"));
-    await page.waitForTimeout(2000);
+    await expect(page.locator('button[aria-label="Move right"]').first()).toBeVisible({ timeout: 30000 });
     await page.locator('button[aria-label="Move right"]').first().click();
     const exportBtn = page.locator("main .btn-primary").last();
     await expect(exportBtn).toBeEnabled();

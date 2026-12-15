@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
 import { PDFDocument } from "pdf-lib";
+import { waitForToolReady } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "results");
@@ -179,6 +180,7 @@ test.describe("PDF tools", () => {
 
   test("watermark → valid PDF", async ({ page }) => {
     await page.goto("/tools/watermark-pdf");
+    await waitForToolReady(page, "watermark-pdf");
     await page.locator('input[type="file"]').setInputFiles(F("doc3.pdf"));
     await page.locator("input.input").first().fill("QA TEST");
     const out = await runAndDownload(page, "Add watermark", "wm.pdf");

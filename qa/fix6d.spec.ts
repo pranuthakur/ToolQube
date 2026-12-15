@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { waitForAppReady } from "./readiness";
 
 const WIDTHS = [[360, 800], [375, 812], [390, 844], [430, 932]] as const;
 
@@ -50,6 +51,7 @@ test.describe("6D Fix2 — mobile menu keyboard", () => {
   test("open focuses first link, Escape closes + restores focus, links navigable", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
+    await waitForAppReady(page);
     const burger = page.getByRole("button", { name: "Open menu" });
     await burger.focus();
     await page.keyboard.press("Enter");

@@ -56,8 +56,10 @@ test.describe("Step1 — PDF to JPG buffer safety", () => {
     }
 
     // ZIP download
-    await page.getByRole("button", { name: "Download all as ZIP" }).click();
-    const [zipDl] = await Promise.all([page.waitForEvent("download"), page.waitForTimeout(100)]);
+    const [zipDl] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download all as ZIP" }).click(),
+    ]);
     const zp = path.join(OUT, zipDl.suggestedFilename());
     await zipDl.saveAs(zp);
     const zb = fs.readFileSync(zp);

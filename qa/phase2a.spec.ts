@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { waitForToolReady } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -24,6 +25,7 @@ async function pageSizes(pdfPath: string) {
 
 async function upload(page: Page, files: string[]) {
   await page.goto("/tools/merge-pdf");
+  await waitForToolReady(page, "merge-pdf");
   await page.locator(".dropzone input[type=file]").setInputFiles(files);
 }
 

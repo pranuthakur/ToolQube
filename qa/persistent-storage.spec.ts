@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs";
 
 const BASE = process.env.BASE_URL ?? "";
+const APP_ORIGIN = new URL(BASE || process.env.TOOLQUBE_BASE_URL || "http://localhost:3000").origin;
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
 fs.mkdirSync(OUT, { recursive: true });
@@ -37,7 +38,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
     const external: string[] = [];
     page.on("request", (r) => {
       const u = r.url();
-      if (/^https?:\/\//.test(u) && !u.startsWith("http://localhost")) external.push(u);
+      if (/^https?:\/\//.test(u) && new URL(u).origin !== APP_ORIGIN) external.push(u);
     });
 
     await page.goto(`${BASE}/tools/merge-pdf`);

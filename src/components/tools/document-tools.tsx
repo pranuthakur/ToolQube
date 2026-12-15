@@ -24,6 +24,7 @@ const DOCX_ACCEPT = {
 };
 const RTF_ACCEPT = { "application/rtf": [".rtf"], "text/rtf": [".rtf"] };
 const TXT_ACCEPT = { "text/plain": [".txt"] };
+const MAX_DOCX_INPUT_BYTES = 50 * 1024 * 1024;
 
 interface DocFile { name: string; size: number; buf: ArrayBuffer }
 
@@ -32,6 +33,10 @@ function useDocFile() {
   const onFiles = useCallback(async (files: File[]) => {
     const f = files[0];
     if (!f) return;
+    if (f.size > MAX_DOCX_INPUT_BYTES) {
+      toast("DOCX files are limited to 50 MB.");
+      return;
+    }
     try {
       setFile({ name: f.name, size: f.size, buf: await f.arrayBuffer() });
     } catch {

@@ -91,8 +91,10 @@ test.describe("Fix3 — PDF.js buffer safety", () => {
     await page.getByRole("button", { name: "Convert to JPG" }).click();
     await expect(page.getByText("6 images rendered")).toBeVisible({ timeout: 60000 });
     // ZIP download works
-    await page.getByRole("button", { name: "Download all as ZIP" }).click();
-    const [d] = await Promise.all([page.waitForEvent("download"), page.waitForTimeout(100)]);
+    const [d] = await Promise.all([
+      page.waitForEvent("download", { timeout: 15000 }),
+      page.getByRole("button", { name: "Download all as ZIP" }).click(),
+    ]);
     expect(d.suggestedFilename()).toContain(".zip");
     expect(errs).toEqual([]);
   });
@@ -109,7 +111,7 @@ test.describe("Fix4 — corrupt image feedback", () => {
     const cards = await page.locator(".card").count();
     console.log("cards after mixed batch:", cards);
     expect(cards).toBeGreaterThanOrEqual(3);
-    expect(page.getByText("trunc.png")).toHaveCount(0);
+    await expect(page.getByText("trunc.png")).toHaveCount(0);
   });
 
   test("legit 1×1 PNG is kept", async ({ page }) => {

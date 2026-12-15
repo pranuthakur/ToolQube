@@ -13,6 +13,8 @@
 import JSZip from "jszip";
 import { PDFDocument, StandardFonts, rgb } from "@/lib/pdf";
 import { esc, safeUrl } from "@/lib/markdown";
+import { loadSafeOfficeZip } from "@/lib/office-zip";
+import { parseSafeXml } from "@/lib/safe-xml";
 
 /* ============================== model ============================== */
 
@@ -40,6 +42,31 @@ const runsText = (runs: DocRun[]) => runs.map((r) => r.text).join("");
 
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const MAX_DOCX_XML_BYTES = 15 * 1024 * 1024;
+
+function parseSafeOfficeXml(xml: string, path: string): Document {
+  return parseSafeXml(xml, `The DOCX ${path}`);
+}
+
+async function readSafeOfficeXml(zip: JSZip, path: string, optional = false): Promise<string | null> {
+  const entry = zip.file(path);
+  if (!entry) {
+    if (optional) return null;
+    throw new Error(`This doesn't look like a DOCX — no ${path} found.`);
+  }
+  const metadata = (entry as unknown as { _data?: { uncompressedSize?: number } })._data;
+  if (!Number.isFinite(metadata?.uncompressedSize) || metadata!.uncompressedSize! > MAX_DOCX_XML_BYTES) {
+    throw new Error(`The DOCX ${path} exceeds its 15 MB XML-part limit.`);
+  }
+  let xml: string;
+  try {
+    xml = await entry.async("string");
+  } catch {
+    throw new Error(`The DOCX ${path} could not be safely decompressed.`);
+  }
+  parseSafeOfficeXml(xml, path);
+  return xml;
+}
 
 const isOn = (el: Element | null): boolean => {
   if (!el) return false;
@@ -178,8 +205,7 @@ function parseTable(tbl: Element, links: Map<string, string>): DocPara[][] {
 function parseNumbering(xml: string | null): Map<string, boolean> {
   const map = new Map<string, boolean>();
   if (!xml) return map;
-  const doc = new DOMParser().parseFromString(xml, "text/xml");
-  if (doc.querySelector("parsererror")) return map;
+  const doc = parseSafeOfficeXml(xml, "word/numbering.xml");
   const absFmt = new Map<string, boolean>();
   for (const abs of descendants(doc.documentElement, "abstractNum")) {
     const aid = abs.getAttribute("w:abstractNumId") ?? abs.getAttributeNS(W, "abstractNumId");
@@ -201,8 +227,7 @@ function parseNumbering(xml: string | null): Map<string, boolean> {
 function parseRelationships(xml: string | null): Map<string, string> {
   const map = new Map<string, string>();
   if (!xml) return map;
-  const doc = new DOMParser().parseFromString(xml, "text/xml");
-  if (doc.querySelector("parsererror")) return map;
+  const doc = parseSafeOfficeXml(xml, "word/_rels/document.xml.rels");
   for (const rel of Array.from(doc.getElementsByTagName("Relationship"))) {
     const id = rel.getAttribute("Id");
     const target = rel.getAttribute("Target");
@@ -215,19 +240,18 @@ function parseRelationships(xml: string | null): Map<string, string> {
 export async function parseDocx(buf: ArrayBuffer): Promise<DocBlock[]> {
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(buf);
-  } catch {
+    zip = (await loadSafeOfficeZip(buf)).zip;
+  } catch (error) {
+    if (error instanceof Error) throw error;
     throw new Error("That file isn't a valid DOCX (it's not a readable ZIP package).");
   }
-  const docFile = zip.file("word/document.xml");
-  if (!docFile) throw new Error("This doesn't look like a DOCX — no word/document.xml found.");
-  const xml = await docFile.async("string");
-  const doc = new DOMParser().parseFromString(xml, "text/xml");
-  if (doc.querySelector("parsererror")) throw new Error("The DOCX document XML could not be parsed.");
+  if (zip.file("word/vbaProject.bin")) throw new Error("Macro-enabled Word documents are not supported. Macros are never executed.");
+  const xml = await readSafeOfficeXml(zip, "word/document.xml");
+  const doc = parseSafeOfficeXml(xml!, "word/document.xml");
 
-  const relsXml = await zip.file("word/_rels/document.xml.rels")?.async("string") ?? null;
+  const relsXml = await readSafeOfficeXml(zip, "word/_rels/document.xml.rels", true);
   const links = parseRelationships(relsXml);
-  const numXml = await zip.file("word/numbering.xml")?.async("string") ?? null;
+  const numXml = await readSafeOfficeXml(zip, "word/numbering.xml", true);
   const numMap = parseNumbering(numXml);
 
   const body = doc.getElementsByTagNameNS(W, "body")[0];

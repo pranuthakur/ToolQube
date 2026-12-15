@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import path from "path";
+import { waitForAppReady } from "./readiness";
 
 function watch(page: Page) {
   const errors: string[] = [];
@@ -78,6 +79,7 @@ test.describe("UI & theme", () => {
 
   test("keyboard: theme toggle focusable + FAQ accordion", async ({ page }) => {
     await page.goto("/");
+    await waitForAppReady(page);
     const toggle = page.locator("button[aria-label*='mode' i]").first();
     await toggle.focus();
     await expect(toggle).toBeFocused();

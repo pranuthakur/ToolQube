@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument, PDFName, PDFArray, decodePDFRawStream } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { waitForToolReady } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -36,6 +37,7 @@ const pageHas = (stream: string, label: string) => stream.includes(`<${hexOf(lab
 
 async function upload(page: Page, file: string) {
   await page.goto("/tools/page-numbers");
+  await waitForToolReady(page, "page-numbers");
   await page.locator(".dropzone input[type=file]").setInputFiles(file);
   await expect(page.getByText(path.basename(file))).toBeVisible();
 }

@@ -24,12 +24,27 @@ export function usePdfThumbs(data: ArrayBuffer | null, scale = 0.35) {
     }
     const my = ++gen.current;
     let cancelled = false;
+    let loadingTask: ReturnType<typeof pdfjsLib.getDocument> | null = null;
+    let pdf: Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]> | null = null;
+    let destroyed = false;
+    const destroyPdf = async () => {
+      if (destroyed) return;
+      destroyed = true;
+      try {
+        if (pdf) await pdf.destroy();
+        else if (loadingTask) await loadingTask.destroy();
+      } catch {
+        // Cancellation may race with PDF.js finishing or rejecting its task.
+      }
+    };
     setState({ thumbs: {}, count: 0, loading: true, error: null });
 
     (async () => {
       try {
         ensurePdfWorker();
-        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data.slice(0)) }).promise;
+        loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(data.slice(0)) });
+        pdf = await loadingTask.promise;
+        if (cancelled || gen.current !== my) { await destroyPdf(); return; }
         const count = Math.min(pdf.numPages, MAX_PAGES);
         const thumbs: Record<number, string> = {};
         for (let i = 1; i <= count; i++) {
@@ -38,25 +53,34 @@ export function usePdfThumbs(data: ArrayBuffer | null, scale = 0.35) {
           const vp = page.getViewport({ scale });
           const c = document.createElement("canvas");
           c.width = vp.width; c.height = vp.height;
-          await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
-          thumbs[i - 1] = c.toDataURL("image/jpeg", 0.82);
-          if (gen.current === my && !cancelled) {
-            setState((s) => ({ ...s, thumbs: { ...s.thumbs, ...thumbs }, count }));
+          try {
+            await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
+            if (!cancelled && gen.current === my) {
+              thumbs[i - 1] = c.toDataURL("image/jpeg", 0.82);
+              setState((s) => ({ ...s, thumbs: { ...s.thumbs, ...thumbs }, count }));
+            }
+          } finally {
+            try { page.cleanup(); }
+            finally { c.width = 0; c.height = 0; }
           }
-          page.cleanup();
+          if (cancelled || gen.current !== my) { await destroyPdf(); return; }
         }
-        await pdf.destroy();
+        await destroyPdf();
         if (!cancelled && gen.current === my) {
-          setState((s) => ({ ...s, loading: false, count: pdf.numPages > MAX_PAGES ? MAX_PAGES : pdf.numPages }));
+          setState((s) => ({ ...s, loading: false, count: (pdf?.numPages ?? 0) > MAX_PAGES ? MAX_PAGES : (pdf?.numPages ?? 0) }));
         }
       } catch (e) {
+        await destroyPdf();
         if (!cancelled && gen.current === my) {
           setState({ thumbs: {}, count: 0, loading: false, error: e instanceof Error ? e.message : "Could not render preview" });
         }
       }
     })();
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      void destroyPdf();
+    };
   }, [data, scale]);
 
   return state;

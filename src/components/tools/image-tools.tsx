@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { PDFDocument, degrees } from "@/lib/pdf";
 import { UploadZone } from "@/components/upload-zone";
 import { ProcessingProgress } from "@/components/processing-progress";
@@ -110,7 +110,18 @@ export function JpgToPdfTool() {
   const [images, setImages] = useState<ImgItem[]>([]);
   const [margin, setMargin] = useState("36");
   const seq = useRef(0);
+  const alive = useRef(false);
+  const ownedUrls = useRef(new Set<string>());
   const { progress, result, setResult, busy, run, reset } = useProcessor();
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      for (const url of ownedUrls.current) URL.revokeObjectURL(url);
+      ownedUrls.current.clear();
+    };
+  }, []);
 
   const addFiles = useCallback(async (fs: File[]) => {
     const imgs = fs.filter((f) => /^image\/(jpe?g|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name));
@@ -120,8 +131,11 @@ export function JpgToPdfTool() {
     for (const f of imgs) {
       const buf = await f.arrayBuffer();
       const dims = await loadDims(buf, f.type).catch(() => ({ w: 0, h: 0 }));
+      if (!alive.current) return;
       if (isCorruptImage(dims, buf)) { bad++; continue; }
-      items.push({ id: ++seq.current, name: f.name, size: f.size, type: f.type, buf, url: URL.createObjectURL(f), rot: 0, w: dims.w, h: dims.h });
+      const url = URL.createObjectURL(f);
+      ownedUrls.current.add(url);
+      items.push({ id: ++seq.current, name: f.name, size: f.size, type: f.type, buf, url, rot: 0, w: dims.w, h: dims.h });
     }
     if (bad) toast(`⚠ ${bad} image${bad > 1 ? "s" : ""} skipped — file${bad > 1 ? "s are" : " is"} corrupted or unreadable.`);
     if (items.length) setImages((p) => [...p, ...items]);
@@ -136,7 +150,7 @@ export function JpgToPdfTool() {
 
   const remove = (id: number) => setImages((p) => {
     const im = p.find((x) => x.id === id);
-    if (im) URL.revokeObjectURL(im.url);
+    if (im && ownedUrls.current.delete(im.url)) URL.revokeObjectURL(im.url);
     return p.filter((x) => x.id !== id);
   });
 
@@ -174,7 +188,7 @@ export function JpgToPdfTool() {
       accept={IMG_ALL_ACCEPT}
       acceptNote="JPG, JPEG, PNG and WEBP"
       images={images} onFiles={addFiles} onMove={move} onRemove={remove}
-      onClearAll={() => setImages((p) => { p.forEach((i) => URL.revokeObjectURL(i.url)); return []; })}
+      onClearAll={() => setImages((p) => { p.forEach((i) => { if (ownedUrls.current.delete(i.url)) URL.revokeObjectURL(i.url); }); return []; })}
       options={
         <div className="space-y-2">
           <SectionLabel>Page margin</SectionLabel>
@@ -205,7 +219,18 @@ export function ImageToPdfTool() {
   const [cfg, setCfg] = useState({ pageSize: "a4", orientation: "auto", scaling: "fit", margin: "medium", quality: "high", perPage: true });
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const seq = useRef(0);
+  const alive = useRef(false);
+  const ownedUrls = useRef(new Set<string>());
   const { progress, result, setResult, busy, run, reset } = useProcessor();
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      for (const url of ownedUrls.current) URL.revokeObjectURL(url);
+      ownedUrls.current.clear();
+    };
+  }, []);
 
   const addFiles = useCallback(async (fs: File[]) => {
     const imgs = fs.filter((f) => IMG_ALL_ACCEPT[f.type as keyof typeof IMG_ALL_ACCEPT] || /\.(jpe?g|png|webp)$/i.test(f.name));
@@ -215,8 +240,11 @@ export function ImageToPdfTool() {
     for (const f of imgs) {
       const buf = await f.arrayBuffer();
       const dims = await loadDims(buf, f.type).catch(() => ({ w: 0, h: 0 }));
+      if (!alive.current) return;
       if (isCorruptImage(dims, buf)) { bad++; continue; }
-      items.push({ id: ++seq.current, name: f.name, size: f.size, type: f.type, buf, url: URL.createObjectURL(f), rot: 0, w: dims.w, h: dims.h });
+      const url = URL.createObjectURL(f);
+      ownedUrls.current.add(url);
+      items.push({ id: ++seq.current, name: f.name, size: f.size, type: f.type, buf, url, rot: 0, w: dims.w, h: dims.h });
     }
     if (bad) toast(`⚠ ${bad} image${bad > 1 ? "s" : ""} skipped — file${bad > 1 ? "s are" : " is"} corrupted or unreadable.`);
     if (items.length) setImages((p) => [...p, ...items]);
@@ -224,7 +252,7 @@ export function ImageToPdfTool() {
 
   const remove = (id: number) => setImages((p) => {
     const im = p.find((x) => x.id === id);
-    if (im) URL.revokeObjectURL(im.url);
+    if (im && ownedUrls.current.delete(im.url)) URL.revokeObjectURL(im.url);
     return p.filter((x) => x.id !== id);
   });
 
@@ -316,7 +344,7 @@ export function ImageToPdfTool() {
       accept={IMG_ALL_ACCEPT}
       acceptNote="JPG · JPEG · PNG · WEBP"
       images={images} onFiles={addFiles} onRemove={remove}
-      onClearAll={() => setImages((p) => { p.forEach((i) => URL.revokeObjectURL(i.url)); return []; })}
+      onClearAll={() => setImages((p) => { p.forEach((i) => { if (ownedUrls.current.delete(i.url)) URL.revokeObjectURL(i.url); }); return []; })}
       renderThumb={(im, i) => (
         <div
           draggable

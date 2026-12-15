@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Playfair_Display, DM_Sans, DM_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ClientReadinessGate } from "@/components/client-readiness-gate";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Toaster } from "@/components/toaster";
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
     template: "%s · ToolQube",
   },
   description:
-    "120+ free tools to convert, edit, compress and organize PDFs, images, text and documents — all in one place, private, in your browser.",
+    "Hundreds of free tools to convert, edit, compress and organize PDFs, images, text and documents — all in one place, private, in your browser.",
   openGraph: {
     title: "ToolQube — Everything You Need. One Powerful Toolkit.",
     description:
@@ -52,12 +53,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning className={`${playfair.variable} ${dmSans.variable} ${dmMono.variable}`}>
       <body className="min-h-screen antialiased">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <div className="relative z-10 flex min-h-screen flex-col">
-            <Navbar />
-            <main className="flex-1">{children}</main>
-            <Footer />
-            <Toaster />
-          </div>
+          <ClientReadinessGate>
+            <div className="relative z-10 flex min-h-screen flex-col">
+              <Navbar />
+              <main className="flex-1">{children}</main>
+              <Footer />
+              <Toaster />
+            </div>
+          </ClientReadinessGate>
         </ThemeProvider>
       </body>
     </html>

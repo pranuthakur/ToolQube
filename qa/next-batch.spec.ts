@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
 import JSZip from "jszip";
+import { waitForToolReady } from "./readiness";
 
 const F = (name: string) => path.join(__dirname, "fixtures", name);
 const OUT = path.join(__dirname, "results");
@@ -87,15 +88,15 @@ test.describe("next ToolQube batch", () => {
 
   test("HTML to DOCX sanitizes preview and emits a DOCX package", async ({ page }) => {
     await page.goto("/tools/html-to-docx");
+    await waitForToolReady(page, "html-to-docx");
     await expect(page.getByLabel("HTML input")).toBeVisible({ timeout: 30000 });
     await page.getByLabel("HTML input").fill('<h1>Report</h1><p><strong>Bold</strong> text and <a href="https://example.com">Example</a></p><ul><li>One</li><li>Two</li></ul><script>alert(1)</script><table><tr><td>Cell</td></tr></table>');
-    await page.waitForTimeout(1000);
     await expect(page.locator(".md-body h1")).toHaveText("Report", { timeout: 15000 });
     await expect(page.locator(".md-body script")).toHaveCount(0);
     await expect(page.locator(".md-body ul li")).toHaveCount(2);
     await expect(page.locator('.md-body a[href="https://example.com"]')).toHaveText("Example");
     await page.getByRole("button", { name: "Convert to DOCX" }).click();
-    await expect(page.getByText("Genuine DOCX")).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText("Genuine DOCX · scripts, styles and embedded media removed", { exact: true })).toBeVisible({ timeout: 30000 });
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download", exact: true }).click();
     const dl = await download;

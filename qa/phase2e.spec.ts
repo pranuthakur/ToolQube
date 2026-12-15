@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { waitForToolReady } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -10,15 +11,11 @@ const PDF6 = path.join(FIX, "split6.pdf");
 
 const thumbs = (page: Page) => page.locator(".page-thumb");
 
-async function upload(page: Page, file: string = PDF6, waitThumbs = true) {
+async function upload(page: Page, file: string = PDF6) {
   await page.goto("/tools/rotate-pdf");
+  await waitForToolReady(page, "rotate-pdf");
   await page.locator(".dropzone input[type=file]").setInputFiles(file);
-  if (waitThumbs) {
-    await page.waitForSelector(".page-thumb img", { timeout: 25000 }).catch(() => {});
-    await page.waitForTimeout(800);
-  } else {
-    await page.waitForTimeout(1500);
-  }
+  await expect(page.getByText(path.basename(file))).toBeVisible({ timeout: 15000 });
 }
 
 async function exportPdf(page: Page, name: string) {

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { waitForToolReady } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -17,6 +18,7 @@ const cards = (page: Page) => page.locator(".grid .card");
 
 async function upload(page: Page, files: string[]) {
   await page.goto("/tools/image-to-pdf");
+  await waitForToolReady(page, "image-to-pdf");
   await page.locator(".dropzone input[type=file]").setInputFiles(files);
 }
 

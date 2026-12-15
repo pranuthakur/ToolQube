@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { PDFDocument } from "pdf-lib";
+import { waitForToolReady } from "./readiness";
 
 export const F = (n: string) => path.join(__dirname, "fixtures", n);
 export const batch50Out = path.join(os.tmpdir(), "toolqube-batch50-outputs");
@@ -11,9 +12,9 @@ fs.mkdirSync(batch50Out, { recursive: true });
 export async function openTool(page: Page, slug: string, title?: string) {
   const response = await page.goto("/tools/" + slug);
   expect(response?.status()).toBe(200);
+  await waitForToolReady(page, slug);
   await expect(page.locator("h1")).toBeVisible();
   if (title) await expect(page.locator("h1")).toContainText(title);
-  await page.waitForTimeout(400); // hydration
 }
 
 /** Solid-color PNG generated in the browser. */

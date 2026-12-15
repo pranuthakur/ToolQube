@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const PAGES = ["/", "/tools", "/features", "/about", "/tools/merge-pdf", "/tools/split-pdf", "/tools/organize-pdf", "/tools/extract-pages", "/tools/rotate-pdf", "/tools/compress-pdf", "/tools/pdf-to-jpg", "/tools/jpg-to-pdf", "/tools/image-to-pdf", "/tools/watermark-pdf", "/tools/page-numbers", "/tools/add-images", "/tools/protect-pdf", "/tools/unlock-pdf"];
+const BASE_URL = process.env.TOOLQUBE_BASE_URL ?? "http://localhost:3000";
 
 test("internal links all resolve; no placeholder/broken assets", async ({ page }) => {
   const bad: string[] = [];
@@ -20,7 +21,7 @@ test("internal links all resolve; no placeholder/broken assets", async ({ page }
     const imgs = await page.$$eval("img", (is) => is.map((i) => ({ src: i.getAttribute("src"), alt: i.getAttribute("alt") })));
     for (const im of imgs) {
       if (!im.src || im.src.startsWith("data:")) continue;
-      const resp = await page.request.get(new URL(im.src, "http://localhost:3000").toString()).catch(() => null);
+      const resp = await page.request.get(new URL(im.src, BASE_URL).toString()).catch(() => null);
       if (!resp || resp.status() >= 400) imgIssues.push(`${route}: ${im.src}`);
     }
     // placeholder text
@@ -34,7 +35,7 @@ test("internal links all resolve; no placeholder/broken assets", async ({ page }
   const internal = [...links].filter((l) => l.startsWith("/") && !l.startsWith("//"));
   console.log(`internal links found: ${internal.length}`);
   for (const l of internal) {
-    const resp = await page.request.get(`http://localhost:3000${l.split("#")[0]}`, { maxRedirects: 5 }).catch(() => null);
+    const resp = await page.request.get(new URL(l.split("#")[0], BASE_URL).toString(), { maxRedirects: 5 }).catch(() => null);
     const status = resp?.status() ?? 0;
     if (status >= 400) bad.push(`${l} -> ${status}`);
   }

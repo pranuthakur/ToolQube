@@ -105,18 +105,17 @@ test.describe("Phase 2D — Extract Pages", () => {
   test("TC8: remove file and upload a different PDF", async ({ page }) => {
     await upload(page);
     await thumbs(page).nth(0).click();
-    // is there a remove control? check file row area
-    const removeBtn = page.getByRole("button", { name: "Remove" });
-    if (await removeBtn.count()) {
-      await removeBtn.click();
-      await expect(thumbs(page)).toHaveCount(0);
-      // upload doc3 (3 pages A4)
-      await page.locator(".dropzone input[type=file]").setInputFiles(path.join(FIX, "doc3.pdf"));
-      await expect(thumbs(page)).toHaveCount(3, { timeout: 25000 });
-      await expect(page.getByText("3 pages")).toBeVisible();
-    } else {
-      console.log("TC8 OBSERVED: no Remove button on extract page");
-    }
+    const removeBtn = page.getByRole("button", { name: "Remove PDF" });
+    await expect(removeBtn).toBeVisible();
+    await removeBtn.click();
+    await expect(thumbs(page)).toHaveCount(0);
+    await expect(page.getByText("split6.pdf")).toHaveCount(0);
+
+    // Upload doc3 (3 pages A4) after removal and verify the new document replaces it.
+    await page.locator(".dropzone input[type=file]").setInputFiles(path.join(FIX, "doc3.pdf"));
+    await expect(thumbs(page)).toHaveCount(3, { timeout: 25000 });
+    await expect(page.getByText("3 pages")).toBeVisible();
+    await expect(page.getByText("doc3.pdf")).toBeVisible();
   });
 
   test("TC9: invalid uploads — observed behavior", async ({ page }) => {

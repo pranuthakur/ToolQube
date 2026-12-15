@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDropzone, type Accept, type FileRejection } from "react-dropzone";
 import { UploadCloud } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -11,13 +11,15 @@ interface Props {
   accept: Accept;
   multiple?: boolean;
   onFiles: (files: File[]) => void;
+  inputLabel?: string;
   title?: string;
   subtitle?: string;
   className?: string;
   compact?: boolean;
 }
 
-export function UploadZone({ accept, multiple = true, onFiles, title, subtitle, className, compact }: Props) {
+export function UploadZone({ accept, multiple = true, onFiles, inputLabel, title, subtitle, className, compact }: Props) {
+  const [handlersReady, setHandlersReady] = useState(false);
   const onDrop = useCallback((files: File[]) => {
     if (!files.length) return;
     onFiles(files);
@@ -39,6 +41,7 @@ export function UploadZone({ accept, multiple = true, onFiles, title, subtitle, 
   acceptRef.current = accept;
   useEffect(() => {
     let live = true;
+    setHandlersReady(true);
     const matchesAccept = (name: string, type: string) => {
       const acc = acceptRef.current;
       const mimes = Object.keys(acc);
@@ -88,7 +91,7 @@ export function UploadZone({ accept, multiple = true, onFiles, title, subtitle, 
       aria-label="Upload files"
       tabIndex={0}
     >
-      <input {...getInputProps()} />
+      <input {...getInputProps()} aria-label={inputLabel} data-upload-ready={handlersReady ? "true" : "false"} />
       <div className={cn("mx-auto mb-4 grid place-items-center rounded-2xl bg-[rgba(var(--secondary-rgb),0.15)] text-[var(--primary)]", compact ? "h-12 w-12" : "h-16 w-16")}>
         <UploadCloud size={compact ? 22 : 30} />
       </div>

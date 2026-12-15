@@ -242,7 +242,7 @@ export default function HomePage() {
           <p className="label-mono">Browse by category</p>
           <h2 className="mt-3 font-display text-3xl font-semibold md:text-4xl">Explore by Category</h2>
           <p className="mx-auto mt-4 max-w-lg text-[var(--muted)]">
-            Jump straight to the kind of tool you need — every category, every tool, one place.
+            {liveTools.length} live tools across {categories.length} categories. Jump straight to the kind of tool you need — every category, every tool, one place.
           </p>
         </Reveal>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

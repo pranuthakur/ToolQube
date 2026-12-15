@@ -10,5 +10,7 @@ export default defineConfig({
     baseURL: process.env.TOOLQUBE_BASE_URL ?? "http://localhost:3000",
     headless: true,
     viewport: { width: 1280, height: 900 },
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
   },
 });
