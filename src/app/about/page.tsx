@@ -4,6 +4,8 @@ import { Reveal } from "@/components/reveal";
 export const metadata: Metadata = {
   title: "About",
   description: "ToolQube is a free, privacy-first toolkit for PDFs, images, text and documents that runs entirely in your browser.",
+  alternates: { canonical: "/about" },
+  openGraph: { url: "/about" },
 };
 
 export default function AboutPage() {

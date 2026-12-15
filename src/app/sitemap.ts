@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { TOOLS } from "@/lib/tools";
+import { SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://pdfnova.app";
+  const base = SITE_URL;
   return [
     { url: base, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },
     { url: `${base}/tools`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.9 },

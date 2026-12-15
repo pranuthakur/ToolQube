@@ -6,6 +6,8 @@ import { Reveal } from "@/components/reveal";
 export const metadata: Metadata = {
   title: "Features",
   description: "Everything ToolQube offers — private, instant, browser-based PDF, image, text and document tools.",
+  alternates: { canonical: "/features" },
+  openGraph: { url: "/features" },
 };
 
 export default function FeaturesPage() {

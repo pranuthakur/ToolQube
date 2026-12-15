@@ -18,7 +18,8 @@
 
 ## Rebrand notes (PDFNOVA/ToolNova → ToolQube)
 - Product name ToolQube, npm `toolqube`, Electron `productName` ToolQube, installer `ToolQube-Setup-${version}.exe`.
-- **Preserved for compatibility — do NOT rename:** IndexedDB `pdfnova-local` + `pdfnova-pending-file` (`src/lib/local-files.ts`), Electron `appId` `com.pdfnova.desktop`, domain `pdfnova.app` (metadataBase/robots/sitemap — no new domain configured yet), legacy `backup-v1/` + root `index.html`/`app.js`/`styles.css`.
+- **Preserved for compatibility — do NOT rename:** IndexedDB `pdfnova-local` + `pdfnova-pending-file` (`src/lib/local-files.ts`), Electron `appId` `com.pdfnova.desktop`, legacy `backup-v1/` + root `index.html`/`app.js`/`styles.css`.
+- SEO domain is centralized in `src/lib/site.ts` (`SITE_URL`, override via `NEXT_PUBLIC_SITE_URL`; default `https://tool-qube.vercel.app`). All metadataBase/canonical/OG/sitemap/robots URLs derive from it — do not hardcode domains elsewhere.
 - Icons: TQ monogram; regenerate PNGs with `node scripts/generate-icons.mjs` (mirrors `src/components/logo.tsx` / `src/app/icon.svg`).
 
 ## Environment quirks (this machine)

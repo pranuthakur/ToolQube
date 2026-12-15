@@ -5,6 +5,7 @@ import { ClientReadinessGate } from "@/components/client-readiness-gate";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Toaster } from "@/components/toaster";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const playfair = Playfair_Display({
@@ -25,7 +26,8 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://pdfnova.app"),
+  metadataBase: new URL(SITE_URL),
+  alternates: { canonical: "/" },
   title: {
     default: "ToolQube — Everything You Need. One Powerful Toolkit.",
     template: "%s · ToolQube",
@@ -36,8 +38,17 @@ export const metadata: Metadata = {
     title: "ToolQube — Everything You Need. One Powerful Toolkit.",
     description:
       "Merge, split, compress, convert and organize PDFs — free, private, entirely in your browser.",
+    url: "/",
+    siteName: SITE_NAME,
     type: "website",
     images: [{ url: "/icon-512.png", width: 512, height: 512 }],
+  },
+  twitter: {
+    card: "summary",
+    title: "ToolQube — Everything You Need. One Powerful Toolkit.",
+    description:
+      "Merge, split, compress, convert and organize PDFs — free, private, entirely in your browser.",
+    images: ["/icon-512.png"],
   },
 };
 
