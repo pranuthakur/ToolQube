@@ -13,7 +13,7 @@ export default function AboutPage() {
     <div className="mx-auto max-w-3xl px-5 pb-24 pt-16">
       <Reveal>
         <p className="label-mono">About</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold md:text-5xl">Documents deserve better tools.</h1>
+        <h1 className="mt-3 font-sans text-3xl font-bold tracking-tight md:text-4xl">Documents deserve better tools.</h1>
         <div className="card mt-10 space-y-5 p-8 text-[15px] leading-relaxed text-[var(--muted)]">
           <p>
             ToolQube started with a simple frustration: every "free" PDF tool on the internet wants your

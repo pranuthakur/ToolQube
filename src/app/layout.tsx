@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, DM_Sans, DM_Mono } from "next/font/google";
+import { Playfair_Display, Inter, DM_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ClientReadinessGate } from "@/components/client-readiness-gate";
 import { Navbar } from "@/components/layout/navbar";
@@ -13,9 +13,9 @@ const playfair = Playfair_Display({
   variable: "--font-playfair",
   display: "swap",
 });
-const dmSans = DM_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-dm-sans",
+  variable: "--font-inter",
   display: "swap",
 });
 const dmMono = DM_Mono({
@@ -54,16 +54,16 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F5EBDD" },
-    { media: "(prefers-color-scheme: dark)", color: "#1D1B19" },
+    { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
+    { media: "(prefers-color-scheme: dark)", color: "#111827" },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${playfair.variable} ${dmSans.variable} ${dmMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${playfair.variable} ${inter.variable} ${dmMono.variable}`}>
       <body className="min-h-screen antialiased">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <ClientReadinessGate>
             <div className="relative z-10 flex min-h-screen flex-col">
               <Navbar />

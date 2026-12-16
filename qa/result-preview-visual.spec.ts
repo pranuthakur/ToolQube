@@ -86,7 +86,8 @@ test("image preview compares actual generated dimensions and releases temporary 
     URL.revokeObjectURL = (url: string) => { revoked.add(url); revoke(url); };
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"));
   await gotoTool(page, "image-upscaler");
   await uploadImage(page, await raster(page, 2, 2, [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [0, 0, 0, 0]]));
   await page.getByRole("button", { name: "Create enlarged image" }).click();
@@ -117,7 +118,7 @@ test("image preview compares actual generated dimensions and releases temporary 
   expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-  await page.emulateMedia({ colorScheme: "light" });
+  await page.evaluate(() => document.querySelector<HTMLButtonElement>('button[title="Toggle theme"]')?.click());
   await expect(page.locator("html")).toHaveClass(/\blight\b/);
 
   const urls = await Promise.all([original.getAttribute("src"), generated.getAttribute("src")]);

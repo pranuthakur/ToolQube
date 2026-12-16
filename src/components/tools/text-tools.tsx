@@ -71,7 +71,7 @@ function StatCard({ label, value, hint }: { label: string; value: string; hint?:
   return (
     <div className="card p-4">
       <p className="label-mono text-[10px]">{label}</p>
-      <p className="mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 font-sans text-2xl font-bold tabular-nums">{value}</p>
       {hint && <p className="mt-0.5 text-xs text-[var(--muted)]">{hint}</p>}
     </div>
   );

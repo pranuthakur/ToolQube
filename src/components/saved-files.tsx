@@ -89,9 +89,9 @@ export function SavedFiles() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <HardDrive size={17} className="text-[var(--primary)]" />
-            <h2 className="font-display text-xl font-semibold">Saved files</h2>
+            <h2 className="font-sans text-xl font-bold">Saved files</h2>
             {files.length > 0 && (
-              <span className="rounded-full bg-[var(--line)] px-2.5 py-0.5 text-xs font-semibold text-[var(--muted)]">
+              <span className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-0.5 text-xs font-semibold text-[var(--muted)]">
                 {files.length}
               </span>
             )}

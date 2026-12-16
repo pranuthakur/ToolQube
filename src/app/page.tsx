@@ -6,46 +6,46 @@ import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ArrowRight, ShieldCheck, Zap, Infinity as InfinityIcon, MonitorSmartphone, ChevronDown, Search, Layers, Minimize2, ArrowLeftRight, PenLine, type LucideIcon } from "lucide-react";
-import { popularTools, TOOLS, SECTION_LABELS, liveSections, type ToolSection } from "@/lib/tools";
+import { popularTools, TOOLS, SECTION_LABELS, SECTION_ACCENT, liveSections, type ToolSection } from "@/lib/tools";
 import { ToolCard } from "@/components/tool-card";
 import { HeroArt } from "@/components/hero-art";
 import { Reveal } from "@/components/reveal";
 
-const SECTION_META: Record<ToolSection, { icon: LucideIcon; blurb: string; tile: string }> = {
+const SECTION_META: Record<ToolSection, { icon: LucideIcon; blurb: string; accent: string }> = {
   pdf: {
     icon: Layers,
     blurb: "Merge, split, reorder, rotate, optimize and secure PDFs.",
-    tile: "bg-[rgba(var(--primary-rgb),0.12)] text-[var(--primary)]",
+    accent: SECTION_ACCENT.pdf,
   },
   image: {
     icon: MonitorSmartphone,
     blurb: "Resize, convert and enhance your images.",
-    tile: "bg-[rgba(var(--secondary-rgb),0.2)] text-[#a5763d] dark:text-[var(--secondary)]",
+    accent: SECTION_ACCENT.image,
   },
   document: {
     icon: PenLine,
     blurb: "Work with documents across formats.",
-    tile: "bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent)]",
+    accent: SECTION_ACCENT.document,
   },
   converter: {
     icon: ArrowLeftRight,
     blurb: "Convert between PDFs, images, spreadsheets and more.",
-    tile: "bg-[rgba(var(--secondary-rgb),0.2)] text-[#a5763d] dark:text-[var(--secondary)]",
+    accent: SECTION_ACCENT.converter,
   },
   text: {
     icon: Minimize2,
     blurb: "Extract and manipulate text from any document.",
-    tile: "bg-[rgba(var(--primary-rgb),0.12)] text-[var(--primary)]",
+    accent: SECTION_ACCENT.text,
   },
   data: {
     icon: Layers,
     blurb: "Turn documents into clean, structured data.",
-    tile: "bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent)]",
+    accent: SECTION_ACCENT.data,
   },
   utilities: {
     icon: ShieldCheck,
     blurb: "Handy everyday helpers.",
-    tile: "bg-[rgba(var(--primary-rgb),0.08)] text-[var(--primary-strong)]",
+    accent: SECTION_ACCENT.utilities,
   },
 };
 
@@ -89,7 +89,7 @@ export default function HomePage() {
   return (
     <div>
       {/* HERO */}
-      <section className="relative overflow-hidden px-5 pb-16 pt-20 md:pb-24 md:pt-28">
+      <section className="relative overflow-hidden px-5 pb-12 pt-14 md:pb-16 md:pt-20">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <motion.div
             className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-[rgba(var(--secondary-rgb),0.18)] blur-3xl"
@@ -125,10 +125,10 @@ export default function HomePage() {
               initial={reduce ? false : { opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.16 }}
-              className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-[var(--muted)] lg:mx-0"
+              className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-[var(--desc)] lg:mx-0"
             >
               ToolQube brings together the most useful online tools — merge, split, compress, convert and
-              organize PDFs and images — all in one place. Free, private, running entirely in your browser.
+              organize PDFs, images, text and documents — all in one place. Free, private, running entirely in your browser.
             </motion.p>
 
             {/* tool search */}
@@ -237,28 +237,28 @@ export default function HomePage() {
       </section>
 
       {/* EXPLORE BY CATEGORY */}
-      <section className="mx-auto max-w-6xl px-5 pb-24">
-        <Reveal className="mb-10 text-center">
+      <section className="mx-auto max-w-6xl px-5 pb-16 md:pb-20">
+        <Reveal className="mb-8 text-center">
           <p className="label-mono">Browse by category</p>
-          <h2 className="mt-3 font-display text-3xl font-semibold md:text-4xl">Explore by Category</h2>
-          <p className="mx-auto mt-4 max-w-lg text-[var(--muted)]">
+          <h2 className="mt-3 font-sans text-2xl font-bold tracking-tight md:text-3xl">Explore by category</h2>
+          <p className="mx-auto mt-3 max-w-lg text-[15px] leading-relaxed text-[var(--desc)] md:text-base">
             {liveTools.length} live tools across {categories.length} categories. Jump straight to the kind of tool you need — every category, every tool, one place.
           </p>
         </Reveal>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((c, i) => (
             <Reveal key={c.cat} delay={i * 0.06}>
               <Link
                 href={`/tools?cat=${c.cat}`}
-                className="card group flex h-full flex-col p-6 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl"
+                className="card group flex h-full flex-col p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
               >
-                <span className={`mb-5 grid h-12 w-12 place-items-center rounded-2xl ${c.meta.tile}`}>
-                  <c.meta.icon size={22} />
+                <span className={`mb-4 grid h-11 w-11 place-items-center rounded-xl ${`cat-${c.meta.accent}`}`}>
+                  <c.meta.icon size={20} />
                 </span>
-                <h3 className="font-display text-lg font-semibold transition-colors group-hover:text-[var(--primary)]">
+                <h3 className="text-[17px] font-semibold transition-colors group-hover:text-[var(--primary)]">
                   {SECTION_LABELS[c.cat]}
                 </h3>
-                <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[var(--muted)]">{c.meta.blurb}</p>
+                <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-[var(--desc)]">{c.meta.blurb}</p>
                 <div className="mt-5 flex items-center justify-between">
                   <span className="text-xs font-semibold text-[var(--muted)]">
                     {c.count} {c.count === 1 ? "tool" : "tools"}
@@ -272,47 +272,47 @@ export default function HomePage() {
       </section>
 
       {/* POPULAR TOOLS */}
-      <section className="mx-auto max-w-6xl px-5 pb-24">
-        <Reveal className="mb-10 text-center">
+      <section className="mx-auto max-w-6xl px-5 pb-16 md:pb-20">
+        <Reveal className="mb-8 text-center">
           <p className="label-mono">Popular tools</p>
-          <h2 className="mt-3 font-display text-3xl font-semibold md:text-4xl">Everything you need,<br className="hidden md:block" /> nothing you don&apos;t.</h2>
+          <h2 className="mt-3 font-sans text-2xl font-bold tracking-tight md:text-3xl">Everything you need,<br className="hidden md:block" /> nothing you don&apos;t.</h2>
         </Reveal>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {popular.map((t, i) => (
             <Reveal key={t.slug} delay={i * 0.06}>
               <ToolCard tool={t} index={i} />
             </Reveal>
           ))}
           <Reveal delay={popular.length * 0.06}>
-            <Link href="/tools" className="card group flex h-full flex-col items-center justify-center gap-3 p-6 text-center transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
-              <span className="grid h-12 w-12 place-items-center rounded-xl bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent)]">
-                <Search size={22} />
+            <Link href="/tools" className="card group flex h-full flex-col items-center justify-center gap-3 p-5 text-center transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--elevated)] text-[var(--accent)]">
+                <Search size={20} />
               </span>
-              <span className="font-display text-lg font-semibold">All {liveTools.length} tools</span>
-              <span className="text-sm text-[var(--muted)]">Browse the full toolkit →</span>
+              <span className="text-[15px] font-semibold">All {liveTools.length} tools</span>
+              <span className="text-[15px] text-[var(--desc)]">Browse the full toolkit →</span>
             </Link>
           </Reveal>
         </div>
       </section>
 
       {/* HOW IT WORKS */}
-      <section className="border-y border-[var(--line)] bg-[var(--surface)] py-24">
+      <section className="border-y border-[var(--line)] bg-[var(--surface)] py-16">
         <div className="mx-auto max-w-6xl px-5">
-          <Reveal className="mb-14 text-center">
+          <Reveal className="mb-10 text-center">
             <p className="label-mono">How it works</p>
-            <h2 className="mt-3 font-display text-3xl font-semibold md:text-4xl">Three steps. Zero friction.</h2>
+            <h2 className="mt-3 font-sans text-2xl font-bold tracking-tight md:text-3xl">Three steps. Zero friction.</h2>
           </Reveal>
-          <div className="grid gap-8 md:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-3">
             {[
               { n: "01", t: "Drop your file", d: "Drag a PDF or image into any tool — no upload, no account, no waiting room." },
               { n: "02", t: "Tune & transform", d: "Choose pages, order, size and settings with a clean, visual interface." },
               { n: "03", t: "Download instantly", d: "Get your finished file immediately. Everything stays on your device." },
             ].map((s, i) => (
               <Reveal key={s.n} delay={i * 0.1}>
-                <div className="card h-full p-7">
-                  <span className="font-display text-4xl font-semibold text-[var(--secondary)]">{s.n}</span>
-                  <h3 className="mt-4 font-display text-xl font-semibold">{s.t}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{s.d}</p>
+                <div className="card h-full p-6">
+                  <span className="font-sans text-3xl font-bold text-[var(--secondary)]">{s.n}</span>
+                  <h3 className="mt-3 text-lg font-semibold">{s.t}</h3>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--desc)]">{s.d}</p>
                 </div>
               </Reveal>
             ))}
@@ -321,12 +321,12 @@ export default function HomePage() {
       </section>
 
       {/* WHY */}
-      <section className="mx-auto max-w-6xl px-5 py-24">
-        <Reveal className="mb-14 text-center">
+      <section className="mx-auto max-w-6xl px-5 py-16">
+        <Reveal className="mb-10 text-center">
           <p className="label-mono">Why ToolQube</p>
-          <h2 className="mt-3 font-display text-3xl font-semibold md:text-4xl">Serious tools, effortless experience.</h2>
+          <h2 className="mt-3 font-sans text-2xl font-bold tracking-tight md:text-3xl">Serious tools, effortless experience.</h2>
         </Reveal>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { icon: ShieldCheck, t: "Private by default", d: "Files are processed locally in your browser. Nothing is uploaded, stored, or tracked." },
             { icon: Zap, t: "Instant results", d: "No queues and no waiting rooms. Drop a file and get your result in seconds." },
@@ -334,12 +334,12 @@ export default function HomePage() {
             { icon: MonitorSmartphone, t: "Works everywhere", d: "Fully responsive — the same polished experience on any device." },
           ].map((f, i) => (
             <Reveal key={f.t} delay={i * 0.07}>
-              <div className="card h-full p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-                <div className="mb-4 grid h-11 w-11 place-items-center rounded-xl bg-[rgba(var(--accent-rgb),0.14)] text-[var(--accent)]">
-                  <f.icon size={20} />
+              <div className="card h-full p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-[var(--elevated)] text-[var(--accent)]">
+                  <f.icon size={19} />
                 </div>
-                <h3 className="font-semibold">{f.t}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--muted)]">{f.d}</p>
+                <h3 className="text-[15px] font-semibold">{f.t}</h3>
+                <p className="mt-1 text-[15px] leading-relaxed text-[var(--desc)]">{f.d}</p>
               </div>
             </Reveal>
           ))}
@@ -347,20 +347,20 @@ export default function HomePage() {
       </section>
 
       {/* PRIVACY */}
-      <section className="mx-auto max-w-6xl px-5 pb-24">
+      <section className="mx-auto max-w-6xl px-5 pb-16 md:pb-20">
         <Reveal>
-          <div className="relative overflow-hidden rounded-3xl bg-[#2e2823] px-7 py-14 text-[#f5ebdd] md:px-14">
+          <div className="relative overflow-hidden rounded-3xl bg-[#1d2433] px-7 py-12 text-[#eef1f6] md:px-14 md:py-14">
             <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[rgba(var(--secondary-rgb),0.2)] blur-3xl" />
             <div className="relative grid gap-10 md:grid-cols-[1.4fr_1fr] md:items-center">
               <div>
                 <p className="label-mono !text-[var(--secondary)]">Privacy &amp; security</p>
-                <h2 className="mt-4 font-display text-3xl font-semibold md:text-4xl">Your documents stay yours.</h2>
-                <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[#f5ebdd]/75">
+                <h2 className="mt-4 font-sans text-2xl font-bold tracking-tight md:text-3xl">Your documents stay yours.</h2>
+                <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[#eef1f6]/75">
                   ToolQube is built on a simple promise: your files never leave your device. All processing
                   happens inside your browser using open-source libraries — there is no server receiving,
                   storing, or even seeing your files. Close the tab and every trace is gone.
                 </p>
-                <ul className="mt-6 grid gap-2.5 text-sm text-[#f5ebdd]/85">
+                <ul className="mt-6 grid gap-2.5 text-sm text-[#eef1f6]/85">
                   {["No file uploads to any server", "No accounts or personal data collected", "No tracking on your documents", "Works offline after first load"].map((x) => (
                     <li key={x} className="flex items-center gap-2.5"><span className="font-bold text-[var(--secondary)]">✓</span>{x}</li>
                   ))}
@@ -378,10 +378,10 @@ export default function HomePage() {
       </section>
 
       {/* FAQ */}
-      <section className="mx-auto max-w-3xl px-5 pb-28">
-        <Reveal className="mb-10 text-center">
+      <section className="mx-auto max-w-3xl px-5 pb-20">
+        <Reveal className="mb-8 text-center">
           <p className="label-mono">FAQ</p>
-          <h2 className="mt-3 font-display text-3xl font-semibold md:text-4xl">Questions, answered.</h2>
+          <h2 className="mt-3 font-sans text-2xl font-bold tracking-tight md:text-3xl">Questions, answered.</h2>
         </Reveal>
         <Reveal>
           <Accordion.Root type="single" collapsible className="space-y-3">
@@ -403,11 +403,11 @@ export default function HomePage() {
       </section>
 
       {/* CTA */}
-      <section className="px-5 pb-28">
+      <section className="px-5 pb-20">
         <Reveal>
-          <div className="card relative mx-auto max-w-4xl overflow-hidden px-8 py-16 text-center">
-            <div aria-hidden className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-[rgba(var(--secondary-rgb),0.2)] blur-3xl" />
-            <h2 className="relative font-display text-3xl font-semibold md:text-4xl">Ready to simplify your files?</h2>
+          <div className="card relative mx-auto max-w-4xl overflow-hidden px-8 py-14 text-center">
+            <div aria-hidden className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-[rgba(var(--secondary-rgb),0.15)] blur-3xl" />
+            <h2 className="relative font-sans text-2xl font-bold tracking-tight md:text-3xl">Ready to simplify your files?</h2>
             <p className="relative mx-auto mt-4 max-w-md text-[var(--muted)]">Join thousands of people who handle their documents beautifully — free, forever.</p>
             <Link href="/tools" className="btn btn-primary relative mt-8 px-8 py-3.5 text-[15px]">
               Browse all tools <ArrowRight size={17} />

@@ -42,7 +42,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center gap-6 px-5 py-3.5">
+      <div className="mx-auto flex max-w-6xl items-center gap-5 px-5 py-3">
         <Link href="/" className="flex items-center gap-2.5">
           <Logo />
         </Link>
@@ -53,7 +53,7 @@ export function Navbar() {
               key={l.href}
               href={l.href}
               className={cn(
-                "rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                "rounded-full px-4 py-2 text-[15px] font-medium transition-colors",
                 pathname === l.href
                   ? "bg-[rgba(var(--primary-rgb),0.12)] text-[var(--primary)]"
                   : "text-[var(--muted)] hover:bg-[rgba(var(--ink-rgb),0.06)] hover:text-[var(--ink)]"

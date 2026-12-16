@@ -32,8 +32,8 @@ export function ResultCard({ blob, filename, meta, onReset, resetLabel = "Start 
     }
   };
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-[rgba(var(--accent-rgb),0.35)] bg-[rgba(var(--accent-rgb),0.1)] p-5 sm:flex-row sm:items-center">
-      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--accent-fill)] text-white">
+    <div className="flex flex-col gap-4 rounded-2xl border border-[rgba(var(--success-rgb),0.3)] bg-[rgba(var(--success-rgb),0.07)] p-5 sm:flex-row sm:items-center">
+      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--success)] text-white">
         <Download size={18} />
       </div>
       <div className="min-w-0 flex-1">

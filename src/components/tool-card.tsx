@@ -20,6 +20,7 @@ import {
   MoveRight,
 } from "lucide-react";
 import type { Tool } from "@/lib/tools";
+import { SECTION_ACCENT } from "@/lib/tools";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, React.ComponentType<{ size?: number | string; className?: string }>> = {
@@ -51,46 +52,43 @@ const ICONS: Record<string, React.ComponentType<{ size?: number | string; classN
   "move-right": MoveRight,
 };
 
-const TINTS = [
-  "bg-[rgba(var(--primary-rgb),0.12)] text-[var(--primary)]",
-  "bg-[rgba(var(--secondary-rgb),0.18)] text-[var(--secondary)]",
-  "bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent)]",
-  "bg-[rgba(var(--primary-rgb),0.08)] text-[var(--primary-strong)]",
-];
-
-export function ToolCard({ tool, index = 0 }: { tool: Tool; index?: number }) {
+export function ToolCard({ tool }: { tool: Tool; index?: number }) {
   const Icon = ICONS[tool.icon] ?? FileIcon;
-  const tint = TINTS[index % TINTS.length];
+  const accent = `cat-${SECTION_ACCENT[tool.section]}`;
   const inner = (
     <motion.div
-      whileHover={{ y: -5 }}
-      transition={{ type: "spring", stiffness: 300, damping: 22 }}
+      whileHover={{ y: -3 }}
+      transition={{ type: "spring", stiffness: 320, damping: 24 }}
       className={cn(
-        "card group flex h-full flex-col p-6",
+        "card group flex h-full flex-col p-5 transition-shadow duration-200 hover:shadow-lg",
         tool.status === "soon" && "opacity-70"
       )}
     >
-      <div className={cn("mb-5 grid h-12 w-12 place-items-center rounded-xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3", tint)}>
-        <Icon size={22} />
-      </div>
-      <div className="flex items-center gap-2">
-        <h3 className="font-display text-lg font-semibold">{tool.title}</h3>
-        {tool.status === "soon" && (
-          <span className="rounded-full bg-[var(--line)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--muted)]">
-            Soon
-          </span>
+      <div className="flex items-start gap-3">
+        <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl", accent)}>
+          <Icon size={20} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h3 className="text-base font-semibold leading-snug">{tool.title}</h3>
+            {tool.status === "soon" && (
+              <span className="shrink-0 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--muted)]">
+                Soon
+              </span>
+            )}
+          </div>
+          <p className="mt-1.5 line-clamp-2 text-[15px] leading-relaxed text-[var(--desc)]">{tool.short}</p>
+        </div>
+        {tool.status === "live" ? (
+          <ArrowRight
+            size={16}
+            aria-hidden
+            className="mt-1 shrink-0 text-[var(--muted)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--primary)]"
+          />
+        ) : (
+          <Clock size={15} aria-hidden className="mt-1.5 shrink-0 text-[var(--muted)]" />
         )}
       </div>
-      <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[var(--muted)]">{tool.short}</p>
-      {tool.status === "live" ? (
-        <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--primary)] opacity-0 transition-all duration-300 group-hover:opacity-100 group-hover:translate-x-1">
-          Open tool <ArrowRight size={15} />
-        </span>
-      ) : (
-        <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--muted)]">
-          <Clock size={14} /> Coming soon
-        </span>
-      )}
     </motion.div>
   );
 

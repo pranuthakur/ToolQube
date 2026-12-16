@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDropzone, type Accept, type FileRejection } from "react-dropzone";
 import { UploadCloud } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -77,6 +77,12 @@ export function UploadZone({ accept, multiple = true, onFiles, inputLabel, title
     noClick: false,
   });
 
+  // Human-readable format list derived from the accept map (e.g. ".pdf" → "PDF").
+  const formats = useMemo(() => {
+    const exts = [...new Set(Object.values(accept).flat().map((e) => e.replace(/^\./, "").toUpperCase()))];
+    return exts.length > 0 && exts.length <= 8 ? exts.join(", ") : "";
+  }, [accept]);
+
   return (
     <div
       {...getRootProps()}
@@ -86,21 +92,29 @@ export function UploadZone({ accept, multiple = true, onFiles, inputLabel, title
           e.currentTarget.click();
         }
       }}
-      className={cn("dropzone cursor-pointer text-center", compact ? "px-6 py-8" : "px-8 py-14", className)}
+      className={cn("dropzone cursor-pointer text-center", compact ? "px-6 py-8" : "px-8 py-10", className)}
       role="button"
       aria-label="Upload files"
       tabIndex={0}
     >
       <input {...getInputProps()} aria-label={inputLabel} data-upload-ready={handlersReady ? "true" : "false"} />
-      <div className={cn("mx-auto mb-4 grid place-items-center rounded-2xl bg-[rgba(var(--secondary-rgb),0.15)] text-[var(--primary)]", compact ? "h-12 w-12" : "h-16 w-16")}>
-        <UploadCloud size={compact ? 22 : 30} />
+      <div className={cn("mx-auto mb-4 grid place-items-center rounded-2xl bg-[var(--elevated)] text-[var(--primary)] ring-1 ring-[var(--line)]", compact ? "h-12 w-12" : "h-14 w-14")}>
+        <UploadCloud size={compact ? 22 : 26} />
       </div>
-      <p className={cn("font-semibold", compact ? "text-base" : "text-lg")}>
-        {isDragActive ? "Drop it right here" : title ?? "Drag & drop files here"}
+      <p className={cn("font-semibold", compact ? "text-base" : "text-xl")}>
+        {isDragActive ? "Drop it right here" : title ?? "Drag & drop your files here"}
       </p>
-      <p className={cn("mt-1 text-sm text-[var(--muted)]", compact && "text-xs")}>
+      <p className={cn("mt-1 text-[15px] text-[var(--desc)]", compact && "text-[13px]")}>
         {subtitle ?? "or click to browse — files never leave your device"}
       </p>
+      <span className={cn("btn btn-primary mt-4", compact ? "px-4 py-2 text-xs" : "px-5 py-2.5 text-sm")}>
+        Select files
+      </span>
+      {formats && (
+        <p className={cn("mt-3 text-[13px] text-[var(--muted)]", compact && "text-[11px]")}>
+          Supported: {formats} · Files stay on your device
+        </p>
+      )}
     </div>
   );
 }

@@ -55,6 +55,23 @@ export const SECTION_ORDER: ToolSection[] = [
   "utilities",
 ];
 
+/** Category accent keys — must match the `.cat-*` classes and `--cat-*` tokens in globals.css. */
+export type CategoryAccent =
+  | "pdf" | "image" | "document" | "converter" | "text"
+  | "developer" | "audio" | "video" | "calculator" | "utility" | "color";
+
+/** Maps each tool section to its category accent. Future sections reuse the
+ *  same 11 accents (audio, video, calculator, color are reserved). */
+export const SECTION_ACCENT: Record<ToolSection, CategoryAccent> = {
+  pdf: "pdf",
+  image: "image",
+  document: "document",
+  converter: "converter",
+  text: "text",
+  data: "developer",
+  utilities: "utility",
+};
+
 export const SECTION_LABELS: Record<ToolSection, string> = {
   pdf: "PDF Tools",
   image: "Image Tools",

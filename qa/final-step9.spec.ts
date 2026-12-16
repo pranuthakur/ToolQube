@@ -19,7 +19,7 @@ test("theme switch, persistence across nav + reload", async ({ page }) => {
   let s = await state();
   console.log("light:", JSON.stringify(s));
   expect(s.dark).toBe(false);
-  expect(s.bg).toBe("rgb(245, 235, 221)"); // --bg light
+  expect(s.bg).toBe("rgb(248, 250, 252)"); // --bg light
   expect(s.stored).toBe("light");
 
   // toggle to dark via the actual button
@@ -28,7 +28,7 @@ test("theme switch, persistence across nav + reload", async ({ page }) => {
   s = await state();
   console.log("after toggle:", JSON.stringify(s));
   expect(s.dark).toBe(true);
-  expect(s.bg).toBe("rgb(29, 27, 25)"); // --bg dark
+  expect(s.bg).toBe("rgb(17, 24, 39)"); // --bg dark
   expect(s.stored).toBe("dark");
 
   // navigate to 3 tool pages — theme must persist
@@ -58,7 +58,7 @@ test("theme switch, persistence across nav + reload", async ({ page }) => {
   await page.waitForTimeout(400);
   s = await state();
   expect(s.dark).toBe(false);
-  expect(s.bg).toBe("rgb(245, 235, 221)");
+  expect(s.bg).toBe("rgb(248, 250, 252)");
   console.log("light persisted after reload ✅");
 
   expect(errs).toEqual([]);
