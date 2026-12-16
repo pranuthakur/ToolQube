@@ -41,7 +41,7 @@ function ConverterPanel({ title, action }: { title: string; action: Action }) {
   </div>
   {progress && <div className="card p-4" aria-live="polite">{progress.msg}</div>}
   {preview && <div className="card space-y-3 p-4"><SectionLabel>Conversion preview</SectionLabel><textarea aria-label="Conversion preview" className="input min-h-40 w-full font-mono text-xs" readOnly value={preview} /><button type="button" className="btn btn-secondary px-4 py-2 text-sm" onClick={() => void navigator.clipboard.writeText(preview).then(() => toast("Copied result to clipboard.")).catch(() => toast("Clipboard access is unavailable; download the result instead."))}>Copy result</button></div>}
-  {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta} onReset={clear} />}
+  {result && <ResultCard preview={false} blob={result.blob} filename={result.name} meta={result.meta} onReset={clear} />}
   </div>;
 }
 

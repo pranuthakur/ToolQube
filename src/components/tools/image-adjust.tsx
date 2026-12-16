@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import JSZip from "jszip";
 import { UploadZone } from "@/components/upload-zone";
+import { ResultPreviewAction } from "@/components/result-preview";
 import { Shell } from "./pdf-edit";
 import { useProcessor, SectionLabel } from "./shared";
 import { IMG_ALL_ACCEPT, baseName } from "@/lib/utils";
@@ -420,13 +421,14 @@ export function SvgOptimizerTool() {
       });
     });
 
+  const output = useMemo(() => out ? new Blob([out.text], { type: "image/svg+xml" }) : null, [out]);
+  const filename = file ? `${baseName(file.name)}_optimized.svg` : "";
   const download = () => {
-    if (!out || !file) return;
-    const blob = new Blob([out.text], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(blob);
+    if (!output) return;
+    const url = URL.createObjectURL(output);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${baseName(file.name)}_optimized.svg`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -467,6 +469,7 @@ export function SvgOptimizerTool() {
               <div className="space-y-2">
                 <p className="text-xs text-[var(--muted)]">{out.meta}</p>
                 <button className="btn btn-soft w-full px-4 py-2.5 text-sm" onClick={download}>Download optimized SVG</button>
+                {output && out.text.length > 2000 && <ResultPreviewAction blob={output} filename={filename} />}
               </div>
             )}
           </div>

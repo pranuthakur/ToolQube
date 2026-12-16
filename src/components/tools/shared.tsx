@@ -13,7 +13,7 @@ export interface PdfFile {
 }
 
 export interface Progress { pct: number; msg: string }
-export interface Result { blob: Blob; name: string; meta: string }
+export interface Result { blob: Blob; name: string; meta: string; original?: File }
 
 export function useProcessor() {
   const [progress, setProgressState] = useState<Progress | null>(null);

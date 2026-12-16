@@ -454,14 +454,15 @@ export function AddImagesTool() {
 /* ============================================================
    shared shell
    ============================================================ */
-export function Shell({ upload, preview, options, action, progress, result, onReset }: {
+export function Shell({ upload, preview, options, action, progress, result, onReset, previewResult }: {
   upload: React.ReactNode;
   preview?: React.ReactNode;
   options?: React.ReactNode;
   action: { label: string; disabled: boolean; busy: boolean; onClick: () => void };
   progress: { pct: number; msg: string } | null;
-  result: { blob: Blob; name: string; meta: string } | null;
+  result: { blob: Blob; name: string; meta: string; original?: File } | null;
   onReset: () => void;
+  previewResult?: boolean;
 }) {
   return (
     <div className="space-y-6">
@@ -469,7 +470,8 @@ export function Shell({ upload, preview, options, action, progress, result, onRe
       {preview}
       {options}
       <ProcessingProgress pct={progress?.pct ?? null} msg={progress?.msg} />
-      {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta} onReset={onReset} />}
+      {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta} onReset={onReset}
+        preview={previewResult} original={result.original} />}
       <div>
         <button className="btn btn-primary px-7 py-3 text-sm" disabled={action.disabled || action.busy} onClick={action.onClick}>
           {action.busy ? "Processing…" : action.label}

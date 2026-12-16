@@ -5,6 +5,7 @@ import { Download, RotateCcw, HardDrive } from "lucide-react";
 import { downloadBlob } from "@/lib/utils";
 import { saveOutputBlob } from "@/lib/local-files";
 import { toast } from "@/lib/toast";
+import { ResultPreviewAction } from "@/components/result-preview";
 
 interface Props {
   blob: Blob | null;
@@ -12,9 +13,11 @@ interface Props {
   meta?: string;
   onReset?: () => void;
   resetLabel?: string;
+  preview?: boolean;
+  original?: File;
 }
 
-export function ResultCard({ blob, filename, meta, onReset, resetLabel = "Start over" }: Props) {
+export function ResultCard({ blob, filename, meta, onReset, resetLabel = "Start over", preview = true, original }: Props) {
   const [saved, setSaved] = useState(false);
   useEffect(() => setSaved(false), [blob, filename]);
   if (!blob) return null;
@@ -38,6 +41,7 @@ export function ResultCard({ blob, filename, meta, onReset, resetLabel = "Start 
         {meta && <p className="text-xs text-[var(--muted)]">{meta}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
+        {preview && <ResultPreviewAction blob={blob} filename={filename} original={original} />}
         <button data-testid="result-download" className="btn btn-primary px-5 py-2.5 text-sm" onClick={() => downloadBlob(blob, filename)}>
           <Download size={15} /> Download
         </button>

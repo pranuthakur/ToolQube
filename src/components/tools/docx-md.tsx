@@ -277,7 +277,7 @@ export function DocxToMarkdownTool() {
           </div>
         ) : undefined
       }
-      action={{ label: "Convert to Markdown", disabled: !file, busy, onClick: process }}
+      previewResult={false} action={{ label: "Convert to Markdown", disabled: !file, busy, onClick: process }}
       progress={progress}
       result={result}
       onReset={() => { setFile(null); setMd(""); setStats(""); reset(); }}

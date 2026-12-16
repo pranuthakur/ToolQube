@@ -9,6 +9,7 @@ import { Shell } from "./pdf-edit";
 import { useProcessor, SectionLabel } from "./shared";
 
 interface ImgFile {
+  file: File;
   name: string;
   size: number;
   type: string;
@@ -77,7 +78,7 @@ export function ImageResizeTool() {
       if (!w || !h) throw new Error("undecodable image");
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       urlRef.current = url;
-      setImg({ name: f.name, size: f.size, type: f.type || mimeFromName(f.name), url, w, h });
+      setImg({ file: f, name: f.name, size: f.size, type: f.type || mimeFromName(f.name), url, w, h });
       setOutW(String(w));
       setOutH(String(h));
       setFormat("original");
@@ -152,6 +153,7 @@ export function ImageResizeTool() {
     if (!blob) throw new Error("Could not encode the resized image.");
     setResult({
       blob,
+      original: img.file,
       name: `${baseName(img.name)}_${w}x${h}.${MIME_EXT[mime]}`,
       meta: `${img.w}×${img.h} → ${w}×${h} · ${fmtSize(img.size)} → ${fmtSize(blob.size)}`,
     });

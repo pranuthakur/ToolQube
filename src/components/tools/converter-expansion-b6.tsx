@@ -17,7 +17,7 @@ function ConverterArea({ value, onChange, label = "Input data", placeholder, typ
   return <div><SectionLabel>{label}</SectionLabel>{type === "text" ? <textarea aria-label={label} maxLength={MAX_CONVERTER_INPUT} className="input min-h-[220px] w-full resize-y font-mono text-sm leading-relaxed" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} spellCheck={false} /> : <input aria-label={label} className="input w-full font-mono" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />}</div>;
 }
 function OutputActions({ result, onReset }: { result: { blob: Blob; name: string; meta: string } | null; onReset: () => void }) {
-  return result ? <ResultCard blob={result.blob} filename={result.name} meta={result.meta} onReset={onReset} /> : null;
+  return result ? <ResultCard preview={false} blob={result.blob} filename={result.name} meta={result.meta} onReset={onReset} /> : null;
 }
 function validXmlCodePoint(point: number) { return point === 0x9 || point === 0xa || point === 0xd || point >= 0x20 && point <= 0xd7ff || point >= 0xe000 && point <= 0xfffd || point >= 0x10000 && point <= 0x10ffff; }
 function assertXmlCharacters(value: string) { for (const char of value) if (!validXmlCodePoint(char.codePointAt(0)!)) throw new Error("The JSON contains a control character that XML 1.0 cannot represent."); }

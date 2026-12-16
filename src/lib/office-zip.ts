@@ -11,6 +11,11 @@ export const OFFICE_ZIP_LIMITS = {
 
 type CentralEntry = { name: string; compressed: number; expanded: number; flags: number; externalAttributes: number };
 
+export interface OfficeReadOptions {
+  expandedBytes?: number;
+  signal?: AbortSignal;
+}
+
 const u32 = (view: DataView, offset: number) => view.getUint32(offset, true);
 
 function reject(reason: string): never {
@@ -32,7 +37,7 @@ function validateEntryName(name: string) {
  * rejected explicitly. This also bounds entry-count work before JSZip parses
  * the directory.
  */
-function inspectCentralDirectory(bytes: Uint8Array): CentralEntry[] {
+function inspectCentralDirectory(bytes: Uint8Array, expandedLimit: number): CentralEntry[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const minEocd = Math.max(0, bytes.byteLength - 22 - 0xffff);
   let eocd = -1;
@@ -99,6 +104,7 @@ function inspectCentralDirectory(bytes: Uint8Array): CentralEntry[] {
   for (const entry of entries) {
     total += entry.expanded;
     if (total > OFFICE_ZIP_LIMITS.expandedBytes) reject("Expanded Office package exceeds the 150 MB safety limit.");
+    if (total > expandedLimit) reject("The expanded Office package exceeds the preview size limit.");
     if (entry.expanded > OFFICE_ZIP_LIMITS.ratioCheckBytes && entry.compressed > 0 && entry.expanded / entry.compressed > OFFICE_ZIP_LIMITS.suspiciousRatio) {
       reject("Package contains an unusually compressed entry and was rejected as a possible ZIP bomb.");
     }
@@ -106,7 +112,8 @@ function inspectCentralDirectory(bytes: Uint8Array): CentralEntry[] {
   return entries;
 }
 
-export async function loadSafeOfficeZip(input: ArrayBuffer | Uint8Array) {
+export async function loadSafeOfficeZip(input: ArrayBuffer | Uint8Array, options?: OfficeReadOptions) {
+  options?.signal?.throwIfAborted();
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (bytes.byteLength < 22 || bytes.byteLength > OFFICE_ZIP_LIMITS.inputBytes) {
     reject("Choose a supported Office file from 22 bytes to 50 MB.");
@@ -115,13 +122,15 @@ export async function loadSafeOfficeZip(input: ArrayBuffer | Uint8Array) {
 
   // This pass uses only the central directory and runs before JSZip parsing or
   // decompression. It rejects oversized declarations before any inflation.
-  const declared = inspectCentralDirectory(bytes);
+  const expandedLimit = Math.min(options?.expandedBytes ?? OFFICE_ZIP_LIMITS.expandedBytes, OFFICE_ZIP_LIMITS.expandedBytes);
+  const declared = inspectCentralDirectory(bytes, expandedLimit);
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(bytes, { checkCRC32: false, createFolders: false });
   } catch {
     reject("The Office package is malformed, encrypted or unsupported.");
   }
+  options?.signal?.throwIfAborted();
 
   const files = Object.entries(zip.files);
   if (files.length !== declared.length) reject("The Office package entry count is inconsistent.");
@@ -136,6 +145,7 @@ export async function loadSafeOfficeZip(input: ArrayBuffer | Uint8Array) {
     }
     expandedBytes += size!;
     if (expandedBytes > OFFICE_ZIP_LIMITS.expandedBytes) reject("Expanded Office package exceeds the 150 MB safety limit.");
+    if (expandedBytes > expandedLimit) reject("The expanded Office package exceeds the preview size limit.");
     if (size! > OFFICE_ZIP_LIMITS.ratioCheckBytes && Number.isFinite(compressed) && compressed! > 0 && size! / compressed! > OFFICE_ZIP_LIMITS.suspiciousRatio) {
       reject("Package contains an unusually compressed entry and was rejected as a possible ZIP bomb.");
     }

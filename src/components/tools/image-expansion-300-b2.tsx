@@ -89,7 +89,7 @@ function ImageLabPanel({ title, description, controls, onProcess, suffix }: {
   const preview = imagePreview(img, result, resultUrl);
   const options = <div className="card space-y-4 p-4"><SectionLabel>{title} settings</SectionLabel>{controls}{busy && <button className="btn btn-ghost px-3 py-2 text-sm" onClick={worker.cancel}>Cancel processing</button>}<p className="text-xs text-[var(--muted)]">{description} Processing is limited to 4 megapixels; temporary worker and canvas memory is released after each run.</p></div>;
   return <Shell upload={upload} preview={<>{img && <p className="mb-3 text-sm">{img.name} Â· {img.w} Ã— {img.h} px</p>}{preview}</>} options={options}
-    action={{ label: suffix, disabled: !img || busy, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
+    action={{ label: suffix, disabled: !img || busy, busy, onClick: process }} progress={progress} result={result} previewResult={result?.blob.type !== "application/json"} onReset={reset} />;
 }
 
 export function ImageColorCastAnalyzerTool() {

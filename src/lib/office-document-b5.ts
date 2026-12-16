@@ -1,5 +1,6 @@
 import { parseDocx, type DocBlock } from "@/lib/docx";
 import { loadCheckedOfficeZip, readOfficeXml } from "@/lib/office-secure";
+import type { OfficeReadOptions } from "@/lib/office-zip";
 import type { OfficeOutput } from "@/lib/office-expansion";
 import type JSZip from "jszip";
 
@@ -91,8 +92,8 @@ function pathFromTarget(base: string, target: string) {
   return parts.join("/");
 }
 
-async function relationshipMap(zip: JSZip, path: string) {
-  const doc = await readOfficeXml(zip, path, true), map = new Map<string, { target: string; type: string; external: boolean }>();
+async function relationshipMap(zip: JSZip, path: string, signal?: AbortSignal) {
+  const doc = await readOfficeXml(zip, path, true, signal), map = new Map<string, { target: string; type: string; external: boolean }>();
   if (!doc) return map;
   for (const relation of Array.from(doc.getElementsByTagNameNS(PKG_REL, "Relationship"))) {
     const id = relation.getAttribute("Id") ?? "", target = relation.getAttribute("Target") ?? "", type = relation.getAttribute("Type") ?? "", external = (relation.getAttribute("TargetMode") ?? "").toLowerCase() === "external";
@@ -101,8 +102,9 @@ async function relationshipMap(zip: JSZip, path: string) {
   return map;
 }
 
-async function orderedSlides(zip: JSZip, files: Array<[string, JSZip.JSZipObject]>) {
-  const presentation = await readOfficeXml(zip, "ppt/presentation.xml", true), rels = await relationshipMap(zip, "ppt/_rels/presentation.xml.rels");
+async function orderedSlides(zip: JSZip, files: Array<[string, JSZip.JSZipObject]>, signal?: AbortSignal) {
+  const presentation = await readOfficeXml(zip, "ppt/presentation.xml", true, signal);
+  const rels = await relationshipMap(zip, "ppt/_rels/presentation.xml.rels", signal);
   const ordered: string[] = [];
   if (presentation) for (const slide of Array.from(presentation.getElementsByTagNameNS(P, "sldId"))) {
     const id = slide.getAttributeNS(R, "id") ?? attr(slide, "id"), relationship = rels.get(id);
@@ -114,8 +116,49 @@ async function orderedSlides(zip: JSZip, files: Array<[string, JSZip.JSZipObject
   return ordered;
 }
 
-function paragraphLines(document: Document, namespace: string, tag: string) {
-  return Array.from(document.getElementsByTagNameNS(namespace, tag)).map((paragraph) => Array.from(paragraph.getElementsByTagNameNS(A, "t")).map((text) => text.textContent ?? "").join("")).filter((value) => value.length > 0);
+function* slideParagraphs(document: Document, charLimit = Infinity) {
+  const paragraphs = document.getElementsByTagNameNS(A, "p");
+  for (const paragraph of paragraphs) {
+    const parts = paragraph.getElementsByTagNameNS(A, "t");
+    let line = "";
+    for (const part of parts) {
+      line += (part.textContent ?? "").slice(0, charLimit - line.length);
+      if (line.length >= charLimit) break;
+    }
+    if (line) yield line;
+  }
+}
+
+/** Keep only the package and slide index in memory until a slide is selected. */
+export async function readPptxContent(input: ArrayBuffer, options: OfficeReadOptions) {
+  const { zip, files } = await loadCheckedOfficeZip(input, options);
+  if (!zip.file("ppt/presentation.xml")) throw new Error("The package does not contain a PPTX presentation.");
+  if (files.some(([path]) => /(?:^|\/)vbaProject\.bin$/i.test(path))) {
+    throw new Error("Macro-enabled presentations are not supported.");
+  }
+  const slides = await orderedSlides(zip, files, options.signal);
+  if (!slides.length) throw new Error("The presentation has no slides.");
+
+  return {
+    slideCount: slides.length,
+    async readSlide(index: number, signal: AbortSignal) {
+      const path = slides[index];
+      if (!path) throw new Error("Slide unavailable.");
+      const document = await readOfficeXml(zip, path, false, signal);
+      const lines: string[] = [];
+      const maxChars = 40_000;
+      let remaining = maxChars;
+      for (const line of slideParagraphs(document!, maxChars + 1)) {
+        if (lines.length === 300 || line.length > remaining) {
+          if (remaining > 0 && lines.length < 300) lines.push(line.slice(0, remaining));
+          return { lines, truncated: true };
+        }
+        lines.push(line);
+        remaining -= line.length;
+      }
+      return { lines, truncated: false };
+    },
+  };
 }
 
 async function slideNotes(zip: JSZip, slidePath: string) {
@@ -140,7 +183,7 @@ export async function extractPptxText(input: ArrayBuffer, fileName: string, incl
   const records: Array<{ slide: number; type: string; text: string }> = [];
   for (const [index, path] of slides.entries()) {
     const document = await readOfficeXml(zip, path);
-    const lines = paragraphLines(document!, A, "p");
+    const lines = [...slideParagraphs(document!)];
     records.push({ slide: index + 1, type: "slide", text: lines.join("\n") });
     if (includeNotes) {
       const notes = await slideNotes(zip, path);

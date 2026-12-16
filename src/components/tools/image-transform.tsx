@@ -14,7 +14,7 @@ import {
 } from "./image-utils";
 
 function useImageUpload(setResult: (r: { blob: Blob; name: string; meta: string } | null) => void) {
-  const [img, setImg] = useState<ImgFile | null>(null);
+  const [img, setImg] = useState<(ImgFile & { file: File }) | null>(null);
   const imgRef = useRef<ImgFile | null>(null);
   imgRef.current = img;
 
@@ -24,7 +24,7 @@ function useImageUpload(setResult: (r: { blob: Blob; name: string; meta: string 
     const loaded = await loadImageFile(f);
     if (!loaded) { toast("⚠ That file couldn't be read as an image."); return; }
     revokeImg(imgRef.current);
-    setImg(loaded);
+    setImg({ ...loaded, file: f });
     setResult(null);
   }, [setResult]);
 
@@ -270,6 +270,7 @@ export function CropTool() {
     setResult({
       blob,
       name: `${baseName(img.name)}_cropped.${MIME_EXT[mime]}`,
+      original: img.file,
       meta: `${sw}×${sh} px · ${fmtSize(img.size)} → ${fmtSize(blob.size)}`,
     });
   });
@@ -414,6 +415,7 @@ export function RotateImgTool() {
     setResult({
       blob,
       name: `${baseName(img.name)}_rotated.${MIME_EXT[mime]}`,
+      original: img.file,
       meta: `${img.w}×${img.h} → ${outW}×${outH} · ${fmtSize(img.size)} → ${fmtSize(blob.size)}`,
     });
   });
@@ -501,6 +503,7 @@ export function FlipTool() {
     setResult({
       blob,
       name: `${baseName(img.name)}_${mode}.${MIME_EXT[mime]}`,
+      original: img.file,
       meta: `${img.w}×${img.h} · ${fmtSize(img.size)} → ${fmtSize(blob.size)}`,
     });
   });
@@ -595,6 +598,7 @@ export function ConvertImgTool() {
     setResult({
       blob,
       name: `${baseName(img.name)}.${MIME_EXT[mime]}`,
+      original: img.file,
       meta,
     });
   });

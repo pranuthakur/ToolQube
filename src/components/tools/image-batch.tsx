@@ -9,7 +9,7 @@ import { IMG_ALL_ACCEPT, baseName, fmtSize } from "@/lib/utils";
 import { canvasToBlob, loadImageFile, type ImgFile } from "./image-utils";
 import { SectionLabel } from "./shared";
 
-type Output = { blob: Blob; filename: string; meta: string };
+type Output = { blob: Blob; filename: string; meta: string; original: File };
 type Format = "png" | "jpeg" | "webp";
 const MAX_PIXELS = 12_000_000;
 const MIME: Record<Format, string> = { png: "image/png", jpeg: "image/jpeg", webp: "image/webp" };
@@ -85,7 +85,7 @@ async function makeOutput(canvas: HTMLCanvasElement, format: Format, file: File,
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(canvas, 0, 0);
   }
   const blob = await canvasToBlob(exportCanvas, MIME[format], format === "jpeg" ? 0.92 : undefined);
-  return { blob, filename: baseName(file.name) + "_toolqube." + (format === "jpeg" ? "jpg" : format), meta: meta + " · " + fmtSize(blob.size) };
+  return { blob, filename: baseName(file.name) + "_toolqube." + (format === "jpeg" ? "jpg" : format), meta: meta + " · " + fmtSize(blob.size), original: file };
 }
 
 function OutputPreview({ result }: { result: Output }) {
@@ -98,7 +98,7 @@ function OutputPreview({ result }: { result: Output }) {
 }
 
 function OutputControls({ result }: { result: Output }) {
-  return <><OutputPreview result={result}/><ResultCard blob={result.blob} filename={result.filename} meta={result.meta}/></>;
+  return <><OutputPreview result={result}/><ResultCard blob={result.blob} filename={result.filename} meta={result.meta} original={result.original}/></>;
 }
 
 function ImageFrame({ image, onReplace }: { image: ImgFile; onReplace: (files: File[]) => void }) {

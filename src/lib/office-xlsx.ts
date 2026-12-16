@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import { loadCheckedOfficeZip } from "@/lib/office-secure";
+import type { OfficeReadOptions } from "@/lib/office-zip";
 import type { OfficeOutput } from "@/lib/office-expansion";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -8,12 +9,19 @@ const MAX_CELLS = 1_000_000;
 
 export type Workbook = XLSX.WorkBook;
 
-export async function readSafeXlsx(input: ArrayBuffer): Promise<Workbook> {
-  const { zip } = await loadCheckedOfficeZip(input);
+export async function readSafeXlsx(input: ArrayBuffer, options?: OfficeReadOptions & { previewRows?: number }): Promise<Workbook> {
+  const { zip } = await loadCheckedOfficeZip(input, options);
   if (!zip.file("xl/workbook.xml")) throw new Error("This package does not contain an XLSX workbook.");
   if (zip.file("xl/vbaProject.bin") || zip.file("xl/macrosheets/sheet1.xml")) throw new Error("Macro-enabled or macro-sheet workbooks are not supported. Macros are never run.");
   let workbook: Workbook;
-  try { workbook = XLSX.read(new Uint8Array(input.slice(0)), { type: "array", cellFormula: true, cellStyles: true, cellDates: false, bookVBA: false }); }
+  options?.signal?.throwIfAborted();
+  const previewRows = options?.previewRows;
+  try {
+    workbook = XLSX.read(new Uint8Array(input.slice(0)), {
+      type: "array", cellFormula: !previewRows, cellStyles: !previewRows, cellDates: false, bookVBA: false,
+      ...(previewRows ? { sheetRows: previewRows, cellHTML: false } : {}),
+    });
+  }
   catch { throw new Error("The XLSX workbook is malformed or unsupported."); }
   if (!workbook.SheetNames.length) throw new Error("The XLSX workbook has no worksheets.");
   return workbook;

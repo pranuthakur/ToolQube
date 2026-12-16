@@ -9,6 +9,7 @@ import { Shell } from "./pdf-edit";
 import { useProcessor, SectionLabel } from "./shared";
 
 interface ImgFile {
+  file: File;
   name: string;
   size: number;
   type: string;
@@ -85,7 +86,7 @@ export function ImageCompressTool() {
       if (!w || !h) throw new Error("undecodable image");
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       urlRef.current = url;
-      setImg({ name: f.name, size: f.size, type: f.type || mimeFromName(f.name), url, w, h });
+      setImg({ file: f, name: f.name, size: f.size, type: f.type || mimeFromName(f.name), url, w, h });
       setFormat("original");
       setResult(null);
     } catch {
@@ -140,6 +141,7 @@ export function ImageCompressTool() {
         : `${fmtSize(img.size)} → ${fmtSize(blob.size)} (same size)`;
     setResult({
       blob,
+      original: img.file,
       name: `${baseName(img.name)}_compressed.${MIME_EXT[outMime]}`,
       meta,
     });

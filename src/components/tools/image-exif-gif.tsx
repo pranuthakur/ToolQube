@@ -293,6 +293,6 @@ export function GifMakerTool() {
       {previewUrl && <div className="card p-4"><SectionLabel>Animated preview</SectionLabel><img src={previewUrl} alt="Animated GIF preview" className="mx-auto max-h-[55vh] max-w-full object-contain"/></div>}
       <UploadZone accept={IMG_ALL_ACCEPT} multiple onFiles={(files)=>void addFiles(files)} title="Add more frames" subtitle="Up to 15 frames total · processed locally" compact />
     </>}
-    {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta}/>}
+    {result && <ResultCard preview={false} blob={result.blob} filename={result.name} meta={result.meta}/>}
   </div>;
 }

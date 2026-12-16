@@ -17,7 +17,7 @@
     "jszip": "^3.10.1",
     "lucide-react": "^0.525.0",
     "motion": "^12.23.0",
-    "next": "^15.5.4",
+    "next": "16.5.2",
     "next-themes": "^0.4.6",
     "papaparse": "^5.4.1",
     "pdf-lib": "^1.17.1",
@@ -39,11 +39,17 @@
     "@types/react-dom": "^19.1.9",
     "concurrently": "^10.1.0",
     "electron": "^45.6.1",
-    "electron-builder": "^26.18.0",
+    "electron-builder": "27.0.0-alpha.17",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.14",
     "typescript": "^5.9.2",
     "wait-on": "^9.5.1"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "semver": "^7.8.6"
+    },
+    "tar": "^8.1.9"
   },
   "build": {
     "appId": "com.pdfnova.desktop",
@@ -52,6 +58,7 @@
     "directories": {
       "output": "release"
     },
+    "publish": null,
     "files": [
       "electron/**",
       ".next/standalone/**",

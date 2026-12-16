@@ -13,7 +13,8 @@
 import JSZip from "jszip";
 import { PDFDocument, StandardFonts, rgb } from "@/lib/pdf";
 import { esc, safeUrl } from "@/lib/markdown";
-import { loadSafeOfficeZip } from "@/lib/office-zip";
+import { loadSafeOfficeZip, type OfficeReadOptions } from "@/lib/office-zip";
+import { loadCheckedOfficeZip } from "@/lib/office-secure";
 import { parseSafeXml } from "@/lib/safe-xml";
 
 /* ============================== model ============================== */
@@ -237,21 +238,25 @@ function parseRelationships(xml: string | null): Map<string, string> {
   return map;
 }
 
-export async function parseDocx(buf: ArrayBuffer): Promise<DocBlock[]> {
+export async function parseDocx(buf: ArrayBuffer, options?: OfficeReadOptions): Promise<DocBlock[]> {
   let zip: JSZip;
   try {
-    zip = (await loadSafeOfficeZip(buf)).zip;
+    const packageInput = options ? await loadCheckedOfficeZip(buf, options) : await loadSafeOfficeZip(buf);
+    zip = packageInput.zip;
   } catch (error) {
     if (error instanceof Error) throw error;
     throw new Error("That file isn't a valid DOCX (it's not a readable ZIP package).");
   }
   if (zip.file("word/vbaProject.bin")) throw new Error("Macro-enabled Word documents are not supported. Macros are never executed.");
   const xml = await readSafeOfficeXml(zip, "word/document.xml");
+  options?.signal?.throwIfAborted();
   const doc = parseSafeOfficeXml(xml!, "word/document.xml");
 
   const relsXml = await readSafeOfficeXml(zip, "word/_rels/document.xml.rels", true);
+  options?.signal?.throwIfAborted();
   const links = parseRelationships(relsXml);
   const numXml = await readSafeOfficeXml(zip, "word/numbering.xml", true);
+  options?.signal?.throwIfAborted();
   const numMap = parseNumbering(numXml);
 
   const body = doc.getElementsByTagNameNS(W, "body")[0];
