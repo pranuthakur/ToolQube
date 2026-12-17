@@ -1,11 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { gotoTool } from "./readiness";
 
 const fixture = (name: string) => path.join(__dirname, "fixtures", name);
 const outputDir = path.join(__dirname, "results");
 fs.mkdirSync(outputDir, { recursive: true });
-async function openTool(page: Page, slug: string) { await page.goto(`/tools/${slug}`); await page.waitForTimeout(500); }
 
 async function download(page: Page, button: string, readyName?: RegExp) {
   await page.getByRole("button", { name: button, exact: true }).click();
@@ -49,7 +49,7 @@ async function changedPixels(page: Page, originalFile: string, outputFile: strin
 }
 
 test("Image Annotator draws, undoes/redoes, and exports a changed PNG", async ({ page }) => {
-  await openTool(page, "image-annotator");
+  await gotoTool(page, "image-annotator");
   await page.locator('input[type="file"]').setInputFiles(fixture("photo.png"));
   const canvas = page.locator('canvas[aria-label="Image annotation canvas"]');
   await expect(canvas).toBeVisible();
@@ -74,7 +74,7 @@ test("Image Annotator draws, undoes/redoes, and exports a changed PNG", async ({
 });
 
 test("Image Border & Frame exports the configured border dimensions and color", async ({ page }) => {
-  await openTool(page, "image-border-frame");
+  await gotoTool(page, "image-border-frame");
   await page.locator('input[type="file"]').setInputFiles(fixture("photo.png"));
   await page.getByLabel("Top border").fill("10");
   await page.getByLabel("Left border").fill("12");
@@ -88,7 +88,7 @@ test("Image Border & Frame exports the configured border dimensions and color", 
 });
 
 test("Image Meme Generator exports a captioned JPG with the source dimensions", async ({ page }) => {
-  await openTool(page, "image-meme-generator");
+  await gotoTool(page, "image-meme-generator");
   await page.locator('input[type="file"]').setInputFiles(fixture("photo.png"));
   await page.getByLabel("Caption 1 text").fill("TOOLQUBE QA");
   await page.getByLabel("Caption 1 size").fill("36");
@@ -101,12 +101,15 @@ test("Image Meme Generator exports a captioned JPG with the source dimensions", 
 });
 
 test("Image Redaction permanently flattens solid and pixelated regions", async ({ page }) => {
-  await openTool(page, "image-redaction");
+  await gotoTool(page, "image-redaction");
   await page.locator('input[type="file"]').setInputFiles(fixture("photo.png"));
   const canvas = page.locator('canvas[aria-label="Select image regions to redact"]');
   await expect(canvas).toBeVisible();
-  const box = await canvas.boundingBox(); expect(box).not.toBeNull();
+  await expect(canvas).toHaveJSProperty("width", 200);
+  await expect(canvas).toHaveJSProperty("height", 200);
   await page.getByLabel("Redaction color").fill("#123456");
+  await canvas.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  const box = await canvas.boundingBox(); expect(box).not.toBeNull();
   await page.mouse.move(box!.x + box!.width * 0.2, box!.y + box!.height * 0.2);
   await page.mouse.down(); await page.mouse.move(box!.x + box!.width * 0.75, box!.y + box!.height * 0.75, { steps: 4 }); await page.mouse.up();
   await expect(page.getByText("1 selected region(s)")).toBeVisible();

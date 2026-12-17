@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import path from "path";
-import { waitForAppReady } from "./readiness";
+import { gotoTool, waitForAppReady } from "./readiness";
 
 function watch(page: Page) {
   const errors: string[] = [];
@@ -49,12 +49,27 @@ test.describe("UI & theme", () => {
     await expect(section.getByText(/No saved files yet/)).toBeVisible();
 
     // Uploading a PDF in a tool auto-saves it to Saved files
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     await page
       .locator(".dropzone input[type=file]")
       .setInputFiles(path.join(__dirname, "fixtures", "merge-a.pdf"));
     await expect(page.getByText("merge-a.pdf")).toBeVisible({ timeout: 15000 });
-    await page.waitForTimeout(800); // allow auto-save to finish
+    await expect.poll(() => page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open("pdfnova-local", 1);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      try {
+        return await new Promise<boolean>((resolve, reject) => {
+          const request = db.transaction("files", "readonly").objectStore("files").getAll();
+          request.onsuccess = () => resolve(request.result.some((file) => file.name === "merge-a.pdf"));
+          request.onerror = () => reject(request.error);
+        });
+      } finally {
+        db.close();
+      }
+    })).toBe(true);
 
     await page.goto("/tools");
     await expect(section.getByText("merge-a.pdf")).toBeVisible({ timeout: 10000 });

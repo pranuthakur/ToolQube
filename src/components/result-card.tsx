@@ -42,10 +42,11 @@ export function ResultCard({ blob, filename, meta, onReset, resetLabel = "Start 
       </div>
       <div className="flex flex-wrap gap-2">
         {preview && <ResultPreviewAction blob={blob} filename={filename} original={original} />}
-        <button data-testid="result-download" className="btn btn-primary px-5 py-2.5 text-sm" onClick={() => downloadBlob(blob, filename)}>
+        <button type="button" data-testid="result-download" className="btn btn-primary px-5 py-2.5 text-sm" onClick={() => downloadBlob(blob, filename)}>
           <Download size={15} /> Download
         </button>
         <button
+          type="button"
           className="btn btn-soft px-4 py-2.5 text-sm"
           onClick={save}
           disabled={saved}
@@ -54,7 +55,7 @@ export function ResultCard({ blob, filename, meta, onReset, resetLabel = "Start 
           <HardDrive size={15} /> {saved ? "Saved" : "Save"}
         </button>
         {onReset && (
-          <button className="btn btn-ghost px-4 py-2.5 text-sm" onClick={onReset}>
+          <button type="button" className="btn btn-ghost px-4 py-2.5 text-sm" onClick={onReset}>
             <RotateCcw size={14} /> {resetLabel}
           </button>
         )}

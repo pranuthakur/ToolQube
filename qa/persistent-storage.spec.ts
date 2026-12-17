@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { waitForToolReady } from "./readiness";
 
 const BASE = process.env.BASE_URL ?? "";
 const APP_ORIGIN = new URL(BASE || process.env.TOOLQUBE_BASE_URL || "http://localhost:3000").origin;
@@ -156,6 +157,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
   test("TC6: non-matching UploadZone leaves staged file pending for the right zone", async ({ page }) => {
     // Seed + stage a PDF
     await page.goto(`${BASE}/tools/merge-pdf`);
+    await waitForToolReady(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles(A);
     await expect(page.getByText("merge-a.pdf")).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(800);

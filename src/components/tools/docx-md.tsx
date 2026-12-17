@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Copy, Check, Eraser, Download, Eye } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn, fmtSize, baseName, downloadBlob } from "@/lib/utils";
@@ -62,6 +62,9 @@ function CopyButton({ text, label = "Copy", disabled }: { text: string; label?: 
    MARKDOWN → DOCX
    ============================================================ */
 export function MarkdownToDocxTool() {
+  // Server-rendered controls can precede hydration of this lazy component.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [md, setMd] = useState("");
   const [title, setTitle] = useState("");
   const [showPreview, setShowPreview] = useState(false);
@@ -100,6 +103,8 @@ export function MarkdownToDocxTool() {
               placeholder={"# Heading\n\nSome **bold** and *italic* text with a [link](https://example.com).\n\n- item one\n- item two\n\n| A | B |\n|---|---|\n| 1 | 2 |"}
               spellCheck={false}
               aria-label="Markdown source"
+              data-tool-loading={!ready}
+              disabled={!ready}
             />
           </div>
           <div className="flex flex-wrap items-end gap-4">

@@ -27,12 +27,16 @@ const entries = registry.elements.filter(ts.isObjectLiteralExpression).map((obje
 const live = entries.filter((entry) => entry.status === "live"), soon = entries.filter((entry) => entry.status === "soon");
 const componentMap = variableObject(runnerSource, "COMPONENTS"), componentSlugs = new Set(objectEntries(componentMap).map(([key]) => key));
 const iconMap = variableObject(cardSource, "ICONS"), icons = new Set(objectEntries(iconMap).map(([key]) => key));
-const counts = Object.fromEntries(["pdf", "image", "text", "converter", "document"].map((section) => [section, live.filter((entry) => entry.section === section).length]));
+const counts = Object.fromEntries(["pdf", "image", "text", "converter", "document", "developer", "audio", "video", "calculator", "utility", "color"].map((section) => [section, live.filter((entry) => entry.section === section).length]).filter(([, count]) => count > 0));
 const duplicate = (field) => live.map((entry) => entry[field]).filter(Boolean).filter((value, index, all) => all.indexOf(value) !== index);
 const missingComponents = live.filter((entry) => !componentSlugs.has(entry.slug)).map((entry) => entry.slug);
 const extraComponents = [...componentSlugs].filter((slug) => !live.some((entry) => entry.slug === slug));
 const missingIcons = live.filter((entry) => !icons.has(entry.icon)).map((entry) => `${entry.slug}:${entry.icon}`);
-const result = { counts, live: live.length, comingSoon: soon.length, componentMappings: componentSlugs.size, duplicates: { slug: duplicate("slug"), title: duplicate("title"), description: duplicate("description") }, missingComponents, extraComponents, missingIcons };
+const homeSections = new Set(objectEntries(variableObject(read("src/app/page.tsx"), "SECTION_META")).map(([key]) => key));
+const directorySections = new Set(objectEntries(variableObject(read("src/app/tools/page.tsx"), "SECTION_ICONS")).map(([key]) => key));
+const missingCategoryIcons = Object.keys(counts).filter((key) => !homeSections.has(key) || !directorySections.has(key));
+const duplicateSlugs = entries.map((entry) => entry.slug).filter((slug, index, all) => all.indexOf(slug) !== index);
+const result = { counts, live: live.length, liveCategories: Object.keys(counts).length, comingSoon: soon.length, componentMappings: componentSlugs.size, duplicates: { slug: duplicateSlugs, title: duplicate("title"), description: duplicate("description") }, missingComponents, extraComponents, missingIcons, missingCategoryIcons };
 const expectedTotal = Number(process.argv[2] ?? 300);
 const checkpoints = {
   260: { pdf: 80, image: 99, text: 29, converter: 20, document: 32 },
@@ -43,6 +47,9 @@ const checkpoints = {
   358: { pdf: 98, image: 119, text: 45, converter: 34, document: 62 },
   367: { pdf: 98, image: 119, text: 49, converter: 39, document: 62 },
   374: { pdf: 98, image: 119, text: 49, converter: 39, document: 69 },
+  384: { pdf: 98, image: 119, text: 49, converter: 39, document: 69, developer: 10 },
+  394: { pdf: 98, image: 119, text: 49, converter: 39, document: 69, developer: 12, audio: 4, video: 4 },
+  400: { pdf: 98, image: 119, text: 49, converter: 39, document: 69, developer: 12, audio: 4, video: 4, calculator: 3, utility: 2, color: 1 },
 };
 console.log(JSON.stringify(result, null, 2));
-if (live.length !== expectedTotal || soon.length !== 2 || componentSlugs.size !== live.length || missingComponents.length || extraComponents.length || missingIcons.length || Object.values(result.duplicates).some((values) => values.length) || JSON.stringify(counts) !== JSON.stringify(checkpoints[expectedTotal])) process.exitCode = 1;
+if (live.length !== expectedTotal || soon.length !== 2 || componentSlugs.size !== live.length || missingComponents.length || extraComponents.length || missingIcons.length || missingCategoryIcons.length || Object.values(result.duplicates).some((values) => values.length) || JSON.stringify(counts) !== JSON.stringify(checkpoints[expectedTotal])) process.exitCode = 1;

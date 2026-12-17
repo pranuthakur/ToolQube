@@ -392,6 +392,32 @@ const XlsxFreezePaneEditorTool = dynamic(() => import("./office-mission350").the
 const PptxSlideLayoutInspectorTool = dynamic(() => import("./office-mission350").then(m => m.PptxSlideLayoutInspectorTool), { loading });
 const PptxAlternativeTextInspectorTool = dynamic(() => import("./office-mission350").then(m => m.PptxAlternativeTextInspectorTool), { loading });
 const COMPONENTS: Record<string, React.ComponentType> = {
+  "percentage-calculator": dynamic(() => import("./calculator-expansion").then((m) => m.PercentageCalculator), { loading, ssr: false }),
+  "scientific-calculator": dynamic(() => import("./calculator-expansion").then((m) => m.ScientificCalculator), { loading, ssr: false }),
+  "age-calculator": dynamic(() => import("./calculator-expansion").then((m) => m.AgeCalculator), { loading, ssr: false }),
+  "password-generator": dynamic(() => import("./utility-expansion").then((m) => m.PasswordGenerator), { loading, ssr: false }),
+  "qr-code-generator": dynamic(() => import("./utility-expansion").then((m) => m.QrGenerator), { loading, ssr: false }),
+  "color-palette-generator": dynamic(() => import("./color-expansion").then((m) => m.PaletteGenerator), { loading, ssr: false }),
+  "url-encoder-decoder": dynamic(() => import("./developer-schedule").then((m) => m.UrlCodec), { loading, ssr: false }),
+  "cron-expression-parser": dynamic(() => import("./developer-schedule").then((m) => m.CronParser), { loading, ssr: false }),
+  "audio-trimmer": dynamic(() => import("./audio-expansion").then((m) => m.AudioTrimmer), { loading, ssr: false }),
+  "audio-volume-adjuster": dynamic(() => import("./audio-expansion").then((m) => m.AudioVolume), { loading, ssr: false }),
+  "audio-fade-in-out": dynamic(() => import("./audio-expansion").then((m) => m.AudioFade), { loading, ssr: false }),
+  "audio-waveform-visualizer": dynamic(() => import("./audio-expansion").then((m) => m.AudioWaveform), { loading, ssr: false }),
+  "video-thumbnail-extractor": dynamic(() => import("./video-expansion").then((m) => m.VideoThumbnail), { loading, ssr: false }),
+  "video-frame-extractor": dynamic(() => import("./video-expansion").then((m) => m.VideoFrames), { loading, ssr: false }),
+  "video-metadata-inspector": dynamic(() => import("./video-expansion").then((m) => m.VideoMetadata), { loading, ssr: false }),
+  "video-contact-sheet-generator": dynamic(() => import("./video-expansion").then((m) => m.VideoContactSheet), { loading, ssr: false }),
+  "json-formatter": dynamic(() => import("./developer-expansion").then((m) => m.JsonFormatter), { loading, ssr: false }),
+  "javascript-beautifier": dynamic(() => import("./developer-expansion").then((m) => m.JavaScriptBeautifier), { loading, ssr: false }),
+  "css-beautifier": dynamic(() => import("./developer-expansion").then((m) => m.CssBeautifier), { loading, ssr: false }),
+  "html-beautifier": dynamic(() => import("./developer-expansion").then((m) => m.HtmlBeautifier), { loading, ssr: false }),
+  "sql-formatter": dynamic(() => import("./developer-expansion").then((m) => m.SqlFormatter), { loading, ssr: false }),
+  "base64-encoder-decoder": dynamic(() => import("./developer-expansion").then((m) => m.Base64Codec), { loading, ssr: false }),
+  "jwt-decoder": dynamic(() => import("./developer-expansion").then((m) => m.JwtDecoder), { loading, ssr: false }),
+  "uuid-generator": dynamic(() => import("./developer-expansion").then((m) => m.UuidGenerator), { loading, ssr: false }),
+  "hash-generator": dynamic(() => import("./developer-expansion").then((m) => m.HashGenerator), { loading, ssr: false }),
+  "semantic-version-comparator": dynamic(() => import("./developer-expansion").then((m) => m.SemverComparator), { loading, ssr: false }),
   "docx-content-control-inspector": DocxContentControlInspectorTool,
   "docx-hyperlink-remover": DocxHyperlinkRemoverTool,
   "docx-image-inventory": DocxImageInventoryTool,
@@ -814,7 +840,7 @@ function ToolReadyRoot({ slug, children }: { slug: string; children: ReactNode }
     );
     updateReady();
     const observer = new MutationObserver(updateReady);
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-upload-ready"] });
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-upload-ready", "data-tool-loading"] });
     return () => observer.disconnect();
   }, [slug]);
 

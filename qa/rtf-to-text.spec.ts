@@ -1,14 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "results");
 fs.mkdirSync(OUT, { recursive: true });
 
 async function extract(page: Page, fixture = "sample.rtf") {
-  await page.goto("/tools/rtf-to-text");
-  await page.waitForTimeout(400); // hydration before file input is live
+  await gotoTool(page, "rtf-to-text");
   await page.locator('input[type="file"]').setInputFiles(F(fixture));
   await expect(page.getByText(fixture)).toBeVisible({ timeout: 10000 });
   await page.getByRole("button", { name: "Extract text" }).click();
@@ -75,7 +75,7 @@ test.describe("RTF to Text", () => {
   test("malformed rtf does not crash", async ({ page }) => {
     const bad = path.join(OUT, "malformed.rtf");
     fs.writeFileSync(bad, "{\\rtf1\\ansi unclosed \\b bold text and \\u23333?");
-    await page.goto("/tools/rtf-to-text");
+    await gotoTool(page, "rtf-to-text");
     await page.locator('input[type="file"]').setInputFiles(bad);
     await expect(page.getByText("malformed.rtf")).toBeVisible({ timeout: 10000 });
     await page.getByRole("button", { name: "Extract text" }).click();
@@ -84,8 +84,7 @@ test.describe("RTF to Text", () => {
   });
 
   test("non-rtf file is rejected", async ({ page }) => {
-    await page.goto("/tools/rtf-to-text");
-    await page.waitForTimeout(400);
+    await gotoTool(page, "rtf-to-text");
     await page.locator('input[type="file"]').setInputFiles(F("sample.docx"));
     await expect(page.locator(".toast")).toBeVisible({ timeout: 5000 });
     await expect(page.getByRole("button", { name: "Extract text" })).toBeDisabled();

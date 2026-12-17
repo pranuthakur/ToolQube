@@ -2,12 +2,13 @@ import { expect, type Page } from "@playwright/test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { gotoTool } from "./readiness";
 
 export const batchOut = path.join(os.tmpdir(), "toolqube-batch11-outputs");
 fs.mkdirSync(batchOut, { recursive: true });
 
 export async function openTool(page: Page, slug: string) {
-  const response = await page.goto("/tools/" + slug);
+  const response = await gotoTool(page, slug);
   expect(response?.status()).toBe(200);
   await expect(page.locator("h1")).toBeVisible();
 }

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { gotoTool } from "./readiness";
 
 const OUT = path.join(__dirname, "results", "batch2");
 const pdfPath = path.join(OUT, "mixed-pages.pdf");
@@ -18,10 +19,9 @@ test.beforeAll(async () => {
 });
 
 async function ready(page: Page, slug: string) {
-  await page.goto(`/tools/${slug}`);
+  await gotoTool(page, slug);
   await expect(page.locator("h1")).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload files" })).toBeVisible({ timeout: 30000 });
-  await page.waitForTimeout(1000);
 }
 
 async function exportFile(page: Page, input: string, action: RegExp | string) {

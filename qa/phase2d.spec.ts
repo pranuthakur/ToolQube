@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { gotoTool } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -11,7 +12,7 @@ const PDF6 = path.join(FIX, "split6.pdf"); // 6 pages sized 200..700
 const thumbs = (page: Page) => page.locator(".page-thumb");
 
 async function upload(page: Page, file: string = PDF6) {
-  await page.goto("/tools/extract-pages");
+  await gotoTool(page, "extract-pages");
   await page.locator(".dropzone input[type=file]").setInputFiles(file);
   if (file === PDF6) {
     await expect(thumbs(page)).toHaveCount(6, { timeout: 25000 });
@@ -119,7 +120,7 @@ test.describe("Phase 2D — Extract Pages", () => {
   });
 
   test("TC9: invalid uploads — observed behavior", async ({ page }) => {
-    await page.goto("/tools/extract-pages");
+    await gotoTool(page, "extract-pages");
     await page.locator(".dropzone input[type=file]").setInputFiles(path.join(FIX, "notes.txt"));
     await page.waitForTimeout(1200);
     console.log("TC9 notes.txt: thumbs=", await thumbs(page).count(), "toasts=", await page.locator(".toast").count());
@@ -140,7 +141,7 @@ test.describe("Phase 2D — Extract Pages", () => {
   });
 
   test("TC10: fake.pdf (txt renamed) — observed behavior", async ({ page }) => {
-    await page.goto("/tools/extract-pages");
+    await gotoTool(page, "extract-pages");
     await page.locator(".dropzone input[type=file]").setInputFiles(path.join(FIX, "fake.pdf"));
     await page.waitForTimeout(3000);
     console.log("TC10 fake.pdf: thumbs=", await thumbs(page).count(),

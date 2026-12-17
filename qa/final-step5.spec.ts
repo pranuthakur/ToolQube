@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import path from "path";
 import fs from "fs";
 import { PDFDocument } from "pdf-lib";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const PDF6 = F("split6.pdf");
@@ -22,7 +23,7 @@ test.describe("Final Step5 — extract / rotate / optimize smoke", () => {
   test("Extract Pages: pages 2,4,6 → valid 3-page PDF", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/extract-pages");
+    await gotoTool(page, "extract-pages");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
     await page.waitForTimeout(2000);
     const thumbs = page.locator(".page-thumb");
@@ -41,7 +42,7 @@ test.describe("Final Step5 — extract / rotate / optimize smoke", () => {
   test("Rotate PDF: all pages +90 → valid PDF, rotation=90", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/rotate-pdf");
+    await gotoTool(page, "rotate-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
     await page.waitForTimeout(2000);
     await page.getByRole("button", { name: "+90°" }).click();
@@ -58,7 +59,7 @@ test.describe("Final Step5 — extract / rotate / optimize smoke", () => {
   test("Optimize PDF: valid output + honest size messaging", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/compress-pdf");
+    await gotoTool(page, "compress-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
     await page.waitForTimeout(800);
     await page.getByRole("button", { name: "Optimize PDF" }).click();

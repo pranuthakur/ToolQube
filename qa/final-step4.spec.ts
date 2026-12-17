@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import path from "path";
 import fs from "fs";
 import { PDFDocument } from "pdf-lib";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "fixtures", "final-step4");
@@ -22,7 +23,7 @@ test.describe("Final Step4 — core PDF ops smoke", () => {
   test("Merge PDF: merge-a(1p)+merge-b(2p) → valid 3-page PDF", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles([F("merge-a.pdf"), F("merge-b.pdf")]);
     await page.waitForTimeout(800);
     await page.getByRole("button", { name: "Merge PDFs" }).click();
@@ -36,7 +37,7 @@ test.describe("Final Step4 — core PDF ops smoke", () => {
   test("Split PDF: range 1-3 of 6 → valid 3-page PDF", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/split-pdf");
+    await gotoTool(page, "split-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(F("split6.pdf"));
     await page.waitForTimeout(1500);
     const nums = page.locator('input[type="number"]');
@@ -53,7 +54,7 @@ test.describe("Final Step4 — core PDF ops smoke", () => {
   test("Organize PDF: reorder page 1 right → valid 6-page PDF", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/organize-pdf");
+    await gotoTool(page, "organize-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(F("split6.pdf"));
     await expect(page.locator('button[aria-label="Move right"]').first()).toBeVisible({ timeout: 30000 });
     await page.locator('button[aria-label="Move right"]').first().click();

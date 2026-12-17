@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import path from "path";
 import fs from "fs";
 import { PDFDocument } from "pdf-lib";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const JPG = F("img2.jpg"), PNG = F("img1.png"), WEBP = F("img3.webp");
@@ -9,7 +10,7 @@ const TRUNC = F("trunc.png"), CORRUPT_PNG = F("corrupt.png"), CORRUPT_JPG = F("c
 const ONEPX = F("one-px.png");
 
 async function makePdf(page: any, files: string[], outName: string) {
-  await page.goto("/tools/image-to-pdf");
+  await gotoTool(page, "image-to-pdf");
   await page.locator(".dropzone input[type=file]").first().setInputFiles(files);
   await page.waitForTimeout(1000);
   await page.getByRole("button", { name: "Convert to PDF" }).click();
@@ -35,7 +36,7 @@ test.describe("Step3 — Image to PDF corrupt image handling", () => {
   });
 
   test("truncated + corrupt PNG + corrupt JPG rejected with toast, no cards", async ({ page }) => {
-    await page.goto("/tools/image-to-pdf");
+    await gotoTool(page, "image-to-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles([TRUNC, CORRUPT_PNG, CORRUPT_JPG]);
     await page.waitForTimeout(1200);
     await expect(page.locator(".toast").first()).toBeVisible();
@@ -54,7 +55,7 @@ test.describe("Step3 — Image to PDF corrupt image handling", () => {
   });
 
   test("legitimate 1x1 PNG is accepted", async ({ page }) => {
-    await page.goto("/tools/image-to-pdf");
+    await gotoTool(page, "image-to-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(ONEPX);
     await page.waitForTimeout(800);
     await expect(page.getByText("one-px.png")).toBeVisible();

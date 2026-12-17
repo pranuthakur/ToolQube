@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { gotoTool } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -34,7 +35,7 @@ test.describe("Fix1 — Optimize PDF honesty", () => {
   });
   test("image-heavy + text-heavy: real sizes, valid output", async ({ page }) => {
     for (const [name, f] of [["img", IMGPDF], ["text", TEXTY]] as const) {
-      await page.goto("/tools/compress-pdf");
+      await gotoTool(page, "compress-pdf");
       await page.locator(".dropzone input[type=file]").first().setInputFiles(f);
       await page.waitForTimeout(400);
       const orig = fs.statSync(f).size;
@@ -76,7 +77,7 @@ test.describe("Fix3 — PDF.js buffer safety", () => {
   test("same file converts repeatedly at different resolutions", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/pdf-to-jpg");
+    await gotoTool(page, "pdf-to-jpg");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
     await page.waitForTimeout(500);
     // convert at Standard

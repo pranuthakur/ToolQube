@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { gotoTool } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -12,7 +13,7 @@ const cards = (page: Page) => page.locator("div.card[draggable]");
 const cardImgs = (page: Page) => page.locator("div.card img");
 
 async function upload(page: Page) {
-  await page.goto("/tools/organize-pdf");
+  await gotoTool(page, "organize-pdf");
   await page.locator(".dropzone input[type=file]").setInputFiles(PDF6);
   await expect(cards(page)).toHaveCount(6, { timeout: 25000 });
   await page.waitForFunction(() => {
@@ -148,7 +149,7 @@ test.describe("Phase 2C — Organize PDF", () => {
 
   test("TC9: invalid uploads — observed behavior", async ({ page }) => {
     // notes.txt
-    await page.goto("/tools/organize-pdf");
+    await gotoTool(page, "organize-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles(path.join(FIX, "notes.txt"));
     await page.waitForTimeout(1200);
     console.log("TC9 notes.txt: cards=", await cards(page).count(), "toasts=", await page.locator(".toast").count());

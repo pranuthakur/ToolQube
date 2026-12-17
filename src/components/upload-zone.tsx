@@ -16,20 +16,22 @@ interface Props {
   subtitle?: string;
   className?: string;
   compact?: boolean;
+  autoSavePdf?: boolean;
 }
 
-export function UploadZone({ accept, multiple = true, onFiles, inputLabel, title, subtitle, className, compact }: Props) {
+export function UploadZone({ accept, multiple = true, onFiles, inputLabel, title, subtitle, className, compact, autoSavePdf = true }: Props) {
   const [handlersReady, setHandlersReady] = useState(false);
   const onDrop = useCallback((files: File[]) => {
     if (!files.length) return;
     onFiles(files);
+    if (!autoSavePdf) return;
     // Persist PDFs to on-device storage (fire-and-forget; errors toast inside).
     files.forEach((f) => {
       autoSaveUpload(f).catch((e) =>
         toast("⚠ " + (e instanceof Error ? e.message : "Could not save file locally"))
       );
     });
-  }, [onFiles]);
+  }, [onFiles, autoSavePdf]);
 
   // If a saved file was staged from the Saved Files list, load it automatically —
   // but ONLY if this zone accepts its type. Zones that don't match (e.g. the image

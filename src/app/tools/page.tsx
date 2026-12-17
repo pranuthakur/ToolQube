@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, X, Files, Image as ImageIcon, FileText, ArrowLeftRight, Type, Sheet, Wrench, type LucideIcon } from "lucide-react";
+import { Search, X, Files, Image as ImageIcon, FileText, ArrowLeftRight, Type, Sheet, Wrench, Code2, Music2, Video, Calculator, Palette, type LucideIcon } from "lucide-react";
 import {
   TOOLS,
   SECTION_LABELS,
@@ -20,6 +20,12 @@ import { SavedFiles } from "@/components/saved-files";
 import { cn } from "@/lib/utils";
 
 const SECTION_ICONS: Record<ToolSection, LucideIcon> = {
+  developer: Code2,
+  audio: Music2,
+  video: Video,
+  calculator: Calculator,
+  utility: Wrench,
+  color: Palette,
   pdf: Files,
   image: ImageIcon,
   document: FileText,

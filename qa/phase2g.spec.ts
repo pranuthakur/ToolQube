@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import JSZip from "jszip";
 import path from "path";
 import fs from "fs";
+import { gotoTool } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -27,7 +28,7 @@ function jpegSize(buf: Buffer) {
 const isJpeg = (buf: Buffer) => buf[0] === 0xff && buf[1] === 0xd8;
 
 async function upload(page: Page, file: string) {
-  await page.goto("/tools/pdf-to-jpg");
+  await gotoTool(page, "pdf-to-jpg");
   await page.locator(".dropzone input[type=file]").setInputFiles(file);
   // this tool shows no filename until conversion — wait for resolution options instead
   await expect(page.getByRole("button", { name: "Ultra", exact: true })).toBeVisible({ timeout: 10000 });
@@ -120,7 +121,7 @@ test.describe("Phase 2G — PDF to JPG", () => {
     console.log("TC3 Standard dims:", jpegSize(buf), "expect ~200x200");
 
     // Ultra (2×) fresh page → expect 400px
-    await page.goto("/tools/pdf-to-jpg");
+    await gotoTool(page, "pdf-to-jpg");
     await page.locator(".dropzone input[type=file]").setInputFiles(ONE);
     await convert(page, "Ultra");
     const [dl2] = await Promise.all([
@@ -148,7 +149,7 @@ test.describe("Phase 2G — PDF to JPG", () => {
   });
 
   test("TC6: invalid uploads — observed behavior", async ({ page }) => {
-    await page.goto("/tools/pdf-to-jpg");
+    await gotoTool(page, "pdf-to-jpg");
     await page.locator(".dropzone input[type=file]").setInputFiles(path.join(FIX, "notes.txt"));
     await page.waitForTimeout(1200);
     console.log("TC6 notes.txt: toasts=", await page.locator(".toast").count());

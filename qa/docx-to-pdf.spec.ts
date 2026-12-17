@@ -1,14 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "results");
 fs.mkdirSync(OUT, { recursive: true });
 
 async function upload(page: Page, fixture: string) {
-  await page.goto("/tools/docx-to-pdf");
-  await page.waitForTimeout(400); // hydration before file input is live
+  await gotoTool(page, "docx-to-pdf");
   await page.locator('input[type="file"]').setInputFiles(F(fixture));
   await expect(page.getByText(fixture)).toBeVisible({ timeout: 10000 });
 }
@@ -70,8 +70,7 @@ test.describe("DOCX to PDF", () => {
   });
 
   test("corrupt docx shows error toast", async ({ page }) => {
-    await page.goto("/tools/docx-to-pdf");
-    await page.waitForTimeout(400);
+    await gotoTool(page, "docx-to-pdf");
     await page.locator('input[type="file"]').setInputFiles(F("corrupt.docx"));
     await page.getByRole("button", { name: "Convert to PDF" }).click();
     await expect(page.locator(".toast")).toBeVisible({ timeout: 10000 });
@@ -79,8 +78,7 @@ test.describe("DOCX to PDF", () => {
   });
 
   test("non-docx file is rejected", async ({ page }) => {
-    await page.goto("/tools/docx-to-pdf");
-    await page.waitForTimeout(400);
+    await gotoTool(page, "docx-to-pdf");
     await page.locator('input[type="file"]').setInputFiles(F("notes.txt"));
     await expect(page.locator(".toast")).toBeVisible({ timeout: 5000 });
     await expect(page.getByRole("button", { name: "Convert to PDF" })).toBeDisabled();

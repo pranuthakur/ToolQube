@@ -2,14 +2,14 @@ import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
 import JSZip from "jszip";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "results");
 fs.mkdirSync(OUT, { recursive: true });
 
 async function upload(page: Page, fixture = "merge-a.pdf") {
-  await page.goto("/tools/pdf-to-png");
-  await page.waitForTimeout(400);
+  await gotoTool(page, "pdf-to-png");
   await page.locator('input[type="file"]').setInputFiles(F(fixture));
   await expect(page.getByText(fixture)).toBeVisible({ timeout: 15000 });
   await expect(page.getByText(/pages? detected/)).toBeVisible({ timeout: 15000 });
@@ -97,15 +97,13 @@ test.describe("PDF to PNG", () => {
   });
 
   test("corrupt PDF shows error and clears file", async ({ page }) => {
-    await page.goto("/tools/pdf-to-png");
-    await page.waitForTimeout(400);
+    await gotoTool(page, "pdf-to-png");
     await page.locator('input[type="file"]').setInputFiles(F("corrupt.pdf"));
     await expect(page.getByText(/could not read|corrupted|password/i)).toBeVisible({ timeout: 15000 });
   });
 
   test("non-PDF file is rejected", async ({ page }) => {
-    await page.goto("/tools/pdf-to-png");
-    await page.waitForTimeout(400);
+    await gotoTool(page, "pdf-to-png");
     await page.locator('input[type="file"]').setInputFiles(F("sample.csv"));
     await expect(page.getByText(/drop a pdf/i)).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(/pages? detected/)).not.toBeVisible();

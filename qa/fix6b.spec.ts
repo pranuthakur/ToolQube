@@ -54,7 +54,7 @@ test.describe("Fix1 — Organize corrupt PDF", () => {
     test(`${name} .pdf → toast, no file added, no pageerror`, async ({ page }) => {
       const errs: string[] = [];
       page.on("pageerror", (e) => errs.push(e.message));
-      await page.goto("/tools/organize-pdf");
+      await gotoTool(page, "organize-pdf");
       await page.locator(".dropzone input[type=file]").first().setInputFiles(file);
       await expect(page.locator(".toast").first()).toBeVisible({ timeout: 5000 });
       await expect(page.getByText("Couldn't read that PDF")).toBeVisible();
@@ -65,14 +65,14 @@ test.describe("Fix1 — Organize corrupt PDF", () => {
   test("truncated .pdf — pdf-lib tolerates it, loads without error", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/organize-pdf");
+    await gotoTool(page, "organize-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(TRUNC);
     // verified: PDFDocument.load succeeds on this truncation → file loads, no crash
     await expect(page.getByText(/of 6 pages kept/)).toBeVisible({ timeout: 10000 });
     expect(errs).toEqual([]);
   });
   test("valid PDF still loads", async ({ page }) => {
-    await page.goto("/tools/organize-pdf");
+    await gotoTool(page, "organize-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
     await expect(page.getByText(/of 6 pages kept/)).toBeVisible({ timeout: 15000 });
     await expect(page.locator("img[alt^='Page']").first()).toBeVisible({ timeout: 20000 });
@@ -84,7 +84,7 @@ test.describe("Fix2 — Add Images corrupt image", () => {
     test(`${name} → toast, no pageerror, image not staged`, async ({ page }) => {
       const errs: string[] = [];
       page.on("pageerror", (e) => errs.push(e.message));
-      await page.goto("/tools/add-images");
+      await gotoTool(page, "add-images");
       const zones = page.locator(".dropzone input[type=file]");
       await zones.nth(0).setInputFiles(PDF6);
       await zones.nth(1).setInputFiles(file);
@@ -95,7 +95,7 @@ test.describe("Fix2 — Add Images corrupt image", () => {
     });
   }
   test("valid JPG + PNG still work", async ({ page }) => {
-    await page.goto("/tools/add-images");
+    await gotoTool(page, "add-images");
     const zones = page.locator(".dropzone input[type=file]");
     await zones.nth(0).setInputFiles(PDF6);
     await zones.nth(1).setInputFiles(JPG);
@@ -199,14 +199,14 @@ test.describe("Fix5 — silent wrong-type rejection", () => {
   ];
   for (const [route, idx] of routes) {
     test(`${route} .txt → error toast`, async ({ page }) => {
-      await page.goto(route);
+      await gotoTool(page, route.slice("/tools/".length));
       await page.locator(".dropzone input[type=file]").nth(idx).setInputFiles(TXT);
       await expect(page.locator(".toast").first()).toBeVisible({ timeout: 5000 });
       await expect(page.getByText(/unsupported|skipped/i)).toBeVisible();
     });
   }
   test("merge: valid multi-file upload unaffected", async ({ page }) => {
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles([path.join(FIX, "merge-a.pdf"), path.join(FIX, "merge-b.pdf")]);
     await expect(page.getByText("merge-a.pdf")).toBeVisible();
     await expect(page.getByText("merge-b.pdf")).toBeVisible();
@@ -216,7 +216,7 @@ test.describe("Fix5 — silent wrong-type rejection", () => {
 
 test.describe("Fix6 — split filename after clamping", () => {
   test("range 4-99 on 6-page PDF → filename p4-6, 3 pages", async ({ page }) => {
-    await page.goto("/tools/split-pdf");
+    await gotoTool(page, "split-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
     await expect(page.locator(".page-thumb").first()).toBeVisible({ timeout: 15000 });
     const nums = page.locator('input[type="number"]');

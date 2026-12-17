@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { liveTools } from "../src/lib/tools";
+import { waitForToolReady } from "./readiness";
 
 /**
  * Category architecture: two-level sections (PDF/Image/Document/Converter/
@@ -136,10 +137,21 @@ test.describe("Category architecture — integrity", () => {
     );
     // Every live registry entry is a link; "soon" tools render as non-link cards.
     expect(hrefs.length).toBe(liveTools().length);
-    for (const href of hrefs) {
-      const res = await page.goto(href);
-      expect(res?.status(), `${href} status`).toBe(200);
-      await expect(page.locator("h1")).toBeVisible();
+    expect([...hrefs].sort()).toEqual(liveTools().map(({ slug }) => `/tools/${slug}`).sort());
+    const tabs = [page, await page.context().newPage(), await page.context().newPage()];
+    try {
+      await Promise.all(tabs.map(async (tab, index) => {
+        for (let item = index; item < hrefs.length; item += tabs.length) {
+          const href = hrefs[item];
+          const res = await tab.goto(href, { waitUntil: "domcontentloaded" });
+          expect(res?.status(), `${href} status`).toBe(200);
+          await expect(tab.locator("h1"), `${href} heading`).toBeVisible();
+          await waitForToolReady(tab, href.slice("/tools/".length));
+          await expect(tab.getByText("This tool failed to load.", { exact: true }), href).toHaveCount(0);
+        }
+      }));
+    } finally {
+      await Promise.all(tabs.slice(1).map((tab) => tab.close()));
     }
     // soon tools keep their routes too
     for (const slug of ["protect-pdf", "unlock-pdf"]) {

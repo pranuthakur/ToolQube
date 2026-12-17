@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { gotoTool } from "./readiness";
 
 const tools = [
   "image-lens-distortion", "image-film-grain", "image-solarization", "image-emboss",
@@ -20,9 +21,8 @@ async function pngFixture(page: Page) {
 test("all 10 image lab tools generate valid same-size local image outputs", async ({ page }) => {
   const fixture = Buffer.from(await pngFixture(page), "base64");
   for (const slug of tools) {
-    await page.goto(`/tools/${slug}`);
+    await gotoTool(page, slug);
     await expect(page.locator("h1")).toBeVisible();
-    await page.waitForTimeout(500); // Allow the client-side dropzone to hydrate before dispatching change.
     await page.locator('input[type="file"]').setInputFiles({ name: "lab-input.png", mimeType: "image/png", buffer: fixture });
     await expect(page.locator("canvas").first()).toBeVisible();
     await page.getByRole("button", { name: /apply effect|extract alpha channel/i }).click();
@@ -54,8 +54,7 @@ test("all 10 image lab tools generate valid same-size local image outputs", asyn
 
 test("alpha extractor returns an opaque grayscale alpha mask", async ({ page }) => {
   const fixture = Buffer.from(await pngFixture(page), "base64");
-  await page.goto("/tools/image-alpha-extractor");
-  await page.waitForTimeout(500);
+  await gotoTool(page, "image-alpha-extractor");
   await page.locator('input[type="file"]').setInputFiles({ name: "alpha.png", mimeType: "image/png", buffer: fixture });
   await page.getByRole("button", { name: /extract alpha channel/i }).click();
   const [download] = await Promise.all([

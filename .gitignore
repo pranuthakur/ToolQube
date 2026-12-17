@@ -64,3 +64,7 @@ ELECTRON-PERSISTENCE-TEST.md
 
 # QA screenshots
 qa/shots/
+
+# Release QA artifacts
+audit-before-*.json
+qa/*.webm

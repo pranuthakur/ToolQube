@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import path from "path";
 import fs from "fs";
 import { PDFDocument, PDFName, PDFArray, decodePDFRawStream } from "pdf-lib";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const PDF6 = F("split6.pdf");
@@ -63,7 +64,7 @@ test.describe("Final Step7 — content-embedding tools smoke", () => {
     const errs: string[] = [], failed: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
     page.on("response", (r) => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
-    await page.goto("/tools/watermark-pdf");
+    await gotoTool(page, "watermark-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles(PDF6);
     await page.waitForTimeout(800);
     await page.locator("input.input").first().fill("CONFIDENTIAL");
@@ -84,7 +85,7 @@ test.describe("Final Step7 — content-embedding tools smoke", () => {
     const errs: string[] = [], failed: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
     page.on("response", (r) => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
-    await page.goto("/tools/page-numbers");
+    await gotoTool(page, "page-numbers");
     await page.locator(".dropzone input[type=file]").setInputFiles(PDF6);
     await page.waitForTimeout(800);
     await page.getByRole("button", { name: "Add page numbers" }).click();
@@ -104,7 +105,7 @@ test.describe("Final Step7 — content-embedding tools smoke", () => {
     const errs: string[] = [], failed: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
     page.on("response", (r) => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
-    await page.goto("/tools/add-images");
+    await gotoTool(page, "add-images");
     const zones = page.locator(".dropzone input[type=file]");
     await zones.nth(0).setInputFiles(PDF6);
     await zones.nth(1).setInputFiles(IMG);

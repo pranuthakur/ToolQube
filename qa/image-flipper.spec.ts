@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "results");
@@ -26,7 +27,7 @@ function imgDims(file: string): { w: number; h: number } | null {
 }
 
 async function upload(page: Page, fixture = "photo.jpg") {
-  await page.goto("/tools/image-flipper");
+  await gotoTool(page, "image-flipper");
   await page.locator('input[type="file"]').setInputFiles(F(fixture));
   await expect(page.getByText(/300×200 px|200×200 px/)).toBeVisible({ timeout: 15000 });
 }
@@ -99,7 +100,7 @@ test.describe("Image Flipper", () => {
   });
 
   test("invalid and corrupt files are rejected", async ({ page }) => {
-    await page.goto("/tools/image-flipper");
+    await gotoTool(page, "image-flipper");
     await page.locator('input[type="file"]').setInputFiles(F("notes.txt"));
     await expect(page.locator(".toast")).toBeVisible({ timeout: 5000 });
     await expect(page.getByRole("button", { name: "Flip image" })).toBeDisabled();

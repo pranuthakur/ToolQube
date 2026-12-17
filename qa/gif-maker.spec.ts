@@ -60,10 +60,11 @@ test("GIF Maker encodes a real multi-frame looping animation", async ({ page }) 
   await expect(page.getByText("1. red.png")).toBeVisible({ timeout: 15000 });
   await expect(page.getByText("2. blue.png")).toBeVisible();
 
+  const firstFrame = page.locator('[data-tool-root="gif-maker"] ol li').first();
   await page.getByRole("button", { name: "Move frame 2 up" }).click();
-  await expect(page.locator("ol li").first()).toContainText("blue.png");
+  await expect(firstFrame).toContainText("blue.png");
   await page.getByRole("button", { name: "Move frame 1 down" }).click();
-  await expect(page.locator("ol li").first()).toContainText("red.png");
+  await expect(firstFrame).toContainText("red.png");
 
   await page.getByLabel("Frame duration").fill("800");
   await page.getByLabel("Loop animation").uncheck();

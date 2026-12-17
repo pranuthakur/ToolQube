@@ -17,13 +17,14 @@ import {
   BookOpen, Hash, Eraser, Link as LinkIcon, BadgeCheck, Wrench, PaintBucket,
   Type, Braces, ArrowDownAZ, Replace,
   AlignCenter, Activity,
-  MoveRight,
+  MoveRight, Volume2, FileVideo, Calculator, QrCode,
 } from "lucide-react";
 import type { Tool } from "@/lib/tools";
 import { SECTION_ACCENT } from "@/lib/tools";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, React.ComponentType<{ size?: number | string; className?: string }>> = {
+  volume: Volume2, sliders: SlidersHorizontal, "file-video": FileVideo, calculator: Calculator, qr: QrCode, clock: Clock,
   combine: Combine, split: Split, "layout-grid": LayoutGrid, scissors: Scissors,
   "rotate-cw": RotateCw, shrink: Shrink, "image-down": ImageDown, image: Image,
   images: Images, stamp: Stamp, "list-ordered": ListOrdered, "image-plus": ImagePlus,

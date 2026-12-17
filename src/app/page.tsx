@@ -5,13 +5,19 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import * as Accordion from "@radix-ui/react-accordion";
-import { ArrowRight, ShieldCheck, Zap, Infinity as InfinityIcon, MonitorSmartphone, ChevronDown, Search, Layers, Minimize2, ArrowLeftRight, PenLine, type LucideIcon } from "lucide-react";
+import { ArrowRight, ShieldCheck, Zap, Infinity as InfinityIcon, MonitorSmartphone, ChevronDown, Search, Layers, Minimize2, ArrowLeftRight, PenLine, Wrench, Code2, Music2, Video, Calculator, Palette, type LucideIcon } from "lucide-react";
 import { popularTools, TOOLS, SECTION_LABELS, SECTION_ACCENT, liveSections, type ToolSection } from "@/lib/tools";
 import { ToolCard } from "@/components/tool-card";
 import { HeroArt } from "@/components/hero-art";
 import { Reveal } from "@/components/reveal";
 
 const SECTION_META: Record<ToolSection, { icon: LucideIcon; blurb: string; accent: string }> = {
+  developer: { icon: Code2, blurb: "Format source and inspect developer data.", accent: SECTION_ACCENT.developer },
+  audio: { icon: Music2, blurb: "Trim, adjust and visualize audio locally.", accent: SECTION_ACCENT.audio },
+  video: { icon: Video, blurb: "Inspect local videos and export still frames.", accent: SECTION_ACCENT.video },
+  calculator: { icon: Calculator, blurb: "Solve scientific, percentage and calendar calculations.", accent: SECTION_ACCENT.calculator },
+  utility: { icon: Wrench, blurb: "Generate passwords and QR codes locally.", accent: SECTION_ACCENT.utility },
+  color: { icon: Palette, blurb: "Create and export coordinated color palettes.", accent: SECTION_ACCENT.color },
   pdf: {
     icon: Layers,
     blurb: "Merge, split, reorder, rotate, optimize and secure PDFs.",

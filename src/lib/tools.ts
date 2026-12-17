@@ -1,11 +1,17 @@
-﻿export type ToolSection =
+export type ToolSection =
   | "pdf"
   | "image"
   | "document"
   | "converter"
   | "text"
   | "data"
-  | "utilities";
+  | "utilities"
+  | "developer"
+  | "audio"
+  | "video"
+  | "calculator"
+  | "utility"
+  | "color";
 
 /** Sub-category within a section. Sections without tools yet simply have no entries here. */
 export type ToolCategory =
@@ -27,7 +33,10 @@ export type ToolCategory =
   | "write"
   | "extract"
   | "clean"
-  | "data";
+  | "data"
+  | "format"
+  | "generate"
+  | "calculate";
 
 export type ToolStatus = "live" | "soon";
 
@@ -53,6 +62,12 @@ export const SECTION_ORDER: ToolSection[] = [
   "text",
   "data",
   "utilities",
+  "developer",
+  "audio",
+  "video",
+  "calculator",
+  "utility",
+  "color",
 ];
 
 /** Category accent keys — must match the `.cat-*` classes and `--cat-*` tokens in globals.css. */
@@ -70,6 +85,12 @@ export const SECTION_ACCENT: Record<ToolSection, CategoryAccent> = {
   text: "text",
   data: "developer",
   utilities: "utility",
+  developer: "developer",
+  audio: "audio",
+  video: "video",
+  calculator: "calculator",
+  utility: "utility",
+  color: "color",
 };
 
 export const SECTION_LABELS: Record<ToolSection, string> = {
@@ -80,6 +101,12 @@ export const SECTION_LABELS: Record<ToolSection, string> = {
   text: "Text Tools",
   data: "Data Tools",
   utilities: "Utilities",
+  developer: "Developer Tools",
+  audio: "Audio Tools",
+  video: "Video Tools",
+  calculator: "Calculator Tools",
+  utility: "Utility Tools",
+  color: "Color & Design",
 };
 
 export const SUBCATEGORY_LABELS: Record<ToolCategory, string> = {
@@ -102,6 +129,9 @@ export const SUBCATEGORY_LABELS: Record<ToolCategory, string> = {
   "extract": "Extract",
   "clean": "Clean",
   "data": "Data",
+  format: "Format",
+  generate: "Generate",
+  calculate: "Calculate",
 };
 
 export const SUBCATEGORY_ORDER: ToolCategory[] = [
@@ -124,6 +154,9 @@ export const SUBCATEGORY_ORDER: ToolCategory[] = [
   "extract",
   "clean",
   "data",
+  "format",
+  "generate",
+  "calculate",
 ];
 
 /**
@@ -3013,7 +3046,34 @@ export const TOOLS: Tool[] = [
   { slug: "xlsx-cell-format-inspector", title: "XLSX Cell Format Inspector", short: "Inspect styles for selected spreadsheet cells.", description: "Map selected cell style references to supported number formats, fonts, fills, borders and alignment. Theme-resolved colors and inherited table styles are not expanded.", section: "document", category: "inspect", icon: "file-spreadsheet", status: "live", keywords: ["Excel cell format", "XLSX styles", "cell formatting"] },
   { slug: "xlsx-workbook-protection-inspector", title: "XLSX Workbook Protection Inspector", short: "Inspect workbook and worksheet protection flags.", description: "Report supported workbook and worksheet protection metadata while distinguishing protection from encryption. Password hashes are not exposed or cracked.", section: "document", category: "inspect", icon: "lock", status: "live", keywords: ["Excel protection flags", "workbook protection", "worksheet protection"] },
   { slug: "pptx-slide-dimensions-editor", title: "PPTX Slide Dimensions Editor", short: "Change standard or custom slide dimensions.", description: "Inspect and update supported PowerPoint slide dimensions while preserving the rest of the package. Changing dimensions does not guarantee automatic content reflow.", section: "document", category: "edit", icon: "scaling", status: "live", keywords: ["PowerPoint slide size", "PPTX dimensions", "slide aspect ratio"] },
-  { slug: "pptx-theme-inspector", title: "PPTX Theme Inspector", short: "Inspect theme colors, fonts and relationships.", description: "Follow supported slide-master theme relationships and report theme colors and major/minor fonts. System colors are not resolved through operating-system settings.", section: "document", category: "inspect", icon: "palette", status: "live", keywords: ["PowerPoint theme", "PPTX color palette", "theme fonts"] },];
+  { slug: "pptx-theme-inspector", title: "PPTX Theme Inspector", short: "Inspect theme colors, fonts and relationships.", description: "Follow supported slide-master theme relationships and report theme colors and major/minor fonts. System colors are not resolved through operating-system settings.", section: "document", category: "inspect", icon: "palette", status: "live", keywords: ["PowerPoint theme", "PPTX color palette", "theme fonts"] },
+  { slug: "json-formatter", title: "JSON Formatter & Validator", description: "Format, minify and validate JSON while preserving numeric literals.", section: "developer", category: "format", icon: "file-json", short: "Format, minify and validate JSON while preserving numeric literals.", status: "live", keywords: ["json","formatter"] },
+  { slug: "javascript-beautifier", title: "JavaScript Beautifier", description: "Format JavaScript source with configurable indentation.", section: "developer", category: "format", icon: "file-code", short: "Format JavaScript source with configurable indentation.", status: "live", keywords: ["javascript","beautifier"] },
+  { slug: "css-beautifier", title: "CSS Beautifier", description: "Format CSS stylesheets while preserving declarations and comments.", section: "developer", category: "format", icon: "file-code", short: "Format CSS stylesheets while preserving declarations and comments.", status: "live", keywords: ["css","beautifier"] },
+  { slug: "html-beautifier", title: "HTML Beautifier", description: "Format nested HTML markup with strict whitespace handling.", section: "developer", category: "format", icon: "file-code", short: "Format nested HTML markup with strict whitespace handling.", status: "live", keywords: ["html","beautifier"] },
+  { slug: "sql-formatter", title: "SQL Formatter", description: "Format SQL with configurable keyword casing and dialect.", section: "developer", category: "format", icon: "file-code", short: "Format SQL with configurable keyword casing and dialect.", status: "live", keywords: ["sql","formatter"] },
+  { slug: "base64-encoder-decoder", title: "Base64 Encoder & Decoder", description: "Convert UTF-8 text and standard or URL-safe Base64.", section: "developer", category: "convert", icon: "binary", short: "Convert UTF-8 text and standard or URL-safe Base64.", status: "live", keywords: ["base64","encoder","decoder"] },
+  { slug: "jwt-decoder", title: "JWT Decoder", description: "Inspect compact JWT claims and UTC timestamps locally.", section: "developer", category: "inspect", icon: "braces", short: "Inspect compact JWT claims and UTC timestamps locally.", status: "live", keywords: ["jwt","decoder"] },
+  { slug: "uuid-generator", title: "UUID Generator", description: "Generate batches of random version 4 UUIDs.", section: "developer", category: "generate", icon: "hash", short: "Generate batches of random version 4 UUIDs.", status: "live", keywords: ["uuid","generator"] },
+  { slug: "hash-generator", title: "Hash Generator", description: "Compute SHA digests for text and local files.", section: "developer", category: "generate", icon: "hash", short: "Compute SHA digests for text and local files.", status: "live", keywords: ["hash","generator"] },
+  { slug: "semantic-version-comparator", title: "Semantic Version Comparator", description: "Compare SemVer 2.0 version precedence, including prereleases.", section: "developer", category: "analyze", icon: "git-compare", short: "Compare SemVer 2.0 version precedence, including prereleases.", status: "live", keywords: ["semantic","version","comparator"] },
+  { slug: "url-encoder-decoder", title: "URL Encoder & Decoder", description: "Encode or decode URL components and full URLs.", section: "developer", category: "convert", icon: "link", short: "Encode or decode URL components and full URLs.", status: "live", keywords: ["url","encoder","decoder"] },
+  { slug: "cron-expression-parser", title: "Cron Expression Parser", description: "Explain five-field cron schedules and list upcoming UTC runs.", section: "developer", category: "analyze", icon: "file-code", short: "Explain five-field cron schedules and list upcoming UTC runs.", status: "live", keywords: ["cron","expression","parser"] },
+  { slug: "audio-trimmer", title: "Audio Trimmer", description: "Select a time range and export it as WAV.", section: "audio", category: "edit", icon: "scissors", short: "Select a time range and export it as WAV.", status: "live", keywords: ["audio","trimmer"] },
+  { slug: "audio-volume-adjuster", title: "Audio Volume Adjuster", description: "Adjust audio gain and detect clipping before exporting WAV.", section: "audio", category: "edit", icon: "volume", short: "Adjust audio gain and detect clipping before exporting WAV.", status: "live", keywords: ["audio","volume","adjuster"] },
+  { slug: "audio-fade-in-out", title: "Audio Fade In & Fade Out", description: "Apply adjustable fades to the start and end of an audio file.", section: "audio", category: "edit", icon: "sliders", short: "Apply adjustable fades to the start and end of an audio file.", status: "live", keywords: ["audio","fade","in","out"] },
+  { slug: "audio-waveform-visualizer", title: "Audio Waveform Visualizer", description: "Draw a waveform for each decoded audio channel and export PNG.", section: "audio", category: "analyze", icon: "scan", short: "Draw a waveform for each decoded audio channel and export PNG.", status: "live", keywords: ["audio","waveform","visualizer"] },
+  { slug: "video-thumbnail-extractor", title: "Video Thumbnail Extractor", description: "Export a still frame at a selected video timestamp.", section: "video", category: "extract", icon: "image", short: "Export a still frame at a selected video timestamp.", status: "live", keywords: ["video","thumbnail","extractor"] },
+  { slug: "video-frame-extractor", title: "Video Frame Extractor", description: "Extract frames by timestamp or interval and download them in a ZIP.", section: "video", category: "extract", icon: "layers", short: "Extract frames by timestamp or interval and download them in a ZIP.", status: "live", keywords: ["video","frame","extractor"] },
+  { slug: "video-metadata-inspector", title: "Video Metadata Inspector", description: "Inspect video duration, dimensions, file size and browser MIME information.", section: "video", category: "inspect", icon: "file-video", short: "Inspect video duration, dimensions, file size and browser MIME information.", status: "live", keywords: ["video","metadata","inspector"] },
+  { slug: "video-contact-sheet-generator", title: "Video Contact Sheet Generator", description: "Arrange evenly spaced video stills in a labeled grid.", section: "video", category: "generate", icon: "image", short: "Arrange evenly spaced video stills in a labeled grid.", status: "live", keywords: ["video","contact","sheet","generator"] },
+  { slug: "percentage-calculator", title: "Percentage Calculator", description: "Calculate percentages, changes, differences and reverse percentages.", section: "calculator", category: "calculate", icon: "calculator", short: "Calculate percentages, changes, differences and reverse percentages.", status: "live", keywords: ["percentage","calculator"] },
+  { slug: "scientific-calculator", title: "Scientific Calculator", description: "Calculate expressions with powers, roots, trigonometry and logarithms.", section: "calculator", category: "calculate", icon: "calculator", short: "Calculate expressions with powers, roots, trigonometry and logarithms.", status: "live", keywords: ["scientific","calculator"] },
+  { slug: "age-calculator", title: "Age Calculator", description: "Calculate calendar age, elapsed days and the next birthday.", section: "calculator", category: "calculate", icon: "clock", short: "Calculate calendar age, elapsed days and the next birthday.", status: "live", keywords: ["age","calculator"] },
+  { slug: "password-generator", title: "Password Generator", description: "Generate strong random passwords with configurable character sets.", section: "utility", category: "generate", icon: "lock", short: "Generate strong random passwords with configurable character sets.", status: "live", keywords: ["password","generator"] },
+  { slug: "qr-code-generator", title: "QR Code Generator", description: "Create local QR codes for text and URLs and export PNG or SVG.", section: "utility", category: "generate", icon: "qr", short: "Create local QR codes for text and URLs and export PNG or SVG.", status: "live", keywords: ["qr","code","generator"] },
+  { slug: "color-palette-generator", title: "Color Palette Generator", description: "Generate color harmonies from a base color and export swatches.", section: "color", category: "generate", icon: "palette", short: "Generate color harmonies from a base color and export swatches.", status: "live", keywords: ["color","palette","generator"] },
+];
 
 export const getTool = (slug: string) => TOOLS.find((t) => t.slug === slug);
 export const liveTools = () => TOOLS.filter((t) => t.status === "live");

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import path from "path";
-import { waitForAppReady } from "./readiness";
+import { waitForAppReady, gotoTool } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const PDF6 = path.join(FIX, "split6.pdf");
@@ -181,13 +181,13 @@ test("regression: merge + split still produce valid downloads", async ({ page })
   const errs: string[] = [];
   page.on("pageerror", (e) => errs.push(e.message));
   // merge
-  await page.goto("/tools/merge-pdf");
+  await gotoTool(page, "merge-pdf");
   await page.locator(".dropzone input[type=file]").first().setInputFiles([path.join(FIX, "merge-a.pdf"), path.join(FIX, "merge-b.pdf")]);
   await page.waitForTimeout(600);
   await page.getByRole("button", { name: "Merge PDFs", exact: true }).click();
   await expect(page.getByRole("button", { name: "Download" })).toBeVisible({ timeout: 20000 });
   // split
-  await page.goto("/tools/split-pdf");
+  await gotoTool(page, "split-pdf");
   await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
   await expect(page.locator(".page-thumb").first()).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: "Extract pages", exact: true }).click();

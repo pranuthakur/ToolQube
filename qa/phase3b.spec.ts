@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument, PDFName, PDFArray, decodePDFRawStream } from "pdf-lib";
 import path from "path";
 import fs from "fs";
+import { gotoTool } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -34,7 +35,7 @@ async function pageContents(pdfPath: string): Promise<string[]> {
 const hasText = (stream: string, text: string) => stream.includes(hexOf(text));
 
 async function upload(page: Page, file: string) {
-  await page.goto("/tools/watermark-pdf");
+  await gotoTool(page, "watermark-pdf");
   await page.locator(".dropzone input[type=file]").setInputFiles(file);
   await expect(page.getByText(path.basename(file))).toBeVisible();
 }
@@ -157,7 +158,7 @@ test.describe("Phase 3B — Watermark PDF", () => {
   });
 
   test("TC9: corrupt PDF — graceful failure", async ({ page }) => {
-    await page.goto("/tools/watermark-pdf");
+    await gotoTool(page, "watermark-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles(path.join(FIX, "corrupt.pdf"));
     await page.waitForTimeout(1200);
     await page.locator("input.input").first().fill("TEST");

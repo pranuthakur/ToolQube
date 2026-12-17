@@ -1,0 +1,95 @@
+"use client";
+
+import { useState } from "react";
+import { ResultCard } from "@/components/result-card";
+import { generatePasswords, passwordGroups, type PasswordGroup } from "@/lib/secure-random";
+import { Actions, Copy, Field, Select, ToolError, useObjectUrl, useOperation } from "./expansion-shared";
+
+export function PasswordGenerator() {
+  const [length, setLength] = useState("20");
+  const [count, setCount] = useState("1");
+  const [groups, setGroups] = useState<PasswordGroup[]>(passwordGroups);
+  const [exclude, setExclude] = useState(false);
+  const operation = useOperation<ReturnType<typeof generatePasswords>>();
+  return <form className="card grid gap-4 p-4 sm:p-6" onSubmit={(event) => {
+    event.preventDefault();
+    void operation.run(() => generatePasswords(Number(length), Number(count), groups, exclude));
+  }} autoComplete="off">
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Password length"><input type="number" min="8" max="128" className="input w-full" value={length} onChange={(event) => { operation.reset(); setLength(event.target.value); }} /></Field>
+      <Field label="Number of passwords"><input type="number" min="1" max="20" className="input w-full" value={count} onChange={(event) => { operation.reset(); setCount(event.target.value); }} /></Field>
+    </div>
+    <fieldset className="grid gap-2 sm:grid-cols-2">
+      <legend className="mb-2 font-semibold">Character sets</legend>
+      {passwordGroups.map((group) => <label className="flex min-h-8 items-center gap-2" key={group}>
+        <input type="checkbox" checked={groups.includes(group)} onChange={(event) => {
+          operation.reset();
+          setGroups(event.target.checked ? [...groups, group] : groups.filter((item) => item !== group));
+        }} /> {group}
+      </label>)}
+      <label className="flex min-h-8 items-center gap-2"><input type="checkbox" checked={exclude} onChange={(event) => { operation.reset(); setExclude(event.target.checked); }} /> Exclude ambiguous characters (0, O, 1, I, l)</label>
+    </fieldset>
+    <Actions label="Generate passwords" busy={operation.busy} reset={() => { operation.reset(); setLength("20"); setCount("1"); setGroups(passwordGroups); setExclude(false); }} />
+    <ToolError message={operation.error} />
+    {operation.result && <div className="grid gap-3">
+      <p className="text-sm">Estimated strength: {operation.result.entropy} bits of entropy per password.</p>
+      {operation.result.passwords.map((password, index) => <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[var(--elevated)] p-3" key={index}>
+        <code className="min-w-0 flex-1 break-all" aria-label={"Password " + (index + 1)}>{password}</code>
+        <Copy value={password} label={"Copy password " + (index + 1)} />
+      </div>)}
+    </div>}
+  </form>;
+}
+
+const qrDefaults = { size: "512", dark: "#101827", light: "#ffffff", level: "M" };
+function luminance(hex: string) {
+  const rgb = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255)
+    .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+}
+export function QrGenerator() {
+  const [content, setContent] = useState("");
+  const [settings, setSettings] = useState(qrDefaults);
+  const operation = useOperation<{ png: Blob; svg: Blob }>();
+  const url = useObjectUrl(operation.result?.png ?? null);
+  const change = (key: keyof typeof qrDefaults, value: string) => {
+    operation.reset(); setSettings((previous) => ({ ...previous, [key]: value }));
+  };
+  return <form className="card grid gap-4 p-4 sm:p-6" onSubmit={(event) => {
+    event.preventDefault();
+    void operation.run(async () => {
+      if (!content.trim() || new TextEncoder().encode(content).length > 2048) throw new Error("Enter text or a URL up to 2,048 UTF-8 bytes.");
+      const width = Number(settings.size);
+      if (!Number.isInteger(width) || width < 128 || width > 2048) throw new Error("Choose a size from 128 to 2,048 pixels.");
+      if ((luminance(settings.light) + 0.05) / (luminance(settings.dark) + 0.05) < 4.5) {
+        throw new Error("Choose a dark foreground and a light background with at least 4.5:1 contrast.");
+      }
+      const QR = await import("qrcode");
+      const errorCorrectionLevel = settings.level as "L" | "M" | "Q" | "H";
+      let matrix;
+      try { matrix = QR.create(content, { errorCorrectionLevel }); }
+      catch { throw new Error("The content is too long for this error correction level."); }
+      if (width < 3 * (matrix.modules.size + 8)) throw new Error("Increase the output size to keep this QR code readable.");
+      const options = { width, margin: 4, errorCorrectionLevel, color: { dark: settings.dark, light: settings.light } };
+      const canvas = await QR.toCanvas(content, options);
+      const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG encoding failed."))));
+      const svg = new Blob([await QR.toString(content, { ...options, type: "svg" })], { type: "image/svg+xml" });
+      return { png, svg };
+    });
+  }}>
+    <Field label="Text or URL"><textarea spellCheck={false} autoComplete="off" className="input w-full" rows={5} maxLength={2048} value={content} onChange={(event) => { operation.reset(); setContent(event.target.value); }} /></Field>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Size (pixels)"><input className="input w-full" type="number" min="128" max="2048" value={settings.size} onChange={(event) => change("size", event.target.value)} /></Field>
+      <Select label="Error correction" value={settings.level} choices={["L", "M", "Q", "H"]} change={(value) => change("level", value)} />
+      <Field label="Foreground"><input className="input w-full" type="color" value={settings.dark} onChange={(event) => change("dark", event.target.value)} /></Field>
+      <Field label="Background"><input className="input w-full" type="color" value={settings.light} onChange={(event) => change("light", event.target.value)} /></Field>
+    </div>
+    <Actions label="Generate QR code" busy={operation.busy} reset={() => { operation.reset(); setContent(""); setSettings(qrDefaults); }} />
+    <ToolError message={operation.error} />
+    {url && <img src={url} alt="Generated QR code" className="h-auto w-full max-w-xs rounded-xl" />}
+    {operation.result && <>
+      <ResultCard blob={operation.result.png} filename="qr-code.png" />
+      <ResultCard blob={operation.result.svg} filename="qr-code.svg" />
+    </>}
+  </form>;
+}

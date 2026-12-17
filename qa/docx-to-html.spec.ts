@@ -1,14 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "results");
 fs.mkdirSync(OUT, { recursive: true });
 
 async function convert(page: Page) {
-  await page.goto("/tools/docx-to-html");
-  await page.waitForTimeout(400); // hydration before file input is live
+  await gotoTool(page, "docx-to-html");
   await page.locator('input[type="file"]').setInputFiles(F("sample.docx"));
   await expect(page.getByText("sample.docx")).toBeVisible({ timeout: 10000 });
   await page.getByRole("button", { name: "Convert to HTML" }).click();
@@ -83,8 +83,7 @@ test.describe("DOCX to HTML", () => {
   });
 
   test("corrupt docx shows error toast", async ({ page }) => {
-    await page.goto("/tools/docx-to-html");
-    await page.waitForTimeout(400);
+    await gotoTool(page, "docx-to-html");
     await page.locator('input[type="file"]').setInputFiles(F("corrupt.docx"));
     await expect(page.getByText("corrupt.docx")).toBeVisible({ timeout: 10000 });
     await page.getByRole("button", { name: "Convert to HTML" }).click();
