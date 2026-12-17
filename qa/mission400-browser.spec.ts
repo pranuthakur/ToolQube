@@ -407,8 +407,8 @@ for (const section of new Set(added.map((tool) => tool.section))) {
 }
 
 for (const theme of ["light", "dark"]) {
-  test("all 26 routes fit a mobile viewport in " + theme + " mode and have breadcrumbs", async ({ page }) => {
-    expect(added).toHaveLength(26);
+  test("all new-category routes fit a mobile viewport in " + theme + " mode and have breadcrumbs", async ({ page }) => {
+    expect(added).toHaveLength(71);
     await page.setViewportSize({ width: 360, height: 800 });
     await gotoTool(page, added[0].slug);
     const toggle = page.getByRole("button", { name: "Switch to " + theme + " mode", exact: true }).first();

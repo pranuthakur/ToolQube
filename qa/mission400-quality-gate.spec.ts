@@ -4,8 +4,8 @@ import { liveSections, liveTools, SECTION_ACCENT, SECTION_LABELS } from "../src/
 import { gotoTool, waitForAppReady } from "./readiness";
 
 const counts = {
-  pdf: 98, image: 119, document: 69, converter: 39, text: 49, developer: 12,
-  audio: 4, video: 4, calculator: 3, utility: 2, color: 1,
+  pdf: 98, image: 119, document: 69, converter: 44, text: 49, developer: 27,
+  audio: 10, video: 9, calculator: 11, utility: 7, color: 7,
 } as const;
 
 test.use({ reducedMotion: "reduce" });
@@ -48,7 +48,7 @@ for (const width of [360, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const sections = liveSections();
       expect(sections).toEqual(Object.keys(counts));
-      expect(liveTools()).toHaveLength(400);
+      expect(liveTools()).toHaveLength(450);
       await page.goto("/");
       await waitForAppReady(page);
       const dark = theme === "dark";
@@ -62,12 +62,13 @@ for (const width of [360, 1440]) {
       await expectTheme();
       const cards = page.getByRole("heading", { name: "Explore by category" }).locator("xpath=ancestor::section[1]");
       await expect(cards.getByRole("link")).toHaveCount(11);
-      await expect(cards.getByText(/400 live tools across 11 categories/)).toBeVisible();
+      await expect(cards.getByText(/450 live tools across 11 categories/)).toBeVisible();
       for (const key of sections) {
         const section = key as keyof typeof counts;
+        const sectionCount: number = counts[section];
         const card = cards.locator('a[href="/tools?cat=' + section + '"]');
         await expect(card.getByRole("heading", { name: SECTION_LABELS[section], exact: true })).toBeVisible();
-        await expect(card.getByText(counts[section] + (counts[section] === 1 ? " tool" : " tools"), { exact: true })).toBeVisible();
+        await expect(card.getByText(sectionCount + (sectionCount === 1 ? " tool" : " tools"), { exact: true })).toBeVisible();
         await expectWithinViewport(card);
         await expectCategoryIcon(card, SECTION_ACCENT[section]);
       }
@@ -76,7 +77,7 @@ for (const width of [360, 1440]) {
       await expectTheme();
       const strip = page.locator("#categories");
       await expect(strip.getByRole("button")).toHaveCount(12);
-      await expect(page.getByText("400 tools · 2 coming soon", { exact: true })).toBeVisible();
+      await expect(page.getByText("450 tools · 2 coming soon", { exact: true })).toBeVisible();
       for (const key of sections) {
         const section = key as keyof typeof counts;
         const button = strip.getByRole("button", { name: SECTION_LABELS[section], exact: true });

@@ -2,7 +2,7 @@ import { canvasBlob, createCanvas, releaseMedia, waitForMedia } from "./local-me
 
 export const AUDIO_FILE_LIMIT = 16 * 1024 * 1024;
 const MAX_SECONDS = 90;
-const MAX_SAMPLE_RATE = 48_000;
+export const MAX_SAMPLE_RATE = 48_000;
 let activeDecode: Promise<AudioBuffer> | null = null;
 
 export async function decodeAudio(file: File, signal: AbortSignal) {
