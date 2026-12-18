@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import path from "path";
 import fs from "fs";
-import { waitForToolReady } from "./readiness";
+import { gotoTool } from "./readiness";
 
 const BASE = process.env.BASE_URL ?? "";
 const APP_ORIGIN = new URL(BASE || process.env.TOOLQUBE_BASE_URL || "http://localhost:3000").origin;
@@ -42,7 +42,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
       if (/^https?:\/\//.test(u) && new URL(u).origin !== APP_ORIGIN) external.push(u);
     });
 
-    await page.goto(`${BASE}/tools/merge-pdf`);
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles(A);
     await expect(page.getByText("merge-a.pdf")).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(800); // allow auto-save to finish
@@ -53,7 +53,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
     await page.goto(`${BASE}/tools`);
     await expect(page.getByText("Saved files")).toBeVisible();
     await expect(page.getByText("merge-a.pdf")).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText(/saved .+/)).toBeVisible();
+    await expect(page.locator('section[aria-label="Saved files"]').getByText(/saved .+/)).toBeVisible();
 
     // Reload again to double-confirm persistence
     await page.reload();
@@ -64,7 +64,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
 
   test("TC2: Open stages file; next tool auto-loads it; can process + download", async ({ page }) => {
     // seed storage via UI
-    await page.goto(`${BASE}/tools/merge-pdf`);
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles(A);
     await expect(page.getByText("merge-a.pdf")).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(800);
@@ -74,7 +74,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
     await page.getByRole("button", { name: "Open merge-a.pdf in a tool" }).click();
 
     // open merge tool — pending file should auto-load into the dropzone list
-    await page.goto(`${BASE}/tools/merge-pdf`);
+    await gotoTool(page, "merge-pdf");
     await expect(page.getByText("merge-a.pdf", { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("Loaded saved file")).toBeVisible({ timeout: 10000 });
 
@@ -91,7 +91,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
   });
 
   test("TC3: Save output to Saved files; individual delete; Clear All", async ({ page }) => {
-    await page.goto(`${BASE}/tools/merge-pdf`);
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles([A, B]);
     await page.getByRole("button", { name: "Merge PDFs" }).click();
     await expect(page.getByRole("button", { name: "Download" })).toBeVisible({ timeout: 30000 });
@@ -119,7 +119,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
   });
 
   test("TC4: Clear All cancel keeps files; duplicate upload dedupes", async ({ page }) => {
-    await page.goto(`${BASE}/tools/merge-pdf`);
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles(A);
     await expect(page.getByText("merge-a.pdf")).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(800);
@@ -141,7 +141,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
   });
 
   test("TC5: concurrent duplicate uploads cannot create duplicate records", async ({ page }) => {
-    await page.goto(`${BASE}/tools/merge-pdf`);
+    await gotoTool(page, "merge-pdf");
     // Drop the SAME file twice in one action → two concurrent autoSaveUpload calls.
     await page.locator(".dropzone input[type=file]").setInputFiles([A, A]);
     await page.waitForTimeout(2000);
@@ -156,8 +156,7 @@ test.describe("Persistent local storage (IndexedDB)", () => {
 
   test("TC6: non-matching UploadZone leaves staged file pending for the right zone", async ({ page }) => {
     // Seed + stage a PDF
-    await page.goto(`${BASE}/tools/merge-pdf`);
-    await waitForToolReady(page, "merge-pdf");
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles(A);
     await expect(page.getByText("merge-a.pdf")).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(800);
@@ -165,12 +164,12 @@ test.describe("Persistent local storage (IndexedDB)", () => {
     await page.getByRole("button", { name: "Open merge-a.pdf in a tool" }).click();
 
     // Image-only tool must NOT consume the staged PDF
-    await page.goto(`${BASE}/tools/jpg-to-pdf`);
+    await gotoTool(page, "jpg-to-pdf");
     await page.waitForTimeout(2500);
     await expect(page.getByText("Loaded saved file")).toHaveCount(0);
 
     // The pending file must still be staged → a PDF tool consumes it
-    await page.goto(`${BASE}/tools/merge-pdf`);
+    await gotoTool(page, "merge-pdf");
     await expect(page.getByText("merge-a.pdf", { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/Loaded saved file/)).toBeVisible({ timeout: 10000 });
   });

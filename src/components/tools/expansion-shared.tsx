@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 
@@ -21,14 +21,15 @@ export function Copy({ value, label = "Copy output" }: { value: string; label?: 
   }}>{label}</button>;
 }
 
-export function Output({ value, filename }: { value: string; filename?: string }) {
-  const [blob, setBlob] = useState<Blob | null>(null);
-  useEffect(() => {
-    if (filename) setBlob(new Blob([value], { type: filename.endsWith(".json") ? "application/json" : "text/plain" }));
-  }, [filename, value]);
+const outputTypes = new Map([["json", "application/json"], ["csv", "text/csv"], ["ics", "text/calendar"], ["css", "text/css"]]);
+
+export function Output({ value, filename, copyValue = value }: { value: string; filename?: string; copyValue?: string }) {
+  const blob = useMemo(() => filename ? new Blob([value], {
+    type: outputTypes.get(filename.split(".").at(-1) ?? "") ?? "text/plain",
+  }) : null, [filename, value]);
   return <div className="grid min-w-0 gap-3">
     <pre aria-label="Output" className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-[var(--elevated)] p-4 text-sm">{value}</pre>
-    <div><Copy value={value} /></div>
+    <div><Copy value={copyValue} /></div>
     {filename && <ResultCard blob={blob} filename={filename} />}
   </div>;
 }

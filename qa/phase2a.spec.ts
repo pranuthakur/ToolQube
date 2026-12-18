@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import path from "path";
 import fs from "fs";
-import { waitForToolReady } from "./readiness";
+import { gotoTool } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const OUT = path.resolve(__dirname, "results");
@@ -24,8 +24,7 @@ async function pageSizes(pdfPath: string) {
 }
 
 async function upload(page: Page, files: string[]) {
-  await page.goto("/tools/merge-pdf");
-  await waitForToolReady(page, "merge-pdf");
+  await gotoTool(page, "merge-pdf");
   await page.locator(".dropzone input[type=file]").setInputFiles(files);
 }
 
@@ -81,7 +80,7 @@ test.describe("Phase 2A — Merge PDF", () => {
   });
 
   test("TC4: non-PDF file rejected — document actual feedback behavior", async ({ page }) => {
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles(path.join(FIX, "notes.txt"));
     await page.waitForTimeout(1500);
     const toastCount = await page.locator(".toast").count();
@@ -90,7 +89,7 @@ test.describe("Phase 2A — Merge PDF", () => {
   });
 
   test("TC5: TXT renamed to .pdf — observed behavior", async ({ page }) => {
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles([A, path.join(FIX, "fake.pdf")]);
     await page.waitForTimeout(500);
     const inList = await rows(page).filter({ hasText: "fake.pdf" }).count();
@@ -107,7 +106,7 @@ test.describe("Phase 2A — Merge PDF", () => {
   });
 
   test("TC6: corrupt PDF — graceful failure, no fake success", async ({ page }) => {
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").setInputFiles([A, path.join(FIX, "corrupt.pdf")]);
     await expect(rows(page)).toHaveCount(2);
     await page.getByRole("button", { name: "Merge PDFs" }).click();
@@ -127,7 +126,7 @@ test.describe("Phase 2A — Merge PDF", () => {
   });
 
   test("TC8: add more files via persistent dropzone after first batch", async ({ page }) => {
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(A);
     await expect(rows(page)).toHaveCount(1);
     await page.locator(".dropzone input[type=file]").first().setInputFiles(B);

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import path from "path";
 import fs from "fs";
+import { gotoTool } from "./readiness";
 
 const FIX = path.resolve(__dirname, "fixtures");
 const PDF6 = path.join(FIX, "split6.pdf");
@@ -89,7 +90,7 @@ test.describe("Perf — tool processing", () => {
   test("split6: upload→thumbs, range split→download", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/split-pdf");
+    await gotoTool(page, "split-pdf");
     const tUp = Date.now();
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
     const thumbMs = await thumbsReady(page);
@@ -101,7 +102,7 @@ test.describe("Perf — tool processing", () => {
   });
 
   test("big30: thumbs + every-page ZIP timing", async ({ page }) => {
-    await page.goto("/tools/split-pdf");
+    await gotoTool(page, "split-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF30);
     const thumbMs = await thumbsReady(page);
     console.log(`BIG30 upload→thumbs(30): ${thumbMs}ms`);
@@ -112,28 +113,28 @@ test.describe("Perf — tool processing", () => {
 
   test("merge 3 PDFs + compress + pdf-to-jpg + image-to-pdf timings", async ({ page }) => {
     // merge
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles([path.join(FIX, "merge-a.pdf"), path.join(FIX, "merge-b.pdf"), path.join(FIX, "merge-c.pdf")]);
     await page.waitForTimeout(500);
     const mergeMs = await timeToDownload(page, "Merge PDFs", 30000);
     console.log(`MERGE 3-file process→ready: ${mergeMs}ms`);
 
     // compress image-heavy
-    await page.goto("/tools/compress-pdf");
+    await gotoTool(page, "compress-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(IMG_PDF);
     await page.waitForTimeout(500);
     const compMs = await timeToDownload(page, "Optimize PDF", 30000);
     console.log(`COMPRESS img-pdf process→ready: ${compMs}ms`);
 
     // pdf-to-jpg 6 pages
-    await page.goto("/tools/pdf-to-jpg");
+    await gotoTool(page, "pdf-to-jpg");
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
     await page.waitForTimeout(500);
     const jpgMs = await timeToDownload(page, "Convert to JPG", 60000);
     console.log(`PDF2JPG 6-page process→ready: ${jpgMs}ms`);
 
     // image-to-pdf 3 images
-    await page.goto("/tools/image-to-pdf");
+    await gotoTool(page, "image-to-pdf");
     await page.locator(".dropzone input[type=file]").first().setInputFiles([JPG, PNG, WEBP]);
     await page.waitForTimeout(800);
     const i2pMs = await timeToDownload(page, "Convert to PDF", 60000);
@@ -142,7 +143,7 @@ test.describe("Perf — tool processing", () => {
 
   test("rotate big30 + memory/heap check", async ({ page }) => {
     const cdp = await page.context().newCDPSession(page);
-    await page.goto("/tools/rotate-pdf");
+    await gotoTool(page, "rotate-pdf");
     await cdp.send("Performance.enable");
     const heap0 = (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "JSHeapUsedSize")!.value;
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF30);
@@ -158,7 +159,7 @@ test.describe("Perf — tool processing", () => {
 
 test.describe("A11y — deep", () => {
   test("tab order walkthrough on split-pdf", async ({ page }) => {
-    await page.goto("/tools/split-pdf");
+    await gotoTool(page, "split-pdf");
     const stops: string[] = [];
     for (let i = 0; i < 20; i++) {
       await page.keyboard.press("Tab");
@@ -173,7 +174,7 @@ test.describe("A11y — deep", () => {
   });
 
   test("dropzone keyboard activation", async ({ page }) => {
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     // focus the dropzone div (role=button)
     const dz = page.locator(".dropzone[role=button]").first();
     await dz.focus();
@@ -195,7 +196,7 @@ test.describe("A11y — deep", () => {
   });
 
   test("identify unlabeled input on split-pdf", async ({ page }) => {
-    await page.goto("/tools/split-pdf");
+    await gotoTool(page, "split-pdf");
     const uploadInput = page.locator('input[type="file"]');
     await expect(uploadInput).toHaveAttribute("data-upload-ready", "true");
     await expect(uploadInput).toHaveAttribute("aria-label", "Select a PDF to split");
@@ -230,7 +231,7 @@ test.describe("A11y — deep", () => {
   });
 
   test("live regions: toast + progress announcements", async ({ page }) => {
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     const regions = await page.evaluate(() =>
       Array.from(document.querySelectorAll("[role=status],[role=alert],[aria-live],[role=progressbar]")).map((e) => ({
         role: e.getAttribute("role"), live: e.getAttribute("aria-live"), cls: (e as HTMLElement).className.toString().slice(0, 40),
@@ -319,7 +320,7 @@ test.describe("Robustness", () => {
   test("repeated processing on same page (merge ×3)", async ({ page }) => {
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     const input = page.locator(".dropzone input[type=file]").first();
     for (let i = 0; i < 3; i++) {
       await input.setInputFiles([path.join(FIX, "merge-a.pdf"), path.join(FIX, "merge-b.pdf")]);
@@ -332,7 +333,7 @@ test.describe("Robustness", () => {
         console.log(`merge run ${i + 1}: ${Date.now() - t}ms`);
         await page.getByRole("button", { name: /new|reset|start over|merge again/i }).first().click().catch(async () => {
           await page.reload({ waitUntil: "networkidle" });
-          await page.goto("/tools/merge-pdf");
+          await gotoTool(page, "merge-pdf");
         });
       }
     }
@@ -357,7 +358,7 @@ test.describe("Robustness", () => {
   test("memory growth: process 3 PDFs sequentially, watch heap", async ({ page }) => {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Performance.enable");
-    await page.goto("/tools/merge-pdf");
+    await gotoTool(page, "merge-pdf");
     const heap = async () => (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "JSHeapUsedSize")!.value;
     const h0 = await heap();
     const input = page.locator(".dropzone input[type=file]").first();
@@ -367,7 +368,7 @@ test.describe("Robustness", () => {
       const btn = page.getByRole("button", { name: "Merge PDFs", exact: true });
       if (await btn.isEnabled()) { await btn.click(); await expect(page.getByRole("button", { name: "Download" })).toBeVisible({ timeout: 30000 }); }
       await page.reload({ waitUntil: "networkidle" });
-      await page.goto("/tools/merge-pdf");
+      await gotoTool(page, "merge-pdf");
     }
     const h1 = await heap();
     console.log(`heap: start=${(h0 / 1048576).toFixed(1)}MB end=${(h1 / 1048576).toFixed(1)}MB`);

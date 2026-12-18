@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
+import { gotoTool } from "./readiness";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "results");
@@ -33,7 +34,7 @@ function imgDims(file: string): { w: number; h: number } | null {
 }
 
 async function upload(page: Page, fixture: string) {
-  await page.goto("/tools/image-compressor");
+  await gotoTool(page, "image-compressor");
   await page.locator('input[type="file"]').setInputFiles(F(fixture));
   await expect(page.locator("img[alt]")).toBeVisible({ timeout: 15000 });
 }
@@ -159,14 +160,14 @@ test.describe("Image Compressor", () => {
   });
 
   test("invalid file shows error and keeps compress disabled", async ({ page }) => {
-    await page.goto("/tools/image-compressor");
+    await gotoTool(page, "image-compressor");
     await page.locator('input[type="file"]').setInputFiles(F("notes.txt"));
     await expect(page.locator(".toast")).toBeVisible({ timeout: 5000 });
     await expect(page.getByRole("button", { name: "Compress image" })).toBeDisabled();
   });
 
   test("corrupt image is rejected with a toast", async ({ page }) => {
-    await page.goto("/tools/image-compressor");
+    await gotoTool(page, "image-compressor");
     await page.locator('input[type="file"]').setInputFiles(F("corrupt.jpg"));
     await expect(page.locator(".toast")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: "Compress image" })).toBeDisabled();

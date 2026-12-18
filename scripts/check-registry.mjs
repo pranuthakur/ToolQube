@@ -37,7 +37,7 @@ const directorySections = new Set(objectEntries(variableObject(read("src/app/too
 const missingCategoryIcons = Object.keys(counts).filter((key) => !homeSections.has(key) || !directorySections.has(key));
 const duplicateSlugs = entries.map((entry) => entry.slug).filter((slug, index, all) => all.indexOf(slug) !== index);
 const result = { counts, live: live.length, liveCategories: Object.keys(counts).length, comingSoon: soon.length, componentMappings: componentSlugs.size, duplicates: { slug: duplicateSlugs, title: duplicate("title"), description: duplicate("description") }, missingComponents, extraComponents, missingIcons, missingCategoryIcons };
-const expectedTotal = Number(process.argv[2] ?? 300);
+const expectedTotal = Number(process.argv[2] ?? 550);
 const checkpoints = {
   260: { pdf: 80, image: 99, text: 29, converter: 20, document: 32 },
   270: { pdf: 81, image: 108, text: 29, converter: 20, document: 32 },
@@ -52,6 +52,11 @@ const checkpoints = {
   400: { pdf: 98, image: 119, text: 49, converter: 39, document: 69, developer: 12, audio: 4, video: 4, calculator: 3, utility: 2, color: 1 },
   450: { pdf: 98, image: 119, text: 49, converter: 44, document: 69, developer: 27, audio: 10, video: 9, calculator: 11, utility: 7, color: 7 },
   500: { pdf: 98, image: 119, text: 49, converter: 44, document: 69, developer: 39, audio: 20, video: 21, calculator: 18, utility: 13, color: 10 },
+  510: { pdf: 98, image: 119, text: 49, converter: 44, document: 69, developer: 48, audio: 21, video: 21, calculator: 18, utility: 13, color: 10 },
+  520: { pdf: 98, image: 119, text: 49, converter: 44, document: 69, developer: 48, audio: 29, video: 23, calculator: 18, utility: 13, color: 10 },
+  530: { pdf: 98, image: 119, text: 49, converter: 44, document: 69, developer: 48, audio: 29, video: 32, calculator: 19, utility: 13, color: 10 },
+  540: { pdf: 98, image: 119, text: 49, converter: 44, document: 69, developer: 48, audio: 29, video: 32, calculator: 28, utility: 14, color: 10 },
+  550: { pdf: 98, image: 119, text: 49, converter: 44, document: 69, developer: 48, audio: 29, video: 32, calculator: 28, utility: 20, color: 14 },
 };
 console.log(JSON.stringify(result, null, 2));
 if (live.length !== expectedTotal || soon.length !== 2 || componentSlugs.size !== live.length || missingComponents.length || extraComponents.length || missingIcons.length || missingCategoryIcons.length || Object.values(result.duplicates).some((values) => values.length) || JSON.stringify(counts) !== JSON.stringify(checkpoints[expectedTotal])) process.exitCode = 1;

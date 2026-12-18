@@ -30,7 +30,7 @@ const textExtensions: Record<string, TextFormat> = {
   html: "html", htm: "html", csv: "csv", tsv: "tsv", md: "markdown",
   markdown: "markdown", css: "code", js: "code", ts: "code", sql: "code",
   yaml: "code", yml: "code", toml: "code", ini: "code", ndjson: "code",
-  jsonl: "code", rtf: "code",
+  jsonl: "code", rtf: "code", ics: "plain",
 };
 const textMimes: Record<string, TextFormat> = {
   "application/json": "json", "application/xml": "xml", "text/xml": "xml",
