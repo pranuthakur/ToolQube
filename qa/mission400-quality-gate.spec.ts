@@ -4,8 +4,8 @@ import { liveSections, liveTools, SECTION_ACCENT, SECTION_LABELS } from "../src/
 import { gotoTool, waitForAppReady } from "./readiness";
 
 const counts = {
-  pdf: 98, image: 119, document: 69, converter: 44, text: 49, developer: 27,
-  audio: 10, video: 9, calculator: 11, utility: 7, color: 7,
+  pdf: 98, image: 119, document: 69, converter: 44, text: 49, developer: 39,
+  audio: 20, video: 21, calculator: 18, utility: 13, color: 10,
 } as const;
 
 test.use({ reducedMotion: "reduce" });
@@ -48,7 +48,7 @@ for (const width of [360, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const sections = liveSections();
       expect(sections).toEqual(Object.keys(counts));
-      expect(liveTools()).toHaveLength(450);
+      expect(liveTools()).toHaveLength(500);
       await page.goto("/");
       await waitForAppReady(page);
       const dark = theme === "dark";
@@ -62,7 +62,7 @@ for (const width of [360, 1440]) {
       await expectTheme();
       const cards = page.getByRole("heading", { name: "Explore by category" }).locator("xpath=ancestor::section[1]");
       await expect(cards.getByRole("link")).toHaveCount(11);
-      await expect(cards.getByText(/450 live tools across 11 categories/)).toBeVisible();
+      await expect(cards.getByText(/500 live tools across 11 categories/)).toBeVisible();
       for (const key of sections) {
         const section = key as keyof typeof counts;
         const sectionCount: number = counts[section];
@@ -77,7 +77,7 @@ for (const width of [360, 1440]) {
       await expectTheme();
       const strip = page.locator("#categories");
       await expect(strip.getByRole("button")).toHaveCount(12);
-      await expect(page.getByText("450 tools · 2 coming soon", { exact: true })).toBeVisible();
+      await expect(page.getByText("500 tools · 2 coming soon", { exact: true })).toBeVisible();
       for (const key of sections) {
         const section = key as keyof typeof counts;
         const button = strip.getByRole("button", { name: SECTION_LABELS[section], exact: true });

@@ -50,6 +50,8 @@ const checkpoints = {
   384: { pdf: 98, image: 119, text: 49, converter: 39, document: 69, developer: 10 },
   394: { pdf: 98, image: 119, text: 49, converter: 39, document: 69, developer: 12, audio: 4, video: 4 },
   400: { pdf: 98, image: 119, text: 49, converter: 39, document: 69, developer: 12, audio: 4, video: 4, calculator: 3, utility: 2, color: 1 },
+  450: { pdf: 98, image: 119, text: 49, converter: 44, document: 69, developer: 27, audio: 10, video: 9, calculator: 11, utility: 7, color: 7 },
+  500: { pdf: 98, image: 119, text: 49, converter: 44, document: 69, developer: 39, audio: 20, video: 21, calculator: 18, utility: 13, color: 10 },
 };
 console.log(JSON.stringify(result, null, 2));
 if (live.length !== expectedTotal || soon.length !== 2 || componentSlugs.size !== live.length || missingComponents.length || extraComponents.length || missingIcons.length || missingCategoryIcons.length || Object.values(result.duplicates).some((values) => values.length) || JSON.stringify(counts) !== JSON.stringify(checkpoints[expectedTotal])) process.exitCode = 1;
