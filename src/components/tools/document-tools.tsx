@@ -11,7 +11,7 @@ import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
 import { ProcessingProgress } from "@/components/processing-progress";
 import { SectionLabel, useProcessor } from "./shared";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import {
   parseDocx, docxToHtml, docxToText, docxToPdf, txtToDocx, rtfToText,
 } from "@/lib/docx";

@@ -151,7 +151,7 @@ export function StopwatchTimer() {
   }
   function lap() { if (mode === "stopwatch" && running) setLaps((p) => [...p, performance.now() - startRef.current]); }
 
-  const shown = mode === "stopwatch" ? elapsed : (remaining ?? countdown * 1000) / 1000;
+  const shown = mode === "stopwatch" ? elapsed : (remaining ?? countdown);
   const text = mode === "stopwatch"
     ? [Math.floor(shown / 60000), Math.floor(shown / 1000) % 60, Math.floor(shown % 1000 / 10)].map((v) => String(v).padStart(2, "0")).join(":")
     : shown.toFixed(1);

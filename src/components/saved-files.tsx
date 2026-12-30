@@ -10,7 +10,7 @@ import {
   stageSavedFile,
   type StoredFileMeta,
 } from "@/lib/local-files";
-import { downloadBlob, fmtSize } from "@/lib/utils";
+import { downloadBlob, fmtSize } from "@/lib/file-download";
 import { toast } from "@/lib/toast";
 
 function fmtDate(iso: string) {

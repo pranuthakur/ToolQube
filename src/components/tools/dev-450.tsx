@@ -164,7 +164,13 @@ export function UrlParserBuilder() {
   const [loaded, setLoaded] = useState<URL | null>(null);
   const operation = useOperation<string>();
   function parse() {
-    const parsed = parseUrlComponents(url);
+    let parsed: URL;
+    try { parsed = parseUrlComponents(url); }
+    catch (error) {
+      setLoaded(null);
+      void operation.run(() => { throw error; });
+      return;
+    }
     setLoaded(parsed);
     setPath(parsed.pathname);
     setHash(parsed.hash.replace(/^#/, ""));
@@ -186,7 +192,7 @@ export function UrlParserBuilder() {
   }
   return <div className="card grid gap-4 p-4 sm:p-6">
     <Field label="URL"><input className="input w-full font-mono" spellCheck={false} maxLength={8192} placeholder="https://example.com/path?x=1"
-      value={url} onChange={(e) => { operation.reset(); setUrl(e.target.value); }} /></Field>
+      value={url} onChange={(e) => { operation.reset(); setLoaded(null); setUrl(e.target.value); }} /></Field>
     <button type="button" className="btn btn-soft justify-self-start px-4 py-2" onClick={parse}>Parse URL</button>
     <ToolError message={operation.error} />
     {loaded && <>

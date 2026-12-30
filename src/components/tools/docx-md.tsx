@@ -6,7 +6,7 @@ import { toast } from "@/lib/toast";
 import { cn, fmtSize, baseName, downloadBlob } from "@/lib/utils";
 import { UploadZone } from "@/components/upload-zone";
 import { SectionLabel, useProcessor } from "./shared";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { parseDocx, htmlToDocx, type DocBlock, type DocRun, type DocPara } from "@/lib/docx";
 import { markdownToHtml, safeUrl } from "@/lib/markdown";
 

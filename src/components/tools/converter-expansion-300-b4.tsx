@@ -5,7 +5,7 @@ import { ResultCard } from "@/components/result-card";
 import { SectionLabel, useProcessor } from "./shared";
 import { csvToMarkdownTable, iniToJson, jsonToIni, markdownTableToCsv, srtToWebVtt, type ConverterArtifact } from "@/lib/converter-mission-300";
 
-type Operation = (input: string) => ConverterArtifact;
+type Operation = (input: string) => ConverterArtifact | Promise<ConverterArtifact>;
 function ConverterMissionPanel({ title, description, initial = "", controls, operation, button }: {
   title: string; description: string; initial?: string; controls?: React.ReactNode; operation: Operation; button: string;
 }) {
@@ -14,7 +14,7 @@ function ConverterMissionPanel({ title, description, initial = "", controls, ope
   const process = () => run(async (setP) => {
     if (!input.trim()) throw new Error("Enter content to convert.");
     setP(20, "Validating bounded input");
-    const converted = operation(input); setPreview(converted.text.slice(0, 20_000));
+    const converted = await operation(input); setPreview(converted.text.slice(0, 20_000));
     setResult({ blob: new Blob([converted.text], { type: converted.mime }), name: converted.filename, meta: converted.meta });
     setP(100, "Conversion complete");
   });

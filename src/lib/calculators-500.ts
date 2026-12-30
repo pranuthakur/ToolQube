@@ -17,7 +17,7 @@ export function loanAffordability(monthlyPayment: number, annualRatePercent: num
   const n = Math.round(years * 12);
   const r = annualRatePercent / 100 / 12;
   // PMT = P * r / (1 - (1+r)^-n)  →  P = PMT * (1-(1+r)^-n) / r
-  const principal = r === 0 ? monthlyPayment * n : monthlyPayment * (1 - Math.pow(1 + r, -n)) / r;
+  const principal = r === 0 ? monthlyPayment * n : monthlyPayment * -Math.expm1(-n * Math.log1p(r)) / r;
   const totalRepayment = monthlyPayment * n;
   return {
     principal: money(principal),
@@ -25,7 +25,7 @@ export function loanAffordability(monthlyPayment: number, annualRatePercent: num
     months: n,
     totalRepayment: money(totalRepayment),
     totalInterest: money(totalRepayment - principal),
-    assumptions: "Standard amortizing loan, monthly payments in advance of interest accrual approximated by the annuity formula. Estimate only — not a lending offer.",
+    assumptions: "Standard amortizing loan, end-of-month payments using the ordinary annuity formula. Estimate only — not a lending offer.",
   };
 }
 
@@ -41,7 +41,7 @@ export function sipCalculator(monthlyContribution: number, years: number, annual
   // Annuity-due: contributions at the start of each month.
   const futureValue = monthlyRate === 0
     ? invested
-    : monthlyContribution * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
+    : monthlyContribution * (Math.expm1(months * Math.log1p(monthlyRate)) / monthlyRate) * (1 + monthlyRate);
   const growth = futureValue - invested;
   return {
     invested: money(invested),
@@ -136,6 +136,9 @@ export function addDurations(entries: string[]): { text: string; totalSeconds: n
     const trimmed = entry.trim();
     if (!trimmed) continue;
     // Accept HH:MM:SS, MM:SS, or plain seconds.
+    if (!/^(?:\d+|\d+:[0-5]?\d|\d+:[0-5]?\d:[0-5]?\d)(?:\.\d+)?$/.test(trimmed)) {
+      throw new Error("Use HH:MM:SS, MM:SS or seconds.");
+    }
     const parts = trimmed.split(":").map(Number);
     if (parts.some((p) => !Number.isFinite(p) || p < 0)) throw new Error("Invalid duration: '" + entry + "'");
     if (parts.length === 3) total += parts[0] * 3600 + parts[1] * 60 + parts[2];
@@ -164,8 +167,10 @@ export function averageCalculator(values: number[], weights?: number[]) {
       wSum += weights[i]; acc += values[i] * weights[i];
     }
     if (wSum === 0) throw new Error("Weights must sum to more than zero.");
+    if (!Number.isFinite(wSum) || !Number.isFinite(acc)) throw new Error("Weighted values exceed the numeric range.");
     weighted = acc / wSum;
   }
+  if (![sum, median, weighted ?? 0].every(v => Number.isFinite(v * 1e10))) throw new Error("Values exceed the supported numeric range.");
   return {
     count: values.length,
     sum: Math.round(sum * 1e10) / 1e10,

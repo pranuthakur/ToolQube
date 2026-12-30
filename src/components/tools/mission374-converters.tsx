@@ -18,7 +18,7 @@ function ConverterPanel({ title, action }: { title: string; action: Action }) {
     if (action === "cmyk") output = convertCmykToRgb(input);
     else if (action === "fraction") output = fractionToDecimal(input, precision);
     else if (action === "roman") output = convertRoman(input, direction);
-    else if (action === "csvSql") output = csvToSqlInsert(input, table, emptyAsNull);
+    else if (action === "csvSql") output = await csvToSqlInsert(input, table, emptyAsNull);
     else output = xmlToYaml(input);
     setPreview(output.text);
     const mime = action === "roman" ? "text/plain;charset=utf-8" : action === "csvSql" ? "text/sql;charset=utf-8" : action === "xmlYaml" ? "text/yaml;charset=utf-8" : "application/json;charset=utf-8";

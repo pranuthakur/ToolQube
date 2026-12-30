@@ -1,9 +1,11 @@
 "use client";
 
+import { useImageProcessor } from "./use-image-processor";
+
 import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
-import { useProcessor, SectionLabel } from "./shared";
+import { Shell } from "./shell";
+import { SectionLabel } from "./shared";
 import { IMG_ALL_ACCEPT } from "@/lib/utils";
 import type { OutFormat } from "./image-utils";
 import {
@@ -256,7 +258,7 @@ export function ImagePaddingTool() {
   };
   // custom preview because output size differs from source
   const preview = usePreview(img, render, [padX, padY, unit, anchor, bg, transparent]);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(img);
 
   const process = () =>
     run(async (setP) => {

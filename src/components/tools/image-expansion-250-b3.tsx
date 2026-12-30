@@ -1,11 +1,13 @@
 "use client";
 
+import { useImageProcessor } from "./use-image-processor";
+
 import { useEffect, useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { IMG_ALL_ACCEPT, baseName } from "@/lib/utils";
-import { Shell } from "./pdf-edit";
-import { SectionLabel, useProcessor } from "./shared";
+import { Shell } from "./shell";
+import { SectionLabel } from "./shared";
 import { previewNode, useImgState } from "./image-adjust";
 import { useSingleImage, loadSource, makeCanvas, pixels, putPixels, SliderField, ColorField } from "./imgfx";
 import { canvasToBlob } from "./image-utils";
@@ -17,7 +19,7 @@ export function ImageWatermarkTilerTool() {
   const { img: base, pick: pickBase } = useSingleImage();
   const { img: watermarkImage, pick: pickWatermark, clear: clearWatermark } = useSingleImage();
   const [mode, setMode] = useState<"text" | "image">("text"), [text, setText] = useState("ToolQube"), [fontSize, setFontSize] = useState(32), [color, setColor] = useState("#ffffff"), [opacity, setOpacity] = useState(28), [rotation, setRotation] = useState(-30), [scale, setScale] = useState(18), [gapX, setGapX] = useState(220), [gapY, setGapY] = useState(150), [stamp, setStamp] = useState<HTMLImageElement | null>(null);
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(base);
   useEffect(() => {
     if (watermarkImage && watermarkImage.w * watermarkImage.h > 5_000_000) {
       clearWatermark(); toast("Watermark images are limited to 5 megapixels.");
@@ -73,7 +75,7 @@ export function ImageWatermarkTilerTool() {
 
 export function ImageTextureAnalyzerTool() {
   const { img, pick } = useImgState(), [threshold, setThreshold] = useState(24), [summary, setSummary] = useState<{ entropy: string; contrast: string; edge: string; samples: number } | null>(null);
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(img);
   const process = () => run(async (setP) => {
     if (!img) return;
     const scale = Math.min(1, 512 / Math.max(img.w, img.h)), width = Math.max(1, Math.round(img.w * scale)), height = Math.max(1, Math.round(img.h * scale));
@@ -100,5 +102,5 @@ export function ImageTextureAnalyzerTool() {
       setResult({ blob: new Blob([`metric,value\r\n${csv}`], { type: "text/csv" }), name: `${baseName(img.name)}-texture-analysis.csv`, meta: `${total.toLocaleString()} raster samples · entropy and edge measures are estimates at the stated sampling scale` }); setP(100);
     } finally { source.src = ""; canvas.width = 0; canvas.height = 0; }
   });
-  return <div className="space-y-5"><Shell upload={<UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={pick} title={img ? "Drop a new image" : "Drop an image here"} subtitle="JPG, PNG or WebP · processed locally" compact={!!img} />} preview={img && <div className="card p-4"><SectionLabel>Selected image · {img.w} × {img.h} px</SectionLabel><img src={img.url} alt="Selected image preview" className="mx-auto max-h-72 max-w-full object-contain" /></div>} options={<div className="card space-y-3 p-4"><label className="block text-sm">Edge threshold<input aria-label="Edge threshold" className="input ml-2 w-24" type="number" min="1" max="255" value={threshold} onChange={(e) => setThreshold(Math.max(1, Math.min(255, Number(e.target.value) || 24)))} /></label><p className="text-xs text-[var(--muted)]">Entropy uses a 256-bin sRGB luminance histogram. Fully transparent pixels count as black. Local contrast is mean absolute neighbor difference. Edge density is the percentage of horizontal/vertical differences at or above the threshold. Sampling is downscaled to a maximum 512-pixel side.</p>{summary && <p className="text-sm">Entropy {summary.entropy} bits/pixel · local contrast {summary.contrast}/255 · edge density {summary.edge}% · {summary.samples.toLocaleString()} samples</p>}</div>} action={{ label: "Analyze image texture", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} /></div>;
+  return <div className="space-y-5"><Shell upload={<UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={pick} title={img ? "Drop a new image" : "Drop an image here"} subtitle="JPG, PNG or WebP · processed locally" compact={!!img} />} preview={img && <div className="card p-4"><SectionLabel>Selected image · {img.w} × {img.h} px</SectionLabel><img src={img.url} alt="Selected image preview" className="mx-auto max-h-72 max-w-full object-contain" /></div>} options={<div className="card space-y-3 p-4"><label className="block text-sm">Edge threshold<input aria-label="Edge threshold" className="input ml-2 w-24" type="number" min="1" max="255" value={threshold} onChange={(e) => setThreshold(Math.max(1, Math.min(255, Number(e.target.value) || 24)))} /></label><p className="text-xs text-[var(--muted)]">Entropy uses a 256-bin sRGB luminance histogram. Fully transparent pixels count as black. Local contrast is mean absolute neighbor difference. Edge density is the percentage of horizontal/vertical differences at or above the threshold. Sampling is downscaled to a maximum 512-pixel side.</p>{result && summary && <p className="text-sm">Entropy {summary.entropy} bits/pixel · local contrast {summary.contrast}/255 · edge density {summary.edge}% · {summary.samples.toLocaleString()} samples</p>}</div>} action={{ label: "Analyze image texture", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} /></div>;
 }

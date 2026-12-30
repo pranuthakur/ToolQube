@@ -51,7 +51,12 @@ export function CssTextShadowGenerator() {
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-soft px-4 py-2" disabled={layers.length >= 8}
           onClick={() => setLayers((p) => [...p, { offsetX: 4, offsetY: 4, blur: 8, color: "#000000" }])}>Add layer</button>
-        <button type="button" className="btn btn-soft px-4 py-2" onClick={() => setLayers([{ offsetX: 2, offsetY: 2, blur: 4, color: "#000000" }])}>Reset</button>
+        <button type="button" className="btn btn-soft px-4 py-2" onClick={() => {
+          setLayers([{ offsetX: 2, offsetY: 2, blur: 4, color: "#000000" }]);
+          setOpacity("0.5");
+          setTextColor("#bc5636");
+          setFontSize("48");
+        }}>Reset</button>
       </div>
     </div>
     <div className="card grid place-items-center overflow-hidden p-8" style={{ background: "var(--elevated)" }}>

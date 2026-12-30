@@ -203,13 +203,16 @@ function gifLzw(indices: Uint8Array) {
     const value = indices[index], key = prefix * 256 + value, known = dictionary.get(key);
     if (known !== undefined) { prefix = known; continue; }
     emit(prefix);
+    // The decoder adds the previous entry after reading this prefix.
+    if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
     if (nextCode < 4096) {
       dictionary.set(key, nextCode++);
-      if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
     } else { emit(clear); reset(); }
     prefix = value;
   }
-  emit(prefix); emit(end);
+  emit(prefix);
+  if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
+  emit(end);
   if (bits) bytes.push(accumulator & 255);
   return bytes;
 }
@@ -241,7 +244,8 @@ async function encodeGif(frames: GifFrame[], duration: number, loop: boolean) {
     for (let p=0, i=0; p<indices.length; p++, i+=4) indices[p] = ((rgba[i] >> 5) << 5) | ((rgba[i+1] >> 5) << 2) | (rgba[i+2] >> 6);
     const compressed = gifLzw(indices), centiseconds = Math.max(2, Math.round(duration / 10));
     output.push(0x21,0xf9,0x04,0x04,...le16(centiseconds),0,0);
-    output.push(0x2c,0,0,0,0,...le16(width),...le16(height),0,8,...blocks(compressed));
+    output.push(0x2c,0,0,0,0,...le16(width),...le16(height),0,8);
+    for (const byte of blocks(compressed)) output.push(byte);
     canvas.width = 0; canvas.height = 0;
   }
   output.push(0x3b);

@@ -5,7 +5,7 @@ import { Link2, Link2Off, RotateCcw } from "lucide-react";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { fmtSize, baseName, IMG_ALL_ACCEPT } from "@/lib/utils";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel } from "./shared";
 
 interface ImgFile {
@@ -151,6 +151,7 @@ export function ImageResizeTool() {
       c.toBlob(resolve, mime, mime === "image/png" ? undefined : quality / 100)
     );
     if (!blob) throw new Error("Could not encode the resized image.");
+    if (blob.type !== mime) throw new Error("The browser encoder cannot create " + mime + ". Choose another format.");
     setResult({
       blob,
       original: img.file,

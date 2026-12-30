@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel } from "./shared";
 import { IMG_ALL_ACCEPT } from "@/lib/utils";
 import { useImgState, previewNode, useCanvasTool } from "./image-adjust";

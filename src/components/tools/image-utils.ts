@@ -101,6 +101,9 @@ export function drawToCanvas(
 
 export function canvasToBlob(c: HTMLCanvasElement, mime: string, quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    c.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not encode the image."))), mime, quality);
+    c.toBlob((blob) => {
+      if (!blob || blob.type !== mime) reject(new Error("The browser encoder cannot create " + mime + ". Choose another format."));
+      else resolve(blob);
+    }, mime, quality);
   });
 }

@@ -8,10 +8,10 @@ import {
 import { Field, Select } from "./expansion-shared";
 
 const money = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
-const num = (v: string) => Number(v);
+const num = (v: string) => v.trim() ? Number(v) : Number.NaN;
 
-function CalcForm({ children, onSubmit, button }: { children: React.ReactNode; onSubmit: () => void; button: string }) {
-  return <form className="card grid gap-4 p-4 sm:grid-cols-2 sm:p-6" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>{children}
+function CalcForm({ children, onSubmit, onChange, button }: { children: React.ReactNode; onSubmit: () => void; onChange: () => void; button: string }) {
+  return <form onChange={onChange} className="card grid gap-4 p-4 sm:grid-cols-2 sm:p-6" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>{children}
     <div className="sm:col-span-2"><button className="btn btn-primary px-5 py-2.5">{button}</button></div></form>;
 }
 
@@ -32,6 +32,7 @@ function useCalc<T>(fn: () => T) {
   const [error, setError] = useState("");
   return {
     result, error,
+    clear() { setResult(null); setError(""); },
     run() {
       try { setResult(fn()); setError(""); }
       catch (e) { setResult(null); setError(e instanceof Error ? e.message : "Invalid input."); }
@@ -46,7 +47,7 @@ export function LoanAffordabilityCalculator() {
   const [years, setYears] = useState("20");
   const calc = useCalc(() => loanAffordability(num(payment), num(rate), num(years)));
   return <div className="grid gap-4">
-    <CalcForm button="Calculate affordability" onSubmit={calc.run}>
+    <CalcForm button="Calculate affordability" onSubmit={calc.run} onChange={calc.clear}>
       <Field label="Monthly payment budget"><input className="input w-full" type="number" min="0" step="any" value={payment} onChange={(e) => setPayment(e.target.value)} /></Field>
       <Field label="Annual interest rate (%)"><input className="input w-full" type="number" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} /></Field>
       <Field label="Loan duration (years)"><input className="input w-full" type="number" min="0" step="any" value={years} onChange={(e) => setYears(e.target.value)} /></Field>
@@ -71,7 +72,7 @@ export function SipCalculator() {
   const [returns, setReturns] = useState("12");
   const calc = useCalc(() => sipCalculator(num(monthly), num(years), num(returns)));
   return <div className="grid gap-4">
-    <CalcForm button="Project SIP" onSubmit={calc.run}>
+    <CalcForm button="Project SIP" onSubmit={calc.run} onChange={calc.clear}>
       <Field label="Monthly investment"><input className="input w-full" type="number" min="0" step="any" value={monthly} onChange={(e) => setMonthly(e.target.value)} /></Field>
       <Field label="Duration (years)"><input className="input w-full" type="number" min="0" step="any" value={years} onChange={(e) => setYears(e.target.value)} /></Field>
       <Field label="Expected annual return (%)"><input className="input w-full" type="number" step="any" value={returns} onChange={(e) => setReturns(e.target.value)} /></Field>
@@ -102,7 +103,7 @@ export function InflationCalculator() {
   const [years, setYears] = useState("10");
   const calc = useCalc(() => inflationCalculator(num(amount), num(rate), num(years)));
   return <div className="grid gap-4">
-    <CalcForm button="Calculate" onSubmit={calc.run}>
+    <CalcForm button="Calculate" onSubmit={calc.run} onChange={calc.clear}>
       <Field label="Amount today"><input className="input w-full" type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       <Field label="Expected annual inflation (%)"><input className="input w-full" type="number" step="any" value={rate} onChange={(e) => setRate(e.target.value)} /></Field>
       <Field label="Years"><input className="input w-full" type="number" min="0" step="any" value={years} onChange={(e) => setYears(e.target.value)} /></Field>
@@ -128,7 +129,7 @@ export function SalaryCalculator() {
   const [deduction, setDeduction] = useState("0");
   const calc = useCalc(() => salaryCalculator(num(annual), { hoursPerWeek: num(hpw), daysPerWeek: num(dpw), deductionPercent: num(deduction) }));
   return <div className="grid gap-4">
-    <CalcForm button="Convert salary" onSubmit={calc.run}>
+    <CalcForm button="Convert salary" onSubmit={calc.run} onChange={calc.clear}>
       <Field label="Annual gross salary"><input className="input w-full" type="number" min="0" step="any" value={annual} onChange={(e) => setAnnual(e.target.value)} /></Field>
       <Field label="Paid hours per week"><input className="input w-full" type="number" min="1" max="168" step="any" value={hpw} onChange={(e) => setHpw(e.target.value)} /></Field>
       <Field label="Working days per week"><input className="input w-full" type="number" min="1" max="7" step="any" value={dpw} onChange={(e) => setDpw(e.target.value)} /></Field>
@@ -165,7 +166,7 @@ export function TimeDurationCalculator() {
     } catch (e) { setResult(""); setError(e instanceof Error ? e.message : "Invalid input."); }
   }
   return <div className="grid gap-4">
-    <CalcForm button="Calculate" onSubmit={run}>
+    <CalcForm button="Calculate" onSubmit={run} onChange={() => { setResult(""); setError(""); }}>
       <Field label="Mode"><select className="input w-full" value={mode} onChange={(e) => setMode(e.target.value)}>
         <option value="difference">Difference between two times</option>
         <option value="sum">Add durations</option>
@@ -192,7 +193,7 @@ export function AverageCalculator() {
     return averageCalculator(list, w);
   });
   return <div className="grid gap-4">
-    <CalcForm button="Calculate statistics" onSubmit={calc.run}>
+    <CalcForm button="Calculate statistics" onSubmit={calc.run} onChange={calc.clear}>
       <Field label="Values (space, comma or newline separated)"><textarea className="input w-full font-mono" rows={4} value={values} onChange={(e) => setValues(e.target.value)} /></Field>
       <div className="grid gap-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={weighted} onChange={(e) => setWeighted(e.target.checked)} /> Weighted mean</label>
@@ -227,7 +228,7 @@ export function CalorieCalculator() {
     return calorieCalculator({ sex, age: num(age), heightCm, weightKg, activity });
   });
   return <div className="grid gap-4">
-    <CalcForm button="Estimate calories" onSubmit={calc.run}>
+    <CalcForm button="Estimate calories" onSubmit={calc.run} onChange={calc.clear}>
       <Field label="Units"><select className="input w-full" value={units} onChange={(e) => setUnits(e.target.value)}>
         <option value="metric">Metric (cm, kg)</option><option value="imperial">Imperial (in, lb)</option>
       </select></Field>

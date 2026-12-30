@@ -5,7 +5,7 @@ import { RotateCcw } from "lucide-react";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { fmtSize, baseName, IMG_ALL_ACCEPT } from "@/lib/utils";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel } from "./shared";
 
 interface ImgFile {
@@ -132,6 +132,7 @@ export function ImageCompressTool() {
       c.toBlob(resolve, outMime, outIsPng ? undefined : quality / 100)
     );
     if (!blob) throw new Error("Could not encode the compressed image.");
+    if (blob.type !== outMime) throw new Error("The browser encoder cannot create " + outMime + ". Choose another format.");
     const delta = blob.size - img.size;
     const pct = img.size ? Math.round((Math.abs(delta) / img.size) * 100) : 0;
     const meta = delta < 0

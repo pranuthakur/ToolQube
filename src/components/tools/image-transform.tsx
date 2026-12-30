@@ -5,7 +5,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { fmtSize, baseName, IMG_ALL_ACCEPT, cn } from "@/lib/utils";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel } from "./shared";
 import {
   type ImgFile, type OutFormat, FORMAT_LABELS, MIME_EXT,
@@ -585,7 +585,9 @@ export function ConvertImgTool() {
     if (!MIME_EXT[mime]) throw new Error("Unsupported output format.");
     setP(30, "Converting image…");
     const el = new Image(); el.src = img.url; await el.decode();
-    const c = drawToCanvas(el, img.w, img.h, mime);
+    const c = drawToCanvas(el, img.w, img.h, mime, (ctx) => {
+      ctx.drawImage(el, 0, 0, img.w, img.h);
+    });
     setP(80, "Encoding image…");
     const blob = await canvasToBlob(c, mime, mime === "image/png" ? undefined : quality / 100);
     const delta = blob.size - img.size;

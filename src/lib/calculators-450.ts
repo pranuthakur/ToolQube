@@ -15,9 +15,10 @@ export function emiCalculator(principal: number, annualRatePercent: number, year
   num(annualRatePercent, "annual interest rate", 0, 100);
   num(years, "loan term in years", 0.01, 100);
   const months = Math.round(years * 12);
+  if (months < 1) throw new Error("Enter a loan term of at least one monthly payment.");
   const monthlyRate = annualRatePercent / 100 / 12;
   const emi = monthlyRate === 0 ? principal / months
-    : principal * monthlyRate * Math.pow(1 + monthlyRate, months) / (Math.pow(1 + monthlyRate, months) - 1);
+    : principal * monthlyRate / -Math.expm1(-months * Math.log1p(monthlyRate));
   const totalPayment = emi * months;
   const totalInterest = totalPayment - principal;
   const schedule: Array<{ month: number; payment: number; principal: number; interest: number; balance: number }> = [];
@@ -50,9 +51,9 @@ export function compoundInterest(principal: number, annualRatePercent: number, y
   let balance = principal;
   for (let i = 0; i < periods; i++) {
     balance = balance * (1 + rate) + contributionPerPeriod;
-    if (!Number.isFinite(balance) || balance > 1e15) throw new Error("The result exceeds the supported numeric range.");
+    if (!Number.isFinite(balance) || Math.abs(balance) > 1e15) throw new Error("The result exceeds the supported numeric range.");
   }
-  const contributed = monthlyContribution * years * 12;
+  const contributed = contributionPerPeriod * periods;
   return {
     finalBalance: balance,
     totalContributed: principal + contributed,
@@ -128,18 +129,23 @@ export function dateDifference(startValue: string, endValue: string, options: { 
   if (options.weekdaysOnly) {
     const cursor = new Date(start);
     const last = new Date(end);
-    for (; cursor <= last; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+    for (; options.inclusive ? cursor <= last : cursor < last; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
       const day = cursor.getUTCDay();
       if (day !== 0 && day !== 6) weekdays++;
     }
-    if (!options.inclusive && end.getTime() === start.getTime()) weekdays = 0;
   }
   // Calendar breakdown using whole months and remaining days.
   let months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth();
   const anchor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 1));
   const lastDay = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 0)).getUTCDate();
   anchor.setUTCDate(Math.min(start.getUTCDate(), lastDay));
-  if (anchor > end) { months--; anchor.setUTCMonth(anchor.getUTCMonth() - 1); }
+  if (anchor > end) {
+    months--;
+    anchor.setUTCDate(1);
+    anchor.setUTCMonth(anchor.getUTCMonth() - 1);
+    const previousLast = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 0));
+    anchor.setUTCDate(Math.min(start.getUTCDate(), previousLast.getUTCDate()));
+  }
   const remainingDays = Math.round((end.getTime() - anchor.getTime()) / DAY_MS) + (options.inclusive ? 1 : 0);
   const years = Math.floor(months / 12);
   return {

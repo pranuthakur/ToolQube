@@ -98,17 +98,17 @@ export function buildVCard(input: VCardInput): string {
   const lines: string[] = ["BEGIN:VCARD", "VERSION:4.0"];
   const add = (key: string, value: string) => { if (value.trim()) lines.push(...foldLine(`${key}:${vcfEscape(value)}`)); };
   add("FN", fullName);
-  add("N", `${vcfEscape(input.lastName)};${vcfEscape(input.firstName)};;;`);
+  lines.push(...foldLine(`N:${vcfEscape(input.lastName)};${vcfEscape(input.firstName)};;;`));
   add("ORG", input.organization);
   add("TITLE", input.title);
   add("TEL", input.phone);
   add("EMAIL", input.email);
-  const adr = [input.street, input.city, input.region, input.postalCode, input.country].filter(Boolean).join(";");
-  if (adr) lines.push(...foldLine(`ADR;TYPE=WORK:;;${adr.replace(/;/g, ";")}`));
+  const adr = [input.street, input.city, input.region, input.postalCode, input.country];
+  if (adr.some(Boolean)) lines.push(...foldLine(`ADR;TYPE=WORK:;;${adr.map(vcfEscape).join(";")}`));
   add("URL", input.website);
   add("NOTE", input.notes);
   lines.push("END:VCARD");
-  return lines.join("\r\n");
+  return lines.join("\r\n") + "\r\n";
 }
 
 export const CHECKSUM_ALGORITHMS = ["SHA-1", "SHA-256", "SHA-384", "SHA-512"] as const;

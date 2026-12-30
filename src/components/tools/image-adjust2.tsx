@@ -1,9 +1,11 @@
 "use client";
 
+import { useImageProcessor } from "./use-image-processor";
+
 import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
-import { useProcessor, SectionLabel } from "./shared";
+import { Shell } from "./shell";
+import { SectionLabel } from "./shared";
 import { IMG_ALL_ACCEPT, baseName } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import type { OutFormat } from "./image-utils";
@@ -173,7 +175,7 @@ export function ImageLutTool() {
 export function ImageHistogramTool() {
   const { img, pick } = useSingleImage();
   const [stats, setStats] = useState<{ mean: number; dark: number; bright: number } | null>(null);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(img);
 
   const process = () =>
     run(async (setP) => {
@@ -242,7 +244,7 @@ export function ImageHistogramTool() {
         <div className="card space-y-2 p-4">
           <SectionLabel>Source</SectionLabel>
           <img src={img.url} alt="Source" className="mx-auto max-h-48 rounded-lg object-contain" />
-          {stats && (
+          {result && stats && (
             <p className="text-center text-xs text-[var(--muted)]">
               Mean luma {stats.mean} · {stats.dark}% shadows · {stats.bright}% highlights
             </p>

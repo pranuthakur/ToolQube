@@ -1,9 +1,11 @@
 "use client";
 
+import { useImageProcessor } from "./use-image-processor";
+
 import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
-import { useProcessor, SectionLabel } from "./shared";
+import { Shell } from "./shell";
+import { SectionLabel } from "./shared";
 import { useImgState, previewNode, useCanvasTool } from "./image-adjust";
 import { IMG_ALL_ACCEPT, baseName } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -79,7 +81,7 @@ export function ImageKernelEditorTool() {
 
 export function ImagePaletteContrastTool() {
   const { img, pick } = useImgState(); const [colors, setColors] = useState(8);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(img);
   const report = () => run(async (setP) => {
     if (!img) return; setP(10, "Sampling image colors…");
     const src = await loadSource(img.url), w = src.naturalWidth, h = src.naturalHeight;

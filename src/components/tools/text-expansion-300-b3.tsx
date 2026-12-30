@@ -7,7 +7,7 @@ import { SectionLabel, useProcessor } from "./shared";
 import type { TextArtifact } from "@/lib/text-mission-300";
 import { analyzeSentenceLength, compareCharacterSets, convertIndentation, convertLineEndings, extractAcronyms, extractMarkdownLinks, jsonToTsv, organizeParagraphs, transformDelimiters, tsvToJson } from "@/lib/text-mission-300";
 
-type Operation = (input: string, second: string) => TextArtifact;
+type Operation = (input: string, second: string) => TextArtifact | Promise<TextArtifact>;
 function TextMissionPanel({ title, description, primaryLabel = "Input text", initial = "", secondLabel, controls, operation }: {
   title: string; description: string; primaryLabel?: string; initial?: string; secondLabel?: string; controls?: React.ReactNode; operation: Operation;
 }) {
@@ -17,7 +17,7 @@ function TextMissionPanel({ title, description, primaryLabel = "Input text", ini
     if (!input && title !== "Text Line Ending Converter") throw new Error("Enter text to process.");
     if (secondLabel && !second) throw new Error("Enter both text inputs.");
     setP(20, "Validating bounded text input…");
-    const output = operation(input, second);
+    const output = await operation(input, second);
     setPreview(output.text.slice(0, 20_000));
     setFullOutput(output.text);
     setResult({ blob: new Blob([output.text], { type: output.mime }), name: output.filename, meta: output.meta });

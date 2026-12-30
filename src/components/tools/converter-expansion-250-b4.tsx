@@ -5,7 +5,7 @@ import { ResultCard } from "@/components/result-card";
 import { csvToXml, decodeHtmlEntities, encodeHtmlEntities, jsonArrayToLines, jsonLinesToArray, jsonToYaml, xmlToCsv } from "@/lib/expansion-converters";
 import { SectionLabel, useProcessor } from "./shared";
 
-type Convert = (input: string) => string;
+type Convert = (input: string) => string | Promise<string>;
 
 function ConverterPanel({ title, label, placeholder, outputName, button, convert, options }: {
   title: string; label: string; placeholder: string; outputName: string; button: string; convert: Convert; options?: React.ReactNode;
@@ -14,7 +14,7 @@ function ConverterPanel({ title, label, placeholder, outputName, button, convert
   const { progress, result, busy, run, reset, setResult } = useProcessor();
   const process = () => run(async (setP) => {
     setP(10, "Validating input…");
-    const converted = convert(input);
+    const converted = await convert(input);
     setOutput(converted);
     setResult({ blob: new Blob([converted], { type: "text/plain;charset=utf-8" }), name: outputName, meta: `${input.length.toLocaleString()} input characters · processed locally` });
     setP(100, "Conversion complete");
