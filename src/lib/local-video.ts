@@ -17,6 +17,20 @@ export async function withLocalVideo<T>(file: File, signal: AbortSignal, process
   } finally { releaseMedia(video, url); }
 }
 
+/** Decode a complete local clip only. Partial container decodes must keep
+ * the media element path rather than silently losing later audio. */
+export async function decodeClipAudio(video: HTMLVideoElement, context: BaseAudioContext, signal: AbortSignal) {
+  if (!video.src.startsWith("blob:")) return;
+  try {
+    const bytes = await (await fetch(video.src, { signal })).arrayBuffer();
+    const buffer = await context.decodeAudioData(bytes);
+    signal.throwIfAborted();
+    if (Math.abs(buffer.duration - video.duration) <= 0.05 && buffer.numberOfChannels <= 2) return buffer;
+  } catch {
+    signal.throwIfAborted();
+  }
+}
+
 export function drawFrame(target: CanvasRenderingContext2D, video: HTMLVideoElement, x: number, y: number, width: number, height: number) {
   if (!target.canvas.width || !target.canvas.height) throw new Error("The output dimensions are invalid.");
   target.drawImage(video, x, y, width, height);

@@ -7,6 +7,7 @@ import { downloadBlob } from "@/lib/utils";
 import { mediaPlayerRef } from "@/lib/local-media";
 import { inspectVideo, withLocalVideo } from "@/lib/local-video";
 import { exportVideoGif, exportVideoSegment, GIF_MAX_SECONDS, probeVideoBlob, supportedVideoMime, VIDEO_EXPORT_MAX_SECONDS, VIDEO_EXPORT_MAX_PIXELS, type VideoTransform } from "@/lib/video-450";
+import { defaultSegmentEnd } from "@/lib/video-segment";
 import { Actions, Field, ToolError, useObjectUrl, useOperation } from "./expansion-shared";
 
 const accept = { "video/mp4": [".mp4", ".m4v"], "video/webm": [".webm"], "video/ogg": [".ogv"] };
@@ -43,13 +44,14 @@ function VideoExportTool({ mode }: { mode: Mode }) {
   const metaOp = useOperation<void>();
   const localUrl = useObjectUrl(file);
   const resultUrl = useObjectUrl(output.result?.blob ?? null);
-  const drag = useRef<{ startX: number; startY: number } | null>(null);
+  const drag = useRef<{ id: number; startX: number; startY: number; previous: Rect | null } | null>(null);
 
   const duration = metadata?.duration ?? 0;
   const mime = typeof MediaRecorder !== "undefined" ? supportedVideoMime() : null;
   const exportSupported = mime !== null && mode !== "gif";
 
   function reset() {
+    drag.current = null;
     output.reset(); metaOp.reset(); setFile(null); setMetadata(null); setStart("0"); setEnd(""); setCrop(null);
     setAspect(null); setResizeW(""); setResizeH(""); setKeepAspect(true); setTransformStateRaw("none");
     setFps("8"); setGifW("320"); setIncludeAudio(true); setProgress("");
@@ -60,7 +62,7 @@ function VideoExportTool({ mode }: { mode: Mode }) {
     void metaOp.run((signal) => withLocalVideo(next, signal, async (video) => {
       const info = inspectVideo(video, next);
       setMetadata({ duration: info.durationSeconds, width: info.width, height: info.height });
-      setEnd(info.durationSeconds.toFixed(3));
+      setEnd(defaultSegmentEnd(info.durationSeconds));
     }));
   }
 
@@ -74,30 +76,35 @@ function VideoExportTool({ mode }: { mode: Mode }) {
 
   /* ---- crop drag handling (normalized 0–1 fractions of the displayed frame) ---- */
   function containerPoint(event: React.PointerEvent) {
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const rect = event.currentTarget.parentElement!.getBoundingClientRect();
     return { x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)), y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)) };
   }
   function onPointerDown(event: React.PointerEvent) {
-    if (mode !== "crop" || !metadata) return;
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    if (!metadata || busy || !event.isPrimary || event.button !== 0) return;
+    try { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); } catch {}
     const p = containerPoint(event);
-    drag.current = { startX: p.x, startY: p.y };
+    drag.current = { id: event.pointerId, startX: p.x, startY: p.y, previous: crop };
+    output.reset();
   }
   function onPointerMove(event: React.PointerEvent) {
-    if (mode !== "crop" || !drag.current || !metadata) return;
+    if (drag.current?.id !== event.pointerId || !metadata) return;
     const p = containerPoint(event);
-    let x = Math.min(drag.current.startX, p.x), y = Math.min(drag.current.startY, p.y);
     let w = Math.abs(p.x - drag.current.startX), h = Math.abs(p.y - drag.current.startY);
     if (aspect !== null && w > 0.001 && h > 0.001) {
-      const frameRatio = metadata.width / metadata.height;
       const pixelRatio = (w * metadata.width) / (h * metadata.height);
-      if (pixelRatio > aspect * frameRatio) w = (h * metadata.height * aspect) / metadata.width;
+      if (pixelRatio > aspect) w = (h * metadata.height * aspect) / metadata.width;
       else h = (w * metadata.width) / (aspect * metadata.height);
     }
-    x = Math.min(x, 1 - w); y = Math.min(y, 1 - h);
+    const x = drag.current.startX - (p.x < drag.current.startX ? w : 0);
+    const y = drag.current.startY - (p.y < drag.current.startY ? h : 0);
     setCrop({ x, y, w, h });
   }
-  function onPointerUp() { drag.current = null; }
+  function finishDrag(event: React.PointerEvent) {
+    if (drag.current?.id !== event.pointerId) return;
+    if (event.type === "pointerup") onPointerMove(event);
+    else setCrop(drag.current.previous);
+    drag.current = null;
+  }
 
   async function process() {
     if (!file) return;
@@ -140,7 +147,7 @@ function VideoExportTool({ mode }: { mode: Mode }) {
         const { blob, mime: outMime, hasAudio } = await exportVideoSegment(video, {
           start: bounds.start, end: bounds.end, transform,
           crop: outCrop ? { x: outCrop.x, y: outCrop.y, w: outCrop.w, h: outCrop.h } : undefined,
-          width, height, includeAudio,
+          width, height, includeAudio, trim: mode === "trim",
           onProgress: (p) => setProgress(p.message + (p.fraction > 0 ? " " + Math.round(p.fraction * 100) + "%" : "")),
         }, signal);
         // Verify the exported file decodes with expected properties.
@@ -168,10 +175,15 @@ function VideoExportTool({ mode }: { mode: Mode }) {
       <ToolError message={metaOp.error || output.error} />
       {file && <p className="break-all font-semibold">{file.name}</p>}
       {localUrl && metadata && <div
-        className="relative w-full touch-none select-none overflow-hidden rounded-xl bg-black"
-        style={{ aspectRatio: metadata.width + " / " + metadata.height, maxHeight: "24rem" }}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
+        className="relative mx-auto w-full select-none overflow-hidden rounded-xl bg-black"
+        style={{ aspectRatio: metadata.width + " / " + metadata.height, maxHeight: "24rem",
+          maxWidth: mode === "crop" ? (24 * metadata.width / metadata.height) + "rem" : undefined }}>
         <video ref={mediaPlayerRef} controls preload="metadata" className="h-full w-full object-contain" src={localUrl} aria-label="Source video" />
+        {/* Native controls consume pointerdown in Firefox. Leave the transport bar
+            exposed and capture the drag across it using the full video bounds. */}
+        {mode === "crop" && <div aria-hidden="true" className="absolute inset-x-0 top-0 cursor-crosshair touch-none"
+          style={{ bottom: "min(3rem, 25%)" }} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
+          onPointerUp={finishDrag} onPointerCancel={finishDrag} onLostPointerCapture={finishDrag} />}
         {mode === "crop" && crop && <div className="pointer-events-none absolute border-2 border-white bg-black/30"
           style={{ left: crop.x * 100 + "%", top: crop.y * 100 + "%", width: crop.w * 100 + "%", height: crop.h * 100 + "%" }} />}
       </div>}

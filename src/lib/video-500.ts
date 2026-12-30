@@ -3,11 +3,12 @@
  *  timeline tools. Codec support is feature-detected; audio preservation is
  *  explicit and disclosed. */
 
-import { createCanvas } from "./local-media";
-import { seekVideo } from "./local-video";
+import { createCanvas, waitForMedia } from "./local-media";
+import { decodeClipAudio, seekVideo } from "./local-video";
+import { alignLoopRestarts } from "./video-loop-mp4";
 import { encodeWavChannels } from "./audio-450";
 import {
-  probeVideoBlob, supportedVideoMime, supportsVideoExport,
+  probeVideoBlob, recordingMime, supportedVideoMime, supportsVideoExport, waitForPlaybackClock,
   VIDEO_EXPORT_MAX_SECONDS, VIDEO_EXPORT_MAX_PIXELS,
 } from "./video-450";
 
@@ -29,6 +30,49 @@ export interface ProcessedExportOptions {
 }
 
 function even(value: number) { return Math.max(2, Math.round(value / 2) * 2); }
+
+// Some unindexed A/V WebMs play normally but never finish a direct seek.
+// Restart only a stalled speed export, before attaching capture tracks.
+async function positionForSpeed(video: HTMLVideoElement, start: number, signal: AbortSignal, progress: ProcessedExportOptions["onProgress"]) {
+  try {
+    await seekVideo(video, start, signal);
+    return;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!video.seeking || video.error || start <= 0 || start > VIDEO_EXPORT_MAX_SECONDS ||
+        typeof video.requestVideoFrameCallback !== "function") throw error;
+  }
+  progress?.(0, "Seek stalled. Reading frames from the start…");
+  video.muted = true;
+  await waitForMedia(video, "loadeddata", signal, () => video.load());
+  signal.throwIfAborted();
+  await new Promise<void>((resolve, reject) => {
+    let frame = 0;
+    const finish = (error?: unknown) => {
+      clearTimeout(timer);
+      video.cancelVideoFrameCallback(frame);
+      video.pause();
+      signal.removeEventListener("abort", abort);
+      video.removeEventListener("error", fail);
+      video.removeEventListener("ended", fail);
+      if (error) reject(error);
+      else resolve();
+    };
+    const abort = () => finish(signal.reason);
+    const fail = () => finish(new Error("The requested start frame could not be reached."));
+    const timer = setTimeout(fail, start * 1000 + 7000);
+    signal.addEventListener("abort", abort, { once: true });
+    video.addEventListener("error", fail);
+    video.addEventListener("ended", fail);
+    const inspect: VideoFrameRequestCallback = (_, { mediaTime }) => {
+      if (mediaTime < start) frame = video.requestVideoFrameCallback(inspect);
+      else if (mediaTime - start > 0.1 || Math.abs(video.currentTime - start) > 0.1) fail();
+      else finish();
+    };
+    frame = video.requestVideoFrameCallback(inspect);
+    video.play().catch(finish);
+  });
+}
 
 export async function exportVideoProcessed(
   video: HTMLVideoElement,
@@ -64,19 +108,53 @@ export async function exportVideoProcessed(
   }
   width = even(width); height = even(height);
 
+  const speed = options.playbackRate !== undefined && options.freezeAt == null;
+  if (speed) await positionForSpeed(video, start, signal, options.onProgress);
+  signal.throwIfAborted();
   const fps = 30;
   const { canvas, context } = createCanvas(width, height);
-  const canvasStream = canvas.captureStream(fps);
+  // For custom WebM cuts the video presentation callback already paces
+  // canvas updates. A separate capture timer can miss those updates.
+  const presentedLoop = loopCount > 1 && mime.startsWith("video/webm") &&
+    typeof video.requestVideoFrameCallback === "function";
+  const canvasStream = presentedLoop ? canvas.captureStream() : canvas.captureStream(fps);
   const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+  let directLoop = false;
   let hasAudio = false;
-  if (options.includeAudio !== false && typeof (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream === "function") {
+  // Firefox can run a silent captured element at 1x even when playbackRate
+  // says otherwise. Only skip capture on an explicit no-audio signal.
+  const silent = speed && (video as HTMLVideoElement & { mozHasAudio?: boolean }).mozHasAudio === false;
+  if (!silent && options.includeAudio !== false && typeof (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream === "function") {
     try {
       const mediaStream = (video as HTMLVideoElement & { captureStream: () => MediaStream }).captureStream();
+      // Native video keeps moving even when JS cannot paint. WebM cuts
+      // before EOF still need the canvas gate to exclude later frames.
+      const fullWebmLoop = loopCount > 1 && end >= duration && mime.startsWith("video/webm");
+      const pairedMp4 = (loopCount > 1 || speed) && mime.startsWith("video/mp4") &&
+        mediaStream.getAudioTracks().length > 0;
+      const sameSize = width === video.videoWidth && height === video.videoHeight;
+      const sourceVideo = sameSize && (fullWebmLoop || pairedMp4) ? mediaStream.getVideoTracks()[0] : undefined;
+      directLoop = loopCount > 1 && !!sourceVideo;
+      if (sourceVideo) tracks.splice(0, tracks.length, sourceVideo);
+      for (const track of mediaStream.getVideoTracks()) if (track !== sourceVideo) track.stop();
       for (const track of mediaStream.getAudioTracks()) { tracks.push(track); hasAudio = true; }
     } catch { hasAudio = false; }
   }
   const stream = new MediaStream(tracks);
-  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_500_000 });
+  let audioClock: AudioContext | undefined;
+  let loopAudio: AudioBufferSourceNode | undefined;
+  let playAudio: ((last: boolean) => void) | undefined;
+  let pauseAudio: (() => void) | undefined;
+  let audioPosition: (() => number) | undefined;
+  let audioFinished: Promise<void> | undefined;
+  const delayedRestarts: number[] = [];
+  // A video-only MP4 codec hint can select Opus with 80 ms of pre-skip
+  // in Chromium. Keep the selected H.264 profile and request AAC-LC for
+  // speed and loop exports when the browser can encode the pair.
+  const aac = mime + ",mp4a.40.2";
+  const mimeType = (speed || loopCount > 1) && hasAudio && mime.startsWith("video/mp4;codecs=avc1.") &&
+    MediaRecorder.isTypeSupported(aac) ? aac : recordingMime(mime, hasAudio);
+  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2_500_000 });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
   const stopped = new Promise<Blob>((resolve, reject) => {
@@ -84,8 +162,13 @@ export async function exportVideoProcessed(
     recorder.onerror = () => reject(new Error("Video encoding failed."));
   });
 
+  const wasLooping = video.loop;
+  const waitForClock = loopCount > 1 && hasAudio && mime.startsWith("video/mp4");
   const cleanup = () => {
-    try { video.pause(); video.playbackRate = 1; } catch { /* noop */ }
+    loopAudio?.stop();
+    loopAudio?.disconnect();
+    stream.getAudioTracks().forEach(track => track.stop());
+    try { video.pause(); video.playbackRate = 1; video.loop = wasLooping; } catch { /* noop */ }
     for (const track of tracks) { try { track.stop(); } catch { /* ended */ } }
     try { canvasStream.getTracks().forEach((t) => t.stop()); } catch { /* noop */ }
   };
@@ -94,18 +177,100 @@ export async function exportVideoProcessed(
 
   try {
     signal.throwIfAborted();
+    // A native MP4 audio track goes quiet if the main thread is busy at
+    // EOF. Schedule complete passes on the audio clock before recording.
+    if (directLoop && waitForClock && mimeType === aac && start === 0 && end === duration && rate === 1 &&
+        typeof OfflineAudioContext !== "undefined" && typeof AudioContext !== "undefined") {
+      const buffer = await decodeClipAudio(video, new OfflineAudioContext(2, 1, 48000), signal);
+      if (buffer) {
+        // Render locally without tying the capture clock to an output device.
+        const clockOptions = { sampleRate: buffer.sampleRate, sinkId: { type: "none" } };
+        audioClock = new AudioContext(clockOptions);
+        await audioClock.resume();
+        signal.throwIfAborted();
+        const destination = audioClock.createMediaStreamDestination();
+        const clock = audioClock;
+        const carrier = clock.createConstantSource();
+        carrier.offset.value = 0;
+        carrier.connect(destination);
+        carrier.start();
+        // Preserve any original gap between the last sample and video EOF.
+        const period = clock.createBuffer(buffer.numberOfChannels, Math.round(duration * buffer.sampleRate), buffer.sampleRate);
+        for (let i = 0; i < buffer.numberOfChannels; i++) period.copyToChannel(buffer.getChannelData(i), i);
+        let offset = 0, started = 0;
+        audioPosition = () => offset + clock.currentTime - started;
+        playAudio = (last) => {
+          loopAudio = clock.createBufferSource();
+          loopAudio.buffer = period;
+          loopAudio.loop = true;
+          loopAudio.connect(destination);
+          started = clock.currentTime;
+          const remaining = Math.max(0, outputDuration - offset);
+          loopAudio.start(started, offset % period.duration, remaining);
+          if (last) {
+            // Drain two AAC-LC packets on the same sample clock, even if
+            // the final media element event arrives late.
+            audioFinished = new Promise<void>(resolve => {
+              carrier.onended = () => {
+                destination.stream.getAudioTracks()[0].stop();
+                resolve();
+              };
+            });
+            carrier.stop(started + remaining + 2 * 1024 / clock.sampleRate);
+          }
+        };
+        pauseAudio = () => {
+          offset += clock.currentTime - started;
+          loopAudio?.stop();
+          loopAudio?.disconnect();
+        };
+        stream.getAudioTracks().forEach(track => stream.removeTrack(track));
+        stream.addTrack(destination.stream.getAudioTracks()[0]);
+      }
+    }
     const freezeAt = options.freezeAt ?? null;
-    await seekVideo(video, freezeAt ?? start, signal);
+    if (!speed) await seekVideo(video, freezeAt ?? start, signal);
+    // A native capture track ends irreversibly at EOF. Keep playback
+    // loopable until the final pass even if a scheduled cut runs late.
+    if (loopCount > 1) video.loop = true;
     video.playbackRate = rate;
     video.muted = false;
     video.volume = 0;
+    const paintOnPresentation = presentedLoop && !directLoop;
+    if (paintOnPresentation) {
+      // Paint the paused start frame and begin capture before playback so
+      // the first emitted frame shows the requested start, not a late
+      // playback frame.
+      paint(context, video);
+      recorder.start(250);
+    }
     await video.play();
-    recorder.start(250);
+    if (waitForClock || paintOnPresentation) await waitForPlaybackClock(video, start, signal);
+    signal.throwIfAborted();
+    playAudio?.(false);
+    if (!paintOnPresentation) recorder.start(250);
     const wallStart = performance.now();
+    let lastTick = wallStart;
     options.onProgress?.(0, "Capturing…");
 
     await new Promise<void>((resolve, reject) => {
+      let pass = 0;
+      let finished = false;
+      let wrapped = false;
+      let boundary: ReturnType<typeof setTimeout> | undefined;
+      let animation = 0;
+      let presentation: number | undefined;
+      const cancelTick = () => {
+        cancelAnimationFrame(animation);
+        if (presentation !== undefined) video.cancelVideoFrameCallback(presentation);
+      };
+      const onSeeking = () => { if (!transitioning) wrapped = true; };
       const teardown = () => {
+        finished = true;
+        clearTimeout(boundary);
+        cancelTick();
+        video.removeEventListener("seeking", onSeeking);
+        video.removeEventListener("pause", onPause);
         clearTimeout(failsafe);
         video.removeEventListener("ended", onEnded);
         video.removeEventListener("error", onError);
@@ -114,29 +279,173 @@ export async function exportVideoProcessed(
       const onAbort = () => { teardown(); reject(signal.reason); };
       signal.addEventListener("abort", onAbort, { once: true });
       // rVFC stops firing once the source ends — listen for ended/error too.
-      const onEnded = () => { teardown(); resolve(); };
+      let transitioning = false;
+      // The frame-driven canvas track stops at the last paint while the
+      // element's audio track runs until the recorder stops. Re-emit the
+      // held frame so both tracks end together.
+      const emitClosingFrame = async () => {
+        context.save();
+        context.globalCompositeOperation = "copy";
+        context.drawImage(canvas, 0, 0);
+        context.restore();
+        await new Promise<void>((done) => {
+          const timer = setTimeout(done, 100);
+          requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); done(); }));
+        });
+      };
+      // rVFC can stall for hundreds of ms after a seek while the media
+      // clock keeps advancing. A paint watchdog keeps the frame-driven
+      // canvas track dense enough that markers cannot drift.
+      let watchdogClock = -1;
+      const paintWatchdog = () => {
+        if (finished) return;
+        animation = requestAnimationFrame(paintWatchdog);
+        if (transitioning) return;
+        const t = video.currentTime;
+        if (t !== watchdogClock) {
+          watchdogClock = t;
+          try { paint(context, video); } catch { /* the step loop reports capture errors */ }
+        }
+      };
+      if (paintOnPresentation) animation = requestAnimationFrame(paintWatchdog);
+      if (loopCount > 1) video.addEventListener("seeking", onSeeking);
+      const onEnded = () => {
+        if (transitioning) return;
+        if (pass + 1 < loopCount) return; // The loop tick also runs at EOF.
+        void (async () => {
+          if (paintOnPresentation) await emitClosingFrame();
+          if (!finished) { teardown(); resolve(); }
+        })();
+      };
       const onError = () => { teardown(); reject(new Error("Playback failed during export.")); };
+      // This is a detached export source. Chromium can deliver a late pause
+      // after the seek has finished and the recorder has already resumed.
+      // Continue from the same position once per pass, never during a cut.
+      let recoveredPass = -1;
+      const onPause = () => {
+        if (!pass || transitioning || finished || signal.aborted || !video.paused || video.ended ||
+            recorder.state !== "recording") return;
+        if (video.error || recoveredPass === pass) { onError(); return; }
+        recoveredPass = pass;
+        void video.play().catch(() => {
+          if (!finished && !transitioning && pass === recoveredPass) onError();
+        });
+      };
+      if (directLoop && waitForClock) video.addEventListener("pause", onPause);
       video.addEventListener("ended", onEnded, { once: true });
       video.addEventListener("error", onError, { once: true });
       // Failsafe: never let a stalled capture hang forever.
       const failsafe = setTimeout(() => { teardown(); reject(new Error("Video capture timed out.")); }, (effectiveOutput + 15) * 1000);
-      const step = () => {
+      const step = async (_now?: number, frame?: VideoFrameCallbackMetadata) => {
+        if (finished) return;
         if (signal.aborted) { onAbort(); return; }
         try {
-          const wallElapsed = (performance.now() - wallStart) / 1000;
+          const now = performance.now();
+          const wallElapsed = (now - wallStart) / 1000;
+          const late = now - lastTick > 2 * 1000 / fps;
+          lastTick = now;
           const mediaElapsed = video.currentTime - start;
-          // Capture is realtime: finish on wall clock (loop seeks reset
-          // currentTime, so mediaElapsed alone can never reach mediaTotal).
+          if (loopCount > 1) {
+            // A captured frame may already be queued. Stop within the
+            // last frame and check the boundary independently of paint.
+            // After a delayed wrap the last frame may already be presented
+            // while currentTime still trails it. Do not hold it twice.
+            const elapsed = frame && audioPosition && audioPosition() >= (pass + 1) * segmentLen
+              ? Math.max(mediaElapsed, frame.mediaTime - start) : mediaElapsed;
+            const remaining = segmentLen - Math.min(1 / fps, segmentLen / 2) - elapsed;
+            // Native WebM can already contain the next pass while currentTime
+            // still reports EOF. Let the element signal its automatic seek
+            // before touching playback, even when the boundary timer is late.
+            const nativeWrap = directLoop && mime.startsWith("video/webm") &&
+              start === 0 && end >= duration && pass + 1 < loopCount;
+            if (nativeWrap && remaining <= 0 && !wrapped && !video.ended) {
+              animation = requestAnimationFrame(step);
+              return;
+            }
+            // After a stall currentTime can still describe the previous
+            // frame even though the presented image is beyond the cut.
+            if (video.ended || wrapped || remaining <= 0 || (frame && frame.mediaTime >= end)) {
+              transitioning = true;
+              clearTimeout(boundary);
+              boundary = undefined;
+              // A native loop can already be recording the next pass when
+              // a delayed boundary callback runs. Seeking again replays it.
+              const alreadyRestarted = wrapped && directLoop && start === 0 &&
+                end >= duration && (nativeWrap || video.currentTime < end);
+              wrapped = false;
+              try {
+                if (pass + 1 === loopCount) {
+                  if (audioFinished) {
+                    stream.getVideoTracks()[0].stop();
+                    await audioFinished;
+                    teardown(); resolve(); return;
+                  }
+                  // At natural EOF the final video frame is already queued.
+                  // Stop its track at the usual cut, but let the native audio
+                  // finish before onEnded finalizes the MP4. Never drain past
+                  // a user-selected end or wait on a track that already ended.
+                  if (!loopAudio && directLoop && waitForClock && end >= duration && !video.ended &&
+                      stream.getAudioTracks().some((track) => track.readyState === "live")) {
+                    stream.getVideoTracks()[0].stop();
+                    return;
+                  }
+                  if (paintOnPresentation) {
+                    await emitClosingFrame();
+                    if (finished || signal.aborted) return;
+                  }
+                  teardown(); resolve(); return;
+                }
+                if (audioPosition && late && audioPosition() > (pass + 1) * segmentLen) {
+                  delayedRestarts.push((pass + 1) * segmentLen);
+                }
+                pass++;
+                if ((recorder.state as string) === "inactive") { teardown(); reject(new Error("Video capture ended.")); return; }
+                recorder.pause();
+                video.pause();
+                pauseAudio?.();
+                video.loop = pass + 1 < loopCount;
+                if (video.seeking) await waitForMedia(video, "seeked", signal, () => {});
+                if (!alreadyRestarted) await seekVideo(video, start, signal);
+                if (finished) return;
+                if (!directLoop && !paintOnPresentation) paint(context, video);
+                await video.play();
+                if (paintOnPresentation) {
+                  // Resume capture before the clock wait so the first frame
+                  // of the new pass still shows the requested restart
+                  // position instead of a late playback frame.
+                  if (finished) return;
+                  if ((recorder.state as string) === "inactive") { teardown(); reject(new Error("Video capture ended.")); return; }
+                  recorder.resume();
+                  paint(context, video);
+                }
+                if (waitForClock || paintOnPresentation) await waitForPlaybackClock(video, start, signal);
+                if (finished) return;
+                if ((recorder.state as string) === "inactive") { teardown(); reject(new Error("Video capture ended.")); return; }
+                playAudio?.(pass + 1 === loopCount);
+                if (!paintOnPresentation) recorder.resume();
+              } finally {
+                transitioning = false;
+              }
+            } else {
+              // A boundary timer may check the clock, but must never submit
+              // an unverified frame on the presentation-driven path.
+              if (!directLoop && (!paintOnPresentation || frame)) paint(context, video);
+              if (boundary === undefined) {
+                boundary = setTimeout(() => {
+                  boundary = undefined;
+                  cancelTick();
+                  void step();
+                }, remaining * 1000);
+              }
+            }
+            options.onProgress?.(Math.min(1, (pass * segmentLen + video.currentTime - start) / mediaTotal), "Capturing…");
+            if (paintOnPresentation || (audioPosition && typeof video.requestVideoFrameCallback === "function")) presentation = video.requestVideoFrameCallback(step);
+            else animation = requestAnimationFrame(step);
+            return;
+          }
           const done = wallElapsed >= effectiveOutput - 0.05 || video.ended
             || (!options.wallClockSeconds && mediaElapsed >= mediaTotal - 0.02);
           if (done) { teardown(); resolve(); return; }
-          if (loopCount > 1 && !options.wallClockSeconds) {
-            const pass = Math.floor(mediaElapsed / segmentLen);
-            const local = mediaElapsed - pass * segmentLen;
-            if (pass + 1 < loopCount && local >= segmentLen - 0.05) {
-              void seekVideo(video, start, signal).catch(() => {});
-            }
-          }
           paint(context, video);
           options.onProgress?.(Math.min(0.99, wallElapsed / effectiveOutput), "Capturing…");
           // rVFC stalls once the source video ends; wall-clock captures use rAF.
@@ -149,12 +458,13 @@ export async function exportVideoProcessed(
     });
     signal.throwIfAborted();
     if (recorder.state !== "inactive") recorder.stop();
-    const blob = await stopped;
+    const blob = await alignLoopRestarts(await stopped, delayedRestarts, fps);
     if (!blob.size) throw new Error("The encoder produced an empty file.");
     return { blob, mime: blob.type || mime, hasAudio, duration: options.wallClockSeconds ?? outputDuration };
   } finally {
     signal.removeEventListener("abort", abort);
     cleanup();
+    await audioClock?.close();
   }
 }
 
@@ -207,9 +517,12 @@ export async function extractVideoAudio(video: HTMLVideoElement, signal: AbortSi
     const Offline = window.OfflineAudioContext;
     const probe = new Offline(1, 1, 44100);
     const decoded = await probe.decodeAudioData(bytes);
-    const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i).slice());
+    // Recorder packets and delayed animation ticks can extend beyond the
+    // requested end. Bound the PCM itself, without padding short captures.
+    const frames = Math.min(decoded.length, Math.round((stop - start) * decoded.sampleRate));
+    const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i).slice(0, frames));
     const wav = encodeWavChannels(channels.slice(0, 2), decoded.sampleRate);
-    return { blob: wav, duration: decoded.duration, hasAudio: true };
+    return { blob: wav, duration: frames / decoded.sampleRate, hasAudio: true };
   } finally {
     signal.removeEventListener("abort", abort);
     cleanup();
@@ -281,16 +594,30 @@ export function painterSaturation(saturation: number): FramePainter {
 }
 
 export function painterBlur(radiusPx: number, region?: { x: number; y: number; w: number; h: number }): FramePainter {
+  const pad = Math.ceil(3 * radiusPx);
+  let padded: ReturnType<typeof createCanvas> | undefined;
   return (context, video) => {
     const W = context.canvas.width, H = context.canvas.height;
-    clearAndDraw(video, context);
     if (!region) {
+      // Extend the outer pixels across the filter footprint. Transparent
+      // samples outside the frame otherwise expose sharp edges underneath.
+      const width = W + 2 * pad, height = H + 2 * pad;
+      if (!padded || padded.canvas.width !== width || padded.canvas.height !== height) {
+        padded = createCanvas(width, height);
+      }
+      const { canvas, context: buffer } = padded;
+      buffer.drawImage(video, pad, pad, W, H);
+      buffer.drawImage(canvas, pad, pad, 1, H, 0, pad, pad, H);
+      buffer.drawImage(canvas, pad + W - 1, pad, 1, H, pad + W, pad, pad, H);
+      buffer.drawImage(canvas, 0, pad, width, 1, 0, 0, width, pad);
+      buffer.drawImage(canvas, 0, pad + H - 1, width, 1, 0, pad + H, width, pad);
       context.save();
       context.filter = "blur(" + radiusPx + "px)";
-      context.drawImage(video, 0, 0, W, H);
+      context.drawImage(canvas, -pad, -pad);
       context.restore();
       return;
     }
+    clearAndDraw(video, context);
     const sx = region.x * video.videoWidth, sy = region.y * video.videoHeight;
     const sw = region.w * video.videoWidth, sh = region.h * video.videoHeight;
     const dx = region.x * W, dy = region.y * H, dw = region.w * W, dh = region.h * H;

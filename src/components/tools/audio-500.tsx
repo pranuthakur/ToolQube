@@ -134,6 +134,10 @@ export function AudioSplitter() {
 export function AudioChannelExtractor() {
   const { file, buffer, decode, output, outputUrl, load, reset } = useDecodedAudio();
   const [channel, setChannel] = useState("0");
+  // Clamp to the loaded file's channel count: a stereo "right" selection must
+  // not leak into a subsequently loaded mono file (the select only offers
+  // valid options, so the displayed value and the processed index must agree).
+  const channelIndex = buffer ? Math.min(Number(channel), buffer.numberOfChannels - 1) : 0;
   return <div className="grid gap-4">
     <UploadZone accept={accept} autoSavePdf={false} multiple={false} onFiles={load} title="Drop an audio file here"
       subtitle="Mono and stereo files up to 16 MiB and 90 seconds." />
@@ -141,15 +145,15 @@ export function AudioChannelExtractor() {
       event.preventDefault();
       if (!buffer) return;
       void output.run(() => {
-        const channels = extractChannel(channelsOf(buffer), Number(channel));
-        const label = Number(channel) === 0 ? "left" : "right";
+        const channels = extractChannel(channelsOf(buffer), channelIndex);
+        const label = channelIndex === 0 ? "left" : "right";
         return { blob: encodeWavChannels(channels, buffer.sampleRate), name: "audio-" + label + "-channel.wav" };
       });
     }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
       {buffer && <>
         <p className="text-sm tabular-nums">{buffer.duration.toFixed(3)} s · {buffer.numberOfChannels === 1 ? "Mono (single channel)" : "Stereo — 2 channels"}</p>
-        <Select label="Channel" value={channel} choices={buffer.numberOfChannels === 1 ? ["0"] : ["0", "1"]}
+        <Select label="Channel" value={String(channelIndex)} choices={buffer.numberOfChannels === 1 ? ["0"] : ["0", "1"]}
           change={(v) => { output.reset(); setChannel(v); }} />
         {buffer.numberOfChannels === 2 && <p className="text-sm text-[var(--desc)]">Channel 0 is left, channel 1 is right. The export is a mono WAV containing only the selected channel.</p>}
       </>}

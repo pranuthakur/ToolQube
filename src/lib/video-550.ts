@@ -1,5 +1,5 @@
 ﻿import { createCanvas, releaseMedia, waitForMedia } from "./local-media";
-import { seekVideo, withLocalVideo } from "./local-video";
+import { decodeClipAudio, seekVideo, withLocalVideo } from "./local-video";
 import { VIDEO_EXPORT_MAX_PIXELS, VIDEO_EXPORT_MAX_SECONDS } from "./video-450";
 
 export const MAX_VIDEO_CLIPS = 6;
@@ -202,10 +202,14 @@ async function recordTimeline(slices: VideoSlice[], settings: RecordOptions, mim
   const { canvas, context } = createCanvas(width, height);
   const first = slices[0];
   const distinct = new Set(slices.map((slice) => slice.video));
+  const buffers = new Map<HTMLVideoElement, AudioBuffer>();
+  let playingAudio: AudioBufferSourceNode | undefined;
   let canvasStream: MediaStream | undefined;
   let recorder: MediaRecorder | undefined;
   let failure: Error | undefined;
   function cleanup() {
+    playingAudio?.stop();
+    playingAudio?.disconnect();
     for (const video of distinct) video.pause();
     if (recorder && recorder.state !== "inactive") {
       try { recorder.stop(); } catch { /* The encoder may already be stopping. */ }
@@ -218,6 +222,17 @@ async function recordTimeline(slices: VideoSlice[], settings: RecordOptions, mim
     if (audio) {
       audio.gain.gain.value = 1;
       for (const video of distinct) {
+        // WebM merges can introduce discontinuities when each element's
+        // playback clock is resampled into the live recording graph.
+        if (distinct.size > 1 && mime.startsWith("video/webm") &&
+            slices.every(s => s.start === 0 && s.end === s.video.duration)) {
+          const buffer = await decodeClipAudio(video, audio.context, signal);
+          if (buffer) {
+            buffers.set(video, buffer);
+            video.muted = true;
+            continue;
+          }
+        }
         if (!sources.has(video)) {
           audio.context.createMediaElementSource(video).connect(audio.gain);
           sources.add(video);
@@ -252,6 +267,13 @@ async function recordTimeline(slices: VideoSlice[], settings: RecordOptions, mim
       }
       await playing;
       signal.throwIfAborted();
+      const buffer = buffers.get(slice.video);
+      if (audio && buffer) {
+        playingAudio = audio.context.createBufferSource();
+        playingAudio.buffer = buffer;
+        playingAudio.connect(audio.gain);
+        playingAudio.start(0, slice.start, slice.end - slice.start);
+      }
       await paintPlayback(slice, signal, () => {
         if (failure) throw failure;
         const time = Math.min(duration, elapsed + Math.max(0, slice.video.currentTime - slice.start));
@@ -263,6 +285,9 @@ async function recordTimeline(slices: VideoSlice[], settings: RecordOptions, mim
         settings.progress?.(time / duration);
       });
       slice.video.pause();
+      playingAudio?.stop();
+      playingAudio?.disconnect();
+      playingAudio = undefined;
       elapsed += slice.end - slice.start;
     }
     if (recorder.state !== "inactive") recorder.stop();

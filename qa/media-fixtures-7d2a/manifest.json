@@ -1,0 +1,59 @@
+{
+  "generated": [
+    {
+      "name": "segment-3977733.webm",
+      "bytes": 83576,
+      "sha256": "9623671945adddc2f3ee308b2153050593613b3c22283af7156f0e5d175e29d4",
+      "mime": "video/webm;codecs=vp9,opus",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "requestedDurationSeconds": 3.977733,
+      "hasAudio": true
+    },
+    {
+      "name": "segment-3999999.webm",
+      "bytes": 102455,
+      "sha256": "ffbe4598472ffb8d627a4c41a27f91f7f4cf035931e253bbe2d48d897c5f382a",
+      "mime": "video/webm;codecs=vp9,opus",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "requestedDurationSeconds": 3.999999,
+      "hasAudio": true
+    },
+    {
+      "name": "segment-3999994.webm",
+      "bytes": 102976,
+      "sha256": "df89ac8a322e792cc6dd3b6bfc579c50905322ca56db666f8a02baca0260fd23",
+      "mime": "video/webm;codecs=vp9,opus",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "requestedDurationSeconds": 3.999994,
+      "hasAudio": true
+    },
+    {
+      "name": "segment-4000000.webm",
+      "bytes": 104166,
+      "sha256": "32f2528a8dabd13cdfd21da830d472b47421563126ebd6135c0ee41cace2dbbf",
+      "mime": "video/webm;codecs=vp9,opus",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "requestedDurationSeconds": 4,
+      "hasAudio": true
+    },
+    {
+      "name": "segment-0500000.webm",
+      "bytes": 11510,
+      "sha256": "d4af5f85b75c718e31f8517729bde9b69155fcf2fd1cbd7e7328743897573eb7",
+      "mime": "video/webm;codecs=vp9,opus",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "requestedDurationSeconds": 0.5,
+      "hasAudio": true
+    }
+  ]
+}

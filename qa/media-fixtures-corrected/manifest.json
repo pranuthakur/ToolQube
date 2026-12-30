@@ -1,0 +1,114 @@
+{
+  "generated": [
+    {
+      "name": "landscape-corrected.webm",
+      "bytes": 99831,
+      "sha256": "0eb6f935ac4dc725569ce637f46628840243f39f4e0af99763d1f1b961543a71",
+      "mime": "video/webm;codecs=vp9,opus",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "durationSeconds": 4,
+      "hasAudio": true
+    },
+    {
+      "name": "portrait-corrected.webm",
+      "bytes": 66870,
+      "sha256": "969dc05dfab34d644f725710c9a096ebe31ad31f739918c02d3fc943ab0ca43d",
+      "mime": "video/webm;codecs=vp9,opus",
+      "width": 180,
+      "height": 320,
+      "fps": 15,
+      "durationSeconds": 3,
+      "hasAudio": true
+    },
+    {
+      "name": "portrait-silent-corrected.webm",
+      "bytes": 18189,
+      "sha256": "2c160d8c2f0c51301ce0592bd4799008a30249fe49eba0971e036a64457430e2",
+      "mime": "video/webm;codecs=vp9",
+      "width": 180,
+      "height": 320,
+      "fps": 15,
+      "durationSeconds": 3,
+      "hasAudio": false
+    },
+    {
+      "name": "square-corrected.webm",
+      "bytes": 77434,
+      "sha256": "73dd135f93670912d760f8d318f4fd8a47f8f5e18adfdba7d0e431563de3e49e",
+      "mime": "video/webm;codecs=vp9,opus",
+      "width": 160,
+      "height": 160,
+      "fps": 30,
+      "durationSeconds": 3,
+      "hasAudio": true
+    },
+    {
+      "name": "square-silent-corrected.webm",
+      "bytes": 28684,
+      "sha256": "26dd67181bfd430aa8ead5ab00b74450167b88b41b70f53977e3dc5071cf9b8e",
+      "mime": "video/webm;codecs=vp9",
+      "width": 160,
+      "height": 160,
+      "fps": 30,
+      "durationSeconds": 3,
+      "hasAudio": false
+    },
+    {
+      "name": "blackmix-corrected.webm",
+      "bytes": 73266,
+      "sha256": "fe789bdac116ac1e3a17666321f1e726b9b5d1551d10e4064e8316bd016f58b7",
+      "mime": "video/webm;codecs=vp9,opus",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "durationSeconds": 4,
+      "hasAudio": true
+    },
+    {
+      "name": "blackmix-silent-corrected.webm",
+      "bytes": 9367,
+      "sha256": "e4916f87d8e3c5c638efa90ea0137e65bf42e578031824ef36e4de2f4c212960",
+      "mime": "video/webm;codecs=vp9",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "durationSeconds": 4,
+      "hasAudio": false
+    },
+    {
+      "name": "silent-landscape-corrected.webm",
+      "bytes": 40257,
+      "sha256": "8757c7ffb0d9d42c8b9025ea226493a067f506d92cfe931212444702633d487e",
+      "mime": "video/webm;codecs=vp9",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "durationSeconds": 4,
+      "hasAudio": false
+    },
+    {
+      "name": "silent-landscape-3s-corrected.webm",
+      "bytes": 36287,
+      "sha256": "89dc7c6c560f1a2c7e89b9a15aff217936964cc22fa7fc6e58b210673304a1cd",
+      "mime": "video/webm;codecs=vp9",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "durationSeconds": 3,
+      "hasAudio": false
+    },
+    {
+      "name": "landscape-corrected.mp4",
+      "bytes": 92182,
+      "sha256": "3c4c10e170b73ddfb2e450ad16ea18731ec0653a59110f45b037ca2f0f33bdd0",
+      "mime": "video/mp4;codecs=avc1.420015,opus",
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "durationSeconds": 4,
+      "hasAudio": true
+    }
+  ]
+}

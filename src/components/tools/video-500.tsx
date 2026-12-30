@@ -15,6 +15,7 @@ import {
   type Align9, type AspectPreset, type FramePainter, type WatermarkPosition,
 } from "@/lib/video-500";
 import { encodeWavChannels } from "@/lib/audio-450";
+import { defaultSegmentEnd } from "@/lib/video-segment";
 import { Actions, Field, Output, Select, ToolError, useObjectUrl, useOperation } from "./expansion-shared";
 
 const accept = { "video/mp4": [".mp4", ".m4v"], "video/webm": [".webm"], "video/ogg": [".ogv"] };
@@ -82,7 +83,7 @@ function VideoFxTool({ mode }: { mode: Mode }) {
     void metaOp.run((signal) => withLocalVideo(next, signal, async (video) => {
       const info = inspectVideo(video, next);
       setMeta({ duration: info.durationSeconds, width: info.width, height: info.height });
-      setEnd(info.durationSeconds.toFixed(3));
+      setEnd(defaultSegmentEnd(info.durationSeconds));
     }));
   }
 

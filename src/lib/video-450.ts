@@ -24,6 +24,38 @@ export function supportedVideoMime(): string | null {
   return candidates.find((mime) => MediaRecorder.isTypeSupported(mime)) ?? null;
 }
 
+// A video-only WebM codec list rejects an audio track at recorder.start().
+export function recordingMime(mime: string, hasAudio: boolean) {
+  if (!hasAudio || !mime.startsWith("video/webm;codecs=")) return mime;
+  const withOpus = mime + ",opus";
+  return MediaRecorder.isTypeSupported(withOpus) ? withOpus : "video/webm";
+}
+
+// play() may resolve while the media clock is still stationary. Recording
+// the native track then encodes copies of the first frame during startup.
+export function waitForPlaybackClock(video: HTMLVideoElement, start: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    let frame = 0;
+    const finish = (error?: unknown) => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      if (error) reject(error);
+      else resolve();
+    };
+    const abort = () => finish(signal.reason);
+    const timer = setTimeout(() => finish(new Error("Video playback did not advance.")), 7000);
+    signal.addEventListener("abort", abort, { once: true });
+    const check = () => {
+      if (video.error || video.ended) finish(new Error("Playback ended before capture started."));
+      else if (video.currentTime > start) finish();
+      else frame = requestAnimationFrame(check);
+    };
+    check();
+  });
+}
+
 export function supportsVideoExport(): boolean {
   return supportedVideoMime() !== null &&
     typeof HTMLCanvasElement !== "undefined" &&
@@ -64,9 +96,9 @@ function drawTransformed(context: CanvasRenderingContext2D, video: HTMLVideoElem
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.clearRect(0, 0, W, H);
   const t = opts.transform;
-  if (t === "rot90") { context.translate(H, 0); context.rotate(Math.PI / 2); context.drawImage(video, sx, sy, sw, sh, 0, 0, H, W); }
+  if (t === "rot90") { context.translate(W, 0); context.rotate(Math.PI / 2); context.drawImage(video, sx, sy, sw, sh, 0, 0, H, W); }
   else if (t === "rot180") { context.translate(W, H); context.rotate(Math.PI); context.drawImage(video, sx, sy, sw, sh, 0, 0, W, H); }
-  else if (t === "rot270") { context.translate(0, W); context.rotate(-Math.PI / 2); context.drawImage(video, sx, sy, sw, sh, 0, 0, H, W); }
+  else if (t === "rot270") { context.translate(0, H); context.rotate(-Math.PI / 2); context.drawImage(video, sx, sy, sw, sh, 0, 0, H, W); }
   else if (t === "flipH") { context.translate(W, 0); context.scale(-1, 1); context.drawImage(video, sx, sy, sw, sh, 0, 0, W, H); }
   else if (t === "flipV") { context.translate(0, H); context.scale(1, -1); context.drawImage(video, sx, sy, sw, sh, 0, 0, W, H); }
   else context.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
@@ -74,6 +106,7 @@ function drawTransformed(context: CanvasRenderingContext2D, video: HTMLVideoElem
 }
 
 export interface SegmentOptions {
+  trim?: boolean;
   start: number;
   end: number;
   transform?: VideoTransform;
@@ -104,18 +137,31 @@ export async function exportVideoSegment(video: HTMLVideoElement, options: Segme
   const dims = outputDimensions(Math.round(effectiveW), Math.round(effectiveH), transform, options.width, options.height);
   const fps = options.fps && Number.isFinite(options.fps) ? Math.min(30, Math.max(1, options.fps)) : 24;
 
+  if (options.trim) await seekVideo(video, start, signal);
   const { canvas, context } = createCanvas(dims.width, dims.height);
   const canvasStream = canvas.captureStream(fps);
   const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
   let hasAudio = false;
+  let direct = false;
   try {
     if (options.includeAudio && typeof (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream === "function") {
       const mediaStream = (video as HTMLVideoElement & { captureStream: () => MediaStream }).captureStream();
+      // Unmodified trims can record both tracks on the same clock. A canvas
+      // copy can miss the tail when presentation callbacks are sparse.
+      const original = mediaStream.getVideoTracks()[0];
+      if (options.trim && original && !crop && transform === "none" &&
+          dims.width === video.videoWidth && dims.height === video.videoHeight) {
+        tracks.splice(0, tracks.length, original);
+        direct = true;
+      } else if (options.trim) original?.stop();
       for (const track of mediaStream.getAudioTracks()) { tracks.push(track); hasAudio = true; }
     }
   } catch { hasAudio = false; }
   const stream = new MediaStream(tracks);
-  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_500_000 });
+  const aac = mime + ",mp4a.40.2";
+  const mimeType = options.trim && hasAudio && mime.startsWith("video/mp4;codecs=avc1.") &&
+    MediaRecorder.isTypeSupported(aac) ? aac : recordingMime(mime, hasAudio);
+  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2_500_000 });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
   const stopped = new Promise<Blob>((resolve, reject) => {
@@ -136,36 +182,58 @@ export async function exportVideoSegment(video: HTMLVideoElement, options: Segme
 
   try {
     signal.throwIfAborted();
-    await seekVideo(video, start, signal);
+    if (!options.trim) await seekVideo(video, start, signal);
     video.muted = false;
     video.volume = 0;
     await video.play();
+    if (options.trim && hasAudio && mime.startsWith("video/mp4")) await waitForPlaybackClock(video, start, signal);
+    signal.throwIfAborted();
     recorder.start(250);
     options.onProgress?.({ fraction: 0, message: "Capturing " + (end - start).toFixed(1) + " s in realtime…" });
 
     await new Promise<void>((resolve, reject) => {
-      const finish = () => resolve();
-      const fail = () => reject(new Error("Playback failed during export."));
-      const onAbort = () => reject(signal.reason);
+      let finished = false;
+      let boundary: ReturnType<typeof setTimeout> | undefined;
+      const settle = (error?: unknown) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(boundary);
+        video.removeEventListener("ended", finish);
+        video.removeEventListener("error", fail);
+        signal.removeEventListener("abort", onAbort);
+        if (error) reject(error); else resolve();
+      };
+      const finish = () => settle();
+      const fail = () => settle(new Error("Playback failed during export."));
+      const onAbort = () => settle(signal.reason);
       signal.addEventListener("abort", onAbort, { once: true });
       video.addEventListener("ended", finish, { once: true });
       video.addEventListener("error", fail, { once: true });
+      // A native track can already have queued the next frame when the UI
+      // clock reports the end. Stop on the last frame inside the interval.
+      const cutoff = end - (direct ? Math.min(1 / fps, (end - start) / 2) : .001);
+      if (options.trim) {
+        const checkEnd = () => {
+          const remaining = cutoff - video.currentTime;
+          if (remaining <= 0 || video.ended) finish();
+          else boundary = setTimeout(checkEnd, remaining * 1000);
+        };
+        checkEnd();
+      }
       const step = () => {
-        if (signal.aborted) { signal.removeEventListener("abort", onAbort); reject(signal.reason); return; }
+        if (finished) return;
+        if (signal.aborted) { onAbort(); return; }
         try {
-          if (video.currentTime >= end - 0.001 || video.ended) {
-            video.removeEventListener("ended", finish);
-            video.removeEventListener("error", fail);
-            signal.removeEventListener("abort", onAbort);
-            resolve();
+          if (video.currentTime >= cutoff || video.ended) {
+            finish();
             return;
           }
-          drawTransformed(context, video, { crop, transform, width: dims.width, height: dims.height });
+          if (!direct) drawTransformed(context, video, { crop, transform, width: dims.width, height: dims.height });
           options.onProgress?.({ fraction: Math.min(0.99, (video.currentTime - start) / (end - start)), message: "Capturing…" });
           const rvfc = (video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
-          if (typeof rvfc === "function") rvfc.call(video, step);
+          if (!options.trim && typeof rvfc === "function") rvfc.call(video, step);
           else requestAnimationFrame(step);
-        } catch (error) { reject(error instanceof Error ? error : new Error("Frame capture failed.")); }
+        } catch (error) { settle(error instanceof Error ? error : new Error("Frame capture failed.")); }
       };
       step();
     });
@@ -205,19 +273,19 @@ export interface GifFrame {
 
 const GIF_PALETTE_SIZE = 256;
 
-/** Map an 8-bit RGB triplet to a 3-3-2 quantized palette index (0–251). */
+/** Map an 8-bit RGB triplet to a 3-3-2 quantized palette index (0–255). */
 export function gifPaletteIndex(r: number, g: number, b: number): number {
   const r3 = r >> 5, g3 = g >> 5, b2 = b >> 6;
-  return r3 * 42 + g3 * 6 + b2;
+  return (r3 << 5) | (g3 << 2) | b2;
 }
 
-function expand3(v: number) { return (v << 3) | (v >> 2); }
+function expand3(v: number) { return (v << 5) | (v << 2) | (v >> 1); }
 function expand2(v: number) { return (v << 6) | (v << 4) | (v << 2) | v; }
 
 export function gifColorTable(): number[] {
   const table = new Array<number>(GIF_PALETTE_SIZE * 3).fill(0);
-  for (let i = 0; i < 252; i++) {
-    const b2 = i % 6, g3 = Math.floor(i / 6) % 7, r3 = Math.floor(i / 42);
+  for (let i = 0; i < GIF_PALETTE_SIZE; i++) {
+    const b2 = i & 3, g3 = (i >> 2) & 7, r3 = i >> 5;
     table[i * 3] = expand3(r3);
     table[i * 3 + 1] = expand3(g3);
     table[i * 3 + 2] = expand2(b2);
@@ -241,19 +309,24 @@ function lzwEncode(indices: Uint8Array): Uint8Array {
     while (bitCount >= 8) { out.push(bitBuffer & 0xff); bitBuffer >>= 8; bitCount -= 8; }
   };
   const reset = () => { dict = new Map(); next = eoi + 1; codeSize = minCodeSize + 1; };
+  // The decoder adds the previous phrase only after reading this code.
+  // This also applies to the last phrase immediately before EOI.
+  const emitPhrase = () => {
+    pushCode(prev, codeSize);
+    if (next === (1 << codeSize) && codeSize < 12) codeSize++;
+  };
   pushCode(clear, codeSize);
   for (const pixel of indices) {
     if (prev === -1) { prev = pixel; continue; }
     const key = prev * 256 + pixel;
     const found = dict.get(key);
     if (found !== undefined) { prev = found; continue; }
-    pushCode(prev, codeSize);
+    emitPhrase();
     dict.set(key, next++);
-    if (next === (1 << codeSize) && codeSize < 12) codeSize++;
     if (next >= 4095) { pushCode(clear, codeSize); reset(); }
     prev = pixel;
   }
-  if (prev !== -1) pushCode(prev, codeSize);
+  if (prev !== -1) emitPhrase();
   pushCode(eoi, codeSize);
   if (bitCount > 0) out.push(bitBuffer & 0xff);
   return new Uint8Array(out);
