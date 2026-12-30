@@ -392,6 +392,8 @@ const XlsxFreezePaneEditorTool = dynamic(() => import("./office-mission350").the
 const PptxSlideLayoutInspectorTool = dynamic(() => import("./office-mission350").then(m => m.PptxSlideLayoutInspectorTool), { loading });
 const PptxAlternativeTextInspectorTool = dynamic(() => import("./office-mission350").then(m => m.PptxAlternativeTextInspectorTool), { loading });
 const COMPONENTS: Record<string, React.ComponentType> = {
+  "protect-pdf": dynamic(() => import("./pdf-password").then(m => m.ProtectPdf), { loading }),
+  "unlock-pdf": dynamic(() => import("./pdf-password").then(m => m.UnlockPdf), { loading, ssr: false }),
   "percentage-calculator": dynamic(() => import("./calculator-expansion").then((m) => m.PercentageCalculator), { loading, ssr: false }),
   "scientific-calculator": dynamic(() => import("./calculator-expansion").then((m) => m.ScientificCalculator), { loading, ssr: false }),
   "age-calculator": dynamic(() => import("./calculator-expansion").then((m) => m.AgeCalculator), { loading, ssr: false }),

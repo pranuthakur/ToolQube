@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ensurePdfWorker, pdfjsLib } from "@/lib/pdf";
+
+type PdfjsLib = typeof import("pdfjs-dist");
 
 const MAX_PAGES = 80;
 
@@ -24,8 +25,8 @@ export function usePdfThumbs(data: ArrayBuffer | null, scale = 0.35) {
     }
     const my = ++gen.current;
     let cancelled = false;
-    let loadingTask: ReturnType<typeof pdfjsLib.getDocument> | null = null;
-    let pdf: Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]> | null = null;
+    let loadingTask: ReturnType<PdfjsLib["getDocument"]> | null = null;
+    let pdf: Awaited<ReturnType<PdfjsLib["getDocument"]>["promise"]> | null = null;
     let destroyed = false;
     const destroyPdf = async () => {
       if (destroyed) return;
@@ -41,6 +42,7 @@ export function usePdfThumbs(data: ArrayBuffer | null, scale = 0.35) {
 
     (async () => {
       try {
+        const { ensurePdfWorker, pdfjsLib } = await import("@/lib/pdf-view");
         ensurePdfWorker();
         loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(data.slice(0)) });
         pdf = await loadingTask.promise;

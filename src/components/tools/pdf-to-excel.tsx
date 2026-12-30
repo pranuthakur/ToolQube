@@ -6,7 +6,7 @@ import { pdfToExcelSheets, buildXlsx } from "@/lib/pdf-excel";
 import { toast } from "@/lib/toast";
 import { fmtSize, baseName, PDF_ACCEPT } from "@/lib/utils";
 import { useProcessor, type PdfFile } from "./shared";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 
 export function PdfToExcelTool() {
   const [file, setFile] = useState<PdfFile | null>(null);

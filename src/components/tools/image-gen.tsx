@@ -1,14 +1,16 @@
 "use client";
 
+import { useImageProcessor } from "./use-image-processor";
+
 import { useEffect, useRef, useState } from "react";
-import JSZip from "jszip";
+import { loadJSZip } from "@/lib/lazy-deps";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
-import { useProcessor, SectionLabel } from "./shared";
+import { Shell } from "./shell";
+import { SectionLabel } from "./shared";
 import { IMG_ALL_ACCEPT, baseName } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import type { OutFormat } from "./image-utils";
-import { loadImageFile, type ImgFile } from "./image-utils";
+import { canvasToBlob, loadImageFile, type ImgFile } from "./image-utils";
 import {
   useSingleImage, loadSource, makeCanvas, pixels, putPixels,
   encodeImg, SliderField, FormatSelect, ColorField, hexToRgb, rgbToHsl, hslToRgb, clamp255,
@@ -36,7 +38,7 @@ export function ContactSheetTool() {
   const [bg, setBg] = useState("#efe6d8");
   const [labels, setLabels] = useState(true);
   const [cols, setCols] = useState(4);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(files);
   useRevokeOnLeave(files);
 
   const addFiles = async (fs: File[]) => {
@@ -163,7 +165,7 @@ export function ContactSheetTool() {
 export function ImageIcoTool() {
   const { img, pick } = useSingleImage();
   const [sizes, setSizes] = useState<number[]>([16, 32, 48]);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(img);
   const allSizes = [16, 24, 32, 48, 64, 128, 256];
 
   const toggle = (s: number) =>
@@ -246,7 +248,7 @@ export function ImageIcoTool() {
 export function ImageChannelSplitTool() {
   const { img, pick } = useSingleImage();
   const [includeAlpha, setIncludeAlpha] = useState(true);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(img);
 
   const process = () =>
     run(async (setP) => {
@@ -268,6 +270,7 @@ export function ImageChannelSplitTool() {
         { name: "blue", idx: 2, color: [0, 80, 255] },
       ];
       if (includeAlpha && hasAlpha) channels.push({ name: "alpha", idx: 3, color: [160, 160, 160] });
+      const { default: JSZip } = await loadJSZip();
       const zip = new JSZip();
       const base = baseName(img.name);
       for (let ci = 0; ci < channels.length; ci++) {
@@ -517,7 +520,7 @@ export function ImagePrintSheetTool() {
   const [cutMarks, setCutMarks] = useState(true);
   const [bg, setBg] = useState("#ffffff");
   const [format, setFormat] = useState<OutFormat>("png");
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(img);
 
   const process = () =>
     run(async (setP) => {
@@ -590,7 +593,7 @@ export function ImageBatchConvertTool() {
   const [files, setFiles] = useState<ImgFile[]>([]);
   const [format, setFormat] = useState<OutFormat>("webp");
   const [quality, setQuality] = useState(85);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(files);
   useRevokeOnLeave(files);
 
   const addFiles = async (fs: File[]) => {
@@ -600,6 +603,7 @@ export function ImageBatchConvertTool() {
       if (im) imgs.push(im);
     }
     if (!imgs.length) { toast("No readable JPG/PNG/WebP images found."); return; }
+    if (imgs.length < fs.length) toast("Skipped unreadable images or files beyond the batch limit.");
     setFiles((old) => [...old, ...imgs].slice(0, 30));
     setResult(null);
   };
@@ -607,6 +611,7 @@ export function ImageBatchConvertTool() {
   const process = () =>
     run(async (setP) => {
       if (!files.length) return;
+      const { default: JSZip } = await loadJSZip();
       const zip = new JSZip();
       let done = 0;
       for (const f of files) {
@@ -620,10 +625,12 @@ export function ImageBatchConvertTool() {
         }
         ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
         const mime = format === "jpeg" ? "image/jpeg" : `image/${format}`;
-        const blob = await new Promise<Blob>((res, rej) =>
-          canvas.toBlob((b) => (b ? res(b) : rej(new Error("encode failed"))), mime, format === "jpeg" ? quality / 100 : undefined)
-        );
-        zip.file(`${baseName(f.name)}.${format === "jpeg" ? "jpg" : format}`, blob);
+        const blob = await canvasToBlob(canvas, mime, format === "jpeg" ? quality / 100 : undefined);
+        const stem = baseName(f.name), ext = format === "jpeg" ? "jpg" : format;
+        let name = stem + "." + ext;
+        for (let index = 2; zip.file(name); index++) name = stem + "-" + index + "." + ext;
+        zip.file(name, blob);
+        canvas.width = canvas.height = 0;
         done++;
       }
       setP(93, "Packaging ZIP…");

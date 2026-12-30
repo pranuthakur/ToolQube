@@ -1,11 +1,13 @@
 "use client";
 
+import { useImageProcessor } from "./use-image-processor";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import JSZip from "jszip";
+import { loadJSZip } from "@/lib/lazy-deps";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
-import { Shell } from "./pdf-edit";
-import { useProcessor, SectionLabel } from "./shared";
+import { Shell } from "./shell";
+import { SectionLabel } from "./shared";
 import { useImgState, previewNode, useCanvasTool } from "./image-adjust";
 import { IMG_ALL_ACCEPT, baseName } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -81,11 +83,37 @@ function renderEffect(effect: Effect, amount: number, extra: string, source: HTM
   const ctx = canvas.getContext("2d", { willReadFrequently: true }); if (!ctx) throw new Error("Canvas is not available in this browser.");
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   if (effect === "motion") {
-    const w = canvas.width, h = canvas.height, scratch = makeCanvas(w, h), sctx = scratch.getContext("2d")!;
-    sctx.drawImage(canvas, 0, 0); ctx.clearRect(0, 0, w, h); ctx.globalCompositeOperation = "source-over";
-    const rad = (amount * Math.PI) / 180, distance = Math.max(1, +extra || 12), samples = Math.max(3, Math.min(25, Math.ceil(distance * 1.5)));
-    for (let i = 0; i < samples; i++) { const t = i / (samples - 1) - 0.5; ctx.globalAlpha = 1 / samples; ctx.drawImage(scratch, Math.cos(rad) * distance * t, Math.sin(rad) * distance * t); }
-    ctx.globalAlpha = 1; return;
+    const w = canvas.width, h = canvas.height;
+    const sourcePixels = pixels(canvas).data, output = ctx.createImageData(w, h);
+    const rad = amount * Math.PI / 180, distance = Math.max(1, +extra || 12);
+    const count = Math.max(3, Math.min(25, Math.ceil(distance * 1.5)));
+    const offsets = Array.from({ length: count }, (_, i) => {
+      const t = (i / (count - 1) - 0.5) * distance;
+      return [Math.round(Math.cos(rad) * t), Math.round(Math.sin(rad) * t)];
+    });
+    // Average premultiplied samples. Repeated source-over draws lose opacity
+    // even when every sample is the same opaque color.
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let red = 0, green = 0, blue = 0, alpha = 0;
+      for (const [dx, dy] of offsets) {
+        const sx = Math.min(w - 1, Math.max(0, x + dx));
+        const sy = Math.min(h - 1, Math.max(0, y + dy));
+        const pos = (sy * w + sx) * 4, a = sourcePixels[pos + 3];
+        red += sourcePixels[pos] * a;
+        green += sourcePixels[pos + 1] * a;
+        blue += sourcePixels[pos + 2] * a;
+        alpha += a;
+      }
+      const pos = (y * w + x) * 4;
+      if (alpha) {
+        output.data[pos] = red / alpha;
+        output.data[pos + 1] = green / alpha;
+        output.data[pos + 2] = blue / alpha;
+        output.data[pos + 3] = alpha / count;
+      }
+    }
+    ctx.putImageData(output, 0, 0);
+    return;
   }
   const image = pixels(canvas), d = image.data;
   if (effect === "selective") {
@@ -141,12 +169,13 @@ export const ImageMotionBlurTool = () => <ImageEffect effect="motion" />;
 function ZipCanvasTool({ mode }: { mode: "mipmap" | "nine-slice" }) {
   const { img, pick } = useImgState();
   const [slicePct, setSlicePct] = useState(20);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(img);
   const [previews, setPreviews] = useState<string[]>([]);
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
   const process = () => run(async (setP) => {
     if (!img) return;
     const src = await loadSource(img.url); safePixelLimit(src.naturalWidth, src.naturalHeight);
+    const { default: JSZip } = await loadJSZip();
     const zip = new JSZip(), made: { name: string; blob: Blob }[] = [];
     if (mode === "mipmap") {
       let w = src.naturalWidth, h = src.naturalHeight, level = 0;
@@ -214,11 +243,11 @@ export function ImageAlphaMaskApplicatorTool() {
     } catch (e) { toast(e instanceof Error ? e.message : "Could not apply the alpha mask."); }
     finally { setBusy(false); }
   };
-  return <div className="space-y-5">{!original.img ? <UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={(files) => { setResult(null); void original.pick(files); }} title="Choose the base image" subtitle="Its colors are kept; transparency is replaced by the mask" /> : <p className="text-sm">Base: <strong>{original.img.name}</strong> · {original.img.w}×{original.img.h}</p>}{!mask.img ? <UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={(files) => { setResult(null); void mask.pick(files); }} title="Choose a mask image" subtitle="White reveals, black hides, and gray partially reveals" /> : <p className="text-sm">Mask: <strong>{mask.img.name}</strong> · scaled to fit base image</p>}{original.img && mask.img && <div className="card p-4"><SectionLabel>Masked preview · white reveals</SectionLabel><canvas ref={previewRef} className="mx-auto max-h-80 max-w-full object-contain" aria-label="Alpha mask preview" /></div>}{url && result && <ResultCard blob={result} filename={`${baseName(original.img?.name ?? "image")}_masked.png`} meta="PNG · source dimensions · mask processed locally" />}{original.img && mask.img && <button className="btn btn-primary px-6 py-3" disabled={busy} onClick={() => void process()}>{busy ? "Applying mask…" : "Apply alpha mask"}</button>}</div>;
+  return <div className="space-y-5">{!original.img ? <UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={(files) => { setResult(null); void original.pick(files); }} title="Choose the base image" subtitle="Its colors are kept; transparency is replaced by the mask" /> : <p className="text-sm">Base: <strong>{original.img.name}</strong> · {original.img.w}×{original.img.h}</p>}{!mask.img ? <UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={(files) => { setResult(null); void mask.pick(files); }} title="Choose a mask image" subtitle="White reveals, black hides, and gray partially reveals" /> : <p className="text-sm">Mask: <strong>{mask.img.name}</strong> · scaled to fit base image</p>}{original.img && mask.img && <div className="card p-4"><SectionLabel>Masked preview · white reveals</SectionLabel><canvas ref={previewRef} className="mx-auto max-h-80 max-w-full object-contain" aria-label="Alpha mask preview" /></div>}{url && result && <ResultCard blob={result} filename={`${baseName(original.img?.name ?? "image")}_masked.png`} onReset={() => { original.clear(); mask.clear(); setResult(null); }} meta="PNG · source dimensions · mask processed locally" />}{original.img && mask.img && <button className="btn btn-primary px-6 py-3" disabled={busy} onClick={() => void process()}>{busy ? "Applying mask…" : "Apply alpha mask"}</button>}</div>;
 }
 
 export function ImageTrimTransparentTool() {
-  const { img, pick } = useImgState();
+  const { img, pick, clear } = useSingleImage();
   const [threshold, setThreshold] = useState(1), [result, setResult] = useState<{ blob: Blob; name: string; w: number; h: number } | null>(null), [busy, setBusy] = useState(false);
   const resultUrl = useBlobUrl(result?.blob ?? null);
   const process = async () => {
@@ -237,7 +266,7 @@ export function ImageTrimTransparentTool() {
     finally { setBusy(false); }
   };
   if (!img) return <UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={pick} title="Drop a transparent image here" subtitle="Automatically trims fully transparent margins" />;
-  return <div className="space-y-5"><div className="card grid gap-4 p-4 sm:grid-cols-2"><div><SectionLabel>Before</SectionLabel><img src={img.url} alt="Original transparent image" className="mx-auto max-h-72 max-w-full object-contain" /></div><div><SectionLabel>After</SectionLabel>{resultUrl ? <img src={resultUrl} alt="Trimmed image preview" className="mx-auto max-h-72 max-w-full object-contain" /> : <p className="grid min-h-40 place-items-center text-sm text-[var(--muted)]">Trim transparent margins to preview.</p>}</div></div><label className="block max-w-sm text-sm">Alpha cutoff · {threshold}<input className="mt-2 w-full accent-[var(--primary)]" aria-label="Alpha cutoff" type="range" min={1} max={64} value={threshold} onChange={(e) => setThreshold(+e.target.value)} /></label><button className="btn btn-primary px-6 py-3" disabled={busy} onClick={() => void process()}>{busy ? "Trimming…" : "Trim transparent margins"}</button>{result && <ResultCard blob={result.blob} filename={result.name} meta={`${result.w}×${result.h} px · transparent margins removed`} />}</div>;
+  return <div className="space-y-5"><div className="card grid gap-4 p-4 sm:grid-cols-2"><div><SectionLabel>Before</SectionLabel><img src={img.url} alt="Original transparent image" className="mx-auto max-h-72 max-w-full object-contain" /></div><div><SectionLabel>After</SectionLabel>{resultUrl ? <img src={resultUrl} alt="Trimmed image preview" className="mx-auto max-h-72 max-w-full object-contain" /> : <p className="grid min-h-40 place-items-center text-sm text-[var(--muted)]">Trim transparent margins to preview.</p>}</div></div><label className="block max-w-sm text-sm">Alpha cutoff · {threshold}<input className="mt-2 w-full accent-[var(--primary)]" aria-label="Alpha cutoff" type="range" min={1} max={64} value={threshold} onChange={(e) => setThreshold(+e.target.value)} /></label><button className="btn btn-primary px-6 py-3" disabled={busy} onClick={() => void process()}>{busy ? "Trimming…" : "Trim transparent margins"}</button>{result && <ResultCard blob={result.blob} filename={result.name} onReset={() => { clear(); setResult(null); }} meta={`${result.w}×${result.h} px · transparent margins removed`} />}</div>;
 }
 
 export function SvgToPngTool() {
@@ -274,5 +303,5 @@ export function SvgToPngTool() {
     } catch (e) { toast(e instanceof Error ? e.message : "Could not convert this SVG."); }
     finally { setBusy(false); }
   };
-  return <div className="space-y-5">{!source ? <UploadZone accept={{ "image/svg+xml": [".svg"] }} multiple={false} onFiles={choose} title="Drop an SVG file here" subtitle="Local SVG sanitizer · scripts and external links are removed" /> : <><div className="card grid gap-4 p-4 sm:grid-cols-2"><div><SectionLabel>Sanitized SVG preview</SectionLabel><img src={source.url} alt="Sanitized SVG preview" className="mx-auto max-h-80 max-w-full object-contain" /></div><div><SectionLabel>Output PNG</SectionLabel>{resultUrl ? <img src={resultUrl} alt="Converted PNG preview" className="mx-auto max-h-80 max-w-full object-contain" /> : <p className="grid min-h-40 place-items-center text-sm text-[var(--muted)]">Convert to preview the PNG.</p>}</div></div><p className="text-sm">{source.file.name} · {source.width}×{source.height} px · scripts, embedded documents and non-local references removed.</p><button className="btn btn-primary px-6 py-3" disabled={busy} onClick={() => void convert()}>{busy ? "Converting…" : "Convert to PNG"}</button>{result && <ResultCard blob={result} filename={`${baseName(source.file.name)}.png`} meta={`${source.width}×${source.height} px · sanitized SVG rasterized locally`} />}</>}</div>;
+  return <div className="space-y-5">{!source ? <UploadZone accept={{ "image/svg+xml": [".svg"] }} multiple={false} onFiles={choose} title="Drop an SVG file here" subtitle="Local SVG sanitizer · scripts and external links are removed" /> : <><div className="card grid gap-4 p-4 sm:grid-cols-2"><div><SectionLabel>Sanitized SVG preview</SectionLabel><img src={source.url} alt="Sanitized SVG preview" className="mx-auto max-h-80 max-w-full object-contain" /></div><div><SectionLabel>Output PNG</SectionLabel>{resultUrl ? <img src={resultUrl} alt="Converted PNG preview" className="mx-auto max-h-80 max-w-full object-contain" /> : <p className="grid min-h-40 place-items-center text-sm text-[var(--muted)]">Convert to preview the PNG.</p>}</div></div><p className="text-sm">{source.file.name} · {source.width}×{source.height} px · scripts, embedded documents and non-local references removed.</p><button className="btn btn-primary px-6 py-3" disabled={busy} onClick={() => void convert()}>{busy ? "Converting…" : "Convert to PNG"}</button>{result && <ResultCard blob={result} filename={`${baseName(source.file.name)}.png`} onReset={() => { setSource(null); setResult(null); }} meta={`${source.width}×${source.height} px · sanitized SVG rasterized locally`} />}</>}</div>;
 }

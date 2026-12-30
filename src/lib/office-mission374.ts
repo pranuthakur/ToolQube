@@ -1,4 +1,4 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { loadCheckedOfficeZip, readOfficeXml } from "@/lib/office-secure";
 
 type OfficeResult = { blob: Blob; name: string; meta: string; preview?: string };

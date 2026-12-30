@@ -1,4 +1,5 @@
-import * as XLSX from "xlsx";
+import type * as XLSX from "xlsx";
+import { loadXLSX } from "./lazy-deps";
 import { loadCheckedOfficeZip } from "@/lib/office-secure";
 import type { OfficeReadOptions } from "@/lib/office-zip";
 import type { OfficeOutput } from "@/lib/office-expansion";
@@ -10,6 +11,7 @@ const MAX_CELLS = 1_000_000;
 export type Workbook = XLSX.WorkBook;
 
 export async function readSafeXlsx(input: ArrayBuffer, options?: OfficeReadOptions & { previewRows?: number }): Promise<Workbook> {
+  const XLSX = await loadXLSX();
   const { zip } = await loadCheckedOfficeZip(input, options);
   if (!zip.file("xl/workbook.xml")) throw new Error("This package does not contain an XLSX workbook.");
   if (zip.file("xl/vbaProject.bin") || zip.file("xl/macrosheets/sheet1.xml")) throw new Error("Macro-enabled or macro-sheet workbooks are not supported. Macros are never run.");
@@ -27,8 +29,10 @@ export async function readSafeXlsx(input: ArrayBuffer, options?: OfficeReadOptio
   return workbook;
 }
 
-function xlsxBlob(workbook: Workbook, filename: string, meta: string): OfficeOutput {
-  const output = XLSX.write(workbook, { type: "array", bookType: "xlsx", cellStyles: true }) as ArrayBuffer;
+type XlsxModule = typeof import("xlsx");
+
+function xlsxBlob(workbook: Workbook, filename: string, xlsx: XlsxModule, meta: string): OfficeOutput {
+  const output = xlsx.write(workbook, { type: "array", bookType: "xlsx", cellStyles: true }) as ArrayBuffer;
   if (output.byteLength > MAX_OUTPUT_BYTES) throw new Error("Generated workbook exceeds the 150 MB output limit.");
   const bytes = new Uint8Array(output.byteLength); bytes.set(new Uint8Array(output));
   return { blob: new Blob([bytes], { type: XLSX_MIME }), name: filename, meta };
@@ -88,7 +92,8 @@ function renameFormulaSheetReferences(formula: string, oldSheet: string, newShee
   return output;
 }
 
-export function renameWorksheet(workbook: Workbook, oldSheet: string, newSheetValue: string, fileName: string): OfficeOutput {
+export async function renameWorksheet(workbook: Workbook, oldSheet: string, newSheetValue: string, fileName: string): Promise<OfficeOutput> {
+  const XLSX = await loadXLSX();
   const newSheet = newSheetValue.trim();
   if (!workbook.SheetNames.includes(oldSheet)) throw new Error("Choose an existing worksheet.");
   if (!newSheet || newSheet.length > 31 || /[\[\]:*?\/\\\u0000-\u001f]/.test(newSheet) || /^'|'$/.test(newSheet)) throw new Error("Worksheet names must be 1–31 characters and cannot contain [ ] : * ? / \\ or begin/end with an apostrophe.");
@@ -112,7 +117,7 @@ export function renameWorksheet(workbook: Workbook, oldSheet: string, newSheetVa
   const sheet = workbook.Sheets[oldSheet];
   delete workbook.Sheets[oldSheet]; workbook.Sheets[newSheet] = sheet;
   workbook.SheetNames[workbook.SheetNames.indexOf(oldSheet)] = newSheet;
-  return xlsxBlob(workbook, `${fileName.replace(/\.xlsx$/i, "")}-renamed.xlsx`, `Renamed “${oldSheet}” to “${newSheet}” · updated ${formulasUpdated} supported formula/name reference(s). Formulas are stored, not evaluated. INDIRECT, external workbook and structured references are rejected if present in formula text.`);
+  return xlsxBlob(workbook, `${fileName.replace(/\.xlsx$/i, "")}-renamed.xlsx`, XLSX, `Renamed “${oldSheet}” to “${newSheet}” · updated ${formulasUpdated} supported formula/name reference(s). Formulas are stored, not evaluated. INDIRECT, external workbook and structured references are rejected if present in formula text.`);
 }
 
 function cellIsMeaningful(cell: any) {
@@ -123,15 +128,15 @@ function cellIsMeaningful(cell: any) {
 
 type CleanupPreview = { rows: number; columns: number; emptyRows: number; emptyColumns: number; formulaCount: number; mode: "compact-empty-ranges" | "trailing-only"; area: number };
 
-function inspectCleanup(workbook: Workbook, sheetName: string): { worksheet: any; range: XLSX.Range; preview: CleanupPreview; rowEmpty: boolean[]; colEmpty: boolean[] } {
+function inspectCleanup(workbook: Workbook, sheetName: string, xlsx: XlsxModule): { worksheet: any; range: XLSX.Range; preview: CleanupPreview; rowEmpty: boolean[]; colEmpty: boolean[] } {
   const worksheet = workbook.Sheets[sheetName];
   if (!worksheet) throw new Error("Choose an existing worksheet.");
   if (!worksheet["!ref"]) return { worksheet, range: { s: { r: 0, c: 0 }, e: { r: -1, c: -1 } }, rowEmpty: [], colEmpty: [], preview: { rows: 0, columns: 0, emptyRows: 0, emptyColumns: 0, formulaCount: 0, mode: "compact-empty-ranges", area: 0 } };
-  const range = XLSX.utils.decode_range(worksheet["!ref"] as string), rows = range.e.r - range.s.r + 1, columns = range.e.c - range.s.c + 1, area = rows * columns;
+  const range = xlsx.utils.decode_range(worksheet["!ref"] as string), rows = range.e.r - range.s.r + 1, columns = range.e.c - range.s.c + 1, area = rows * columns;
   if (area > MAX_CELLS) throw new Error("The selected worksheet is limited to 1,000,000 cells for blank-range analysis.");
   const rowEmpty = Array.from({ length: rows }, () => true), colEmpty = Array.from({ length: columns }, () => true);
   for (let r = range.s.r; r <= range.e.r; r++) for (let c = range.s.c; c <= range.e.c; c++) {
-    const cell = worksheet[XLSX.utils.encode_cell({ r, c })];
+    const cell = worksheet[xlsx.utils.encode_cell({ r, c })];
     if (cellIsMeaningful(cell)) { rowEmpty[r - range.s.r] = false; colEmpty[c - range.s.c] = false; }
   }
   for (const merge of (worksheet["!merges"] ?? []) as XLSX.Range[]) {
@@ -153,10 +158,10 @@ function trailingCount(items: boolean[]) { let count = 0; for (let index = items
 
 export async function previewXlsxCleanup(input: ArrayBuffer, sheetName: string): Promise<CleanupPreview> {
   const workbook = await readSafeXlsx(input);
-  return inspectCleanup(workbook, sheetName).preview;
+  return inspectCleanup(workbook, sheetName, await loadXLSX()).preview;
 }
 
-function compactBlankRanges(worksheet: any, range: XLSX.Range, rowEmpty: boolean[], colEmpty: boolean[]) {
+function compactBlankRanges(worksheet: any, range: XLSX.Range, rowEmpty: boolean[], colEmpty: boolean[], xlsx: XlsxModule) {
   const rowMap = new Map<number, number>(), colMap = new Map<number, number>();
   let next = range.s.r;
   for (let r = range.s.r; r <= range.e.r; r++) if (!rowEmpty[r - range.s.r]) rowMap.set(r, next++);
@@ -166,9 +171,9 @@ function compactBlankRanges(worksheet: any, range: XLSX.Range, rowEmpty: boolean
   for (const address of Object.keys(worksheet)) {
     if (address.startsWith("!")) continue;
     if (!/^[A-Z]{1,3}\d+$/i.test(address)) continue;
-    const decoded = XLSX.utils.decode_cell(address), newRow = rowMap.get(decoded.r), newCol = colMap.get(decoded.c);
+    const decoded = xlsx.utils.decode_cell(address), newRow = rowMap.get(decoded.r), newCol = colMap.get(decoded.c);
     if (newRow === undefined || newCol === undefined) continue;
-    cells.set(XLSX.utils.encode_cell({ r: newRow, c: newCol }), worksheet[address]);
+    cells.set(xlsx.utils.encode_cell({ r: newRow, c: newCol }), worksheet[address]);
     delete worksheet[address];
   }
   for (const [address, cell] of cells) worksheet[address] = cell;
@@ -176,32 +181,34 @@ function compactBlankRanges(worksheet: any, range: XLSX.Range, rowEmpty: boolean
   if (merges) worksheet["!merges"] = merges.map((merge) => ({ s: { r: rowMap.get(merge.s.r) ?? merge.s.r, c: colMap.get(merge.s.c) ?? merge.s.c }, e: { r: rowMap.get(merge.e.r) ?? merge.e.r, c: colMap.get(merge.e.c) ?? merge.e.c } }));
   let minRow = Number.POSITIVE_INFINITY, minColumn = Number.POSITIVE_INFINITY, maxRow = -1, maxColumn = -1;
   for (const address of cells.keys()) {
-    const cell = XLSX.utils.decode_cell(address);
+    const cell = xlsx.utils.decode_cell(address);
     minRow = Math.min(minRow, cell.r); minColumn = Math.min(minColumn, cell.c); maxRow = Math.max(maxRow, cell.r); maxColumn = Math.max(maxColumn, cell.c);
   }
   if (maxRow < 0) delete worksheet["!ref"];
-  else worksheet["!ref"] = XLSX.utils.encode_range({ s: { r: minRow, c: minColumn }, e: { r: maxRow, c: maxColumn } });
+  else worksheet["!ref"] = xlsx.utils.encode_range({ s: { r: minRow, c: minColumn }, e: { r: maxRow, c: maxColumn } });
 }
 
-function trimTrailingBlankRanges(worksheet: any, range: XLSX.Range, rowEmpty: boolean[], colEmpty: boolean[]) {
+function trimTrailingBlankRanges(worksheet: any, range: XLSX.Range, rowEmpty: boolean[], colEmpty: boolean[], xlsx: XlsxModule) {
   const rows = trailingCount(rowEmpty), columns = trailingCount(colEmpty);
-  for (let r = range.e.r; r > range.e.r - rows; r--) for (let c = range.s.c; c <= range.e.c; c++) delete worksheet[XLSX.utils.encode_cell({ r, c })];
-  for (let c = range.e.c; c > range.e.c - columns; c--) for (let r = range.s.r; r <= range.e.r - rows; r++) delete worksheet[XLSX.utils.encode_cell({ r, c })];
+  for (let r = range.e.r; r > range.e.r - rows; r--) for (let c = range.s.c; c <= range.e.c; c++) delete worksheet[xlsx.utils.encode_cell({ r, c })];
+  for (let c = range.e.c; c > range.e.c - columns; c--) for (let r = range.s.r; r <= range.e.r - rows; r++) delete worksheet[xlsx.utils.encode_cell({ r, c })];
   if (rows === range.e.r - range.s.r + 1 || columns === range.e.c - range.s.c + 1) delete worksheet["!ref"];
-  else worksheet["!ref"] = XLSX.utils.encode_range({ s: range.s, e: { r: range.e.r - rows, c: range.e.c - columns } });
+  else worksheet["!ref"] = xlsx.utils.encode_range({ s: range.s, e: { r: range.e.r - rows, c: range.e.c - columns } });
   return { rows, columns };
 }
 
 export async function cleanXlsxWorksheet(input: ArrayBuffer, sheetName: string, fileName: string): Promise<OfficeOutput> {
-  const workbook = await readSafeXlsx(input), inspected = inspectCleanup(workbook, sheetName), { worksheet, range, preview } = inspected;
+  const XLSX = await loadXLSX();
+  const workbook = await readSafeXlsx(input), inspected = inspectCleanup(workbook, sheetName, XLSX), { worksheet, range, preview } = inspected;
   let removed: { rows: number; columns: number };
-  if (preview.mode === "trailing-only") removed = trimTrailingBlankRanges(worksheet, range, inspected.rowEmpty, inspected.colEmpty);
-  else { compactBlankRanges(worksheet, range, inspected.rowEmpty, inspected.colEmpty); removed = { rows: preview.emptyRows, columns: preview.emptyColumns }; }
+  if (preview.mode === "trailing-only") removed = trimTrailingBlankRanges(worksheet, range, inspected.rowEmpty, inspected.colEmpty, XLSX);
+  else { compactBlankRanges(worksheet, range, inspected.rowEmpty, inspected.colEmpty, XLSX); removed = { rows: preview.emptyRows, columns: preview.emptyColumns }; }
   const modeText = preview.mode === "trailing-only" ? "Only trailing blank ranges were removed because formulas or named ranges are present; internal blank lines were retained to avoid changing references." : "Empty rows and columns were compacted; formulas and named ranges were absent, so references could not be shifted.";
-  return xlsxBlob(workbook, `${fileName.replace(/\.xlsx$/i, "")}-cleaned.xlsx`, `${sheetName}: removed ${removed.rows} empty row(s) and ${removed.columns} empty column(s). ${modeText}`);
+  return xlsxBlob(workbook, `${fileName.replace(/\.xlsx$/i, "")}-cleaned.xlsx`, XLSX, `${sheetName}: removed ${removed.rows} empty row(s) and ${removed.columns} empty column(s). ${modeText}`);
 }
 
 export async function extractXlsxColumns(input: ArrayBuffer, sheetName: string, columnsValue: string, format: "csv" | "json", fileName: string): Promise<OfficeOutput> {
+  const XLSX = await loadXLSX();
   const workbook = await readSafeXlsx(input), worksheet = workbook.Sheets[sheetName];
   if (!worksheet) throw new Error("Choose an existing worksheet.");
   if (!worksheet["!ref"]) throw new Error("The selected worksheet is empty.");

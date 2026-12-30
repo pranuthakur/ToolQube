@@ -1,34 +1,36 @@
 "use client";
 
+import { captureWidgetCleanup } from "@/lib/pdf-widget-cleanup";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Eraser, FileOutput, Redo2, Undo2 } from "lucide-react";
 import { ResultCard } from "@/components/result-card";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
-import { ensurePdfWorker, PDFDocument, pdfjsLib } from "@/lib/pdf";
 import { PDF_ACCEPT, baseName, fmtSize } from "@/lib/utils";
 import { SectionLabel, useProcessor, type PdfFile } from "./shared";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 
 type PdfInfo = PdfFile & { pages: number; widths: number[]; heights: number[] };
 type Rect = { x:number; y:number; w:number; h:number };
 
 async function inspectPdf(file: File): Promise<PdfInfo> {
   const buf=await file.arrayBuffer();
+  const { PDFDocument } = await import("@/lib/pdf-doc");
+  const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
   ensurePdfWorker();
-  const [pdf,doc]=await Promise.all([
-    PDFDocument.load(new Uint8Array(buf.slice(0)),{ignoreEncryption:true}),
-    pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise,
-  ]);
-  const widths=pdf.getPages().map((page)=>page.getWidth()),heights=pdf.getPages().map((page)=>page.getHeight());
-  if(doc.numPages!==widths.length){await doc.destroy();throw new Error("The PDF page structure could not be read consistently.");}
-  await doc.destroy();
-  return {id:Date.now(),name:file.name,size:file.size,buf,pages:widths.length,widths,heights};
+  const pdf=await PDFDocument.load(new Uint8Array(buf.slice(0)),{ignoreEncryption:true});
+  const doc=await loadPdfDocument(new Uint8Array(buf.slice(0)));
+  try{
+    const widths=pdf.getPages().map((page)=>page.getWidth()),heights=pdf.getPages().map((page)=>page.getHeight());
+    if(doc.numPages!==widths.length)throw new Error("The PDF page structure could not be read consistently.");
+    return {id:Date.now(),name:file.name,size:file.size,buf,pages:widths.length,widths,heights};
+  }finally{await doc.destroy();}
 }
 
 async function renderPdfPage(bytes:ArrayBuffer,pageNumber:number,scale:number):Promise<{canvas:HTMLCanvasElement;url:string}> {
+  const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
   ensurePdfWorker();
-  const doc=await pdfjsLib.getDocument({data:new Uint8Array(bytes.slice(0))}).promise;
+  const doc=await loadPdfDocument(new Uint8Array(bytes.slice(0)));
   try{
     const page=await doc.getPage(pageNumber),viewport=page.getViewport({scale});
     const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
@@ -41,8 +43,8 @@ async function renderPdfPage(bytes:ArrayBuffer,pageNumber:number,scale:number):P
 export function PdfFlattenTool(){
   const [file,setFile]=useState<PdfFile|null>(null),[pages,setPages]=useState(0),[fieldCount,setFieldCount]=useState(0);
   const {progress,result,setResult,busy,run,reset}=useProcessor();
-  const addFile=useCallback(async(files:File[])=>{const f=files[0];if(!f)return;try{const info=await inspectPdf(f);const doc=await PDFDocument.load(new Uint8Array(info.buf.slice(0)),{ignoreEncryption:true,updateMetadata:false});const fields=doc.getForm().getFields().length;setFile({id:info.id,name:info.name,size:info.size,buf:info.buf});setPages(info.pages);setFieldCount(fields);setResult(null);}catch(error){toast(error instanceof Error?error.message:"Could not read this PDF.");}},[setResult]);
-  const process=()=>run(async(setP)=>{if(!file)return;setP(20,"Loading interactive fields…");const doc=await PDFDocument.load(new Uint8Array(file.buf.slice(0)),{ignoreEncryption:true,updateMetadata:false});const form=doc.getForm();const before=form.getFields().length;if(before)form.flatten({updateFieldAppearances:true});setP(75,"Saving and verifying…");const bytes=await doc.save();const check=await PDFDocument.load(bytes,{ignoreEncryption:true,updateMetadata:false});const remaining=check.getForm().getFields().length;if(remaining)throw new Error("The output still contains interactive form fields; no result was provided.");setResult({blob:new Blob([bytes as BlobPart],{type:"application/pdf"}),name:baseName(file.name)+"_flattened.pdf",meta:(before?before+" form field(s) flattened":"No AcroForm fields found")+" · "+pages+" pages retained"});});
+  const addFile=useCallback(async(files:File[])=>{const f=files[0];if(!f)return;try{const info=await inspectPdf(f);const{PDFDocument}=await import("@/lib/pdf-doc");const doc=await PDFDocument.load(new Uint8Array(info.buf.slice(0)),{ignoreEncryption:true,updateMetadata:false});const fields=doc.getForm().getFields().length;setFile({id:info.id,name:info.name,size:info.size,buf:info.buf});setPages(info.pages);setFieldCount(fields);setResult(null);}catch(error){toast(error instanceof Error?error.message:"Could not read this PDF.");}},[setResult]);
+  const process=()=>run(async(setP)=>{if(!file)return;const{PDFDocument}=await import("@/lib/pdf-doc");setP(20,"Loading interactive fields…");const doc=await PDFDocument.load(new Uint8Array(file.buf.slice(0)),{ignoreEncryption:true,updateMetadata:false});const form=doc.getForm();const before=form.getFields().length;if(before){const cleanup=captureWidgetCleanup(doc,form.getFields());form.flatten({updateFieldAppearances:true});cleanup();}setP(75,"Saving and verifying…");const bytes=await doc.save();const check=await PDFDocument.load(bytes,{ignoreEncryption:true,updateMetadata:false});const remaining=check.getForm().getFields().length;if(remaining)throw new Error("The output still contains interactive form fields; no result was provided.");setResult({blob:new Blob([bytes as BlobPart],{type:"application/pdf"}),name:baseName(file.name)+"_flattened.pdf",meta:(before?before+" form field(s) flattened":"No AcroForm fields found")+" · "+pages+" pages retained"});});
   const clear=()=>{setFile(null);setPages(0);setFieldCount(0);reset();};
   return <Shell upload={!file?<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={(f)=>void addFile(f)} title="Choose a PDF to flatten" subtitle="Flatten supported AcroForm fields locally; page annotations remain as-is"/>:<div className="card flex flex-wrap items-center gap-3 p-4"><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{file.name}</p><p className="text-xs text-[var(--muted)]">{fmtSize(file.size)} · {pages} pages · {fieldCount} interactive form fields</p></div><button className="btn btn-ghost px-3 py-2 text-xs" onClick={clear}>Start over</button></div>} preview={file&&<div className="card space-y-3 p-5"><SectionLabel>Flattening coverage</SectionLabel><p className="text-sm">{fieldCount?"Supported AcroForm fields will be flattened to their visible appearance.":"This PDF has no interactive AcroForm fields to flatten."}</p><p className="text-xs text-[var(--muted)]">pdf-lib flattens form fields and keeps page content. It does not flatten comment, highlight, ink, or other standalone annotations; those are preserved as annotations. The output is checked to confirm no AcroForm fields remain.</p></div>} action={{label:"Flatten supported form fields",disabled:!file,busy,onClick:process}} progress={progress} result={result} onReset={clear}/>;
 }
@@ -56,7 +58,58 @@ export function PdfPageSizeChangerTool(){
   const outputSize=useMemo(()=>{let size=preset==="custom"?[width,height]:[...PAGE_SIZES[preset]];if(orientation==="landscape")size=[size[1],size[0]];return size;},[preset,width,height,orientation]);
   const addFile=useCallback(async(files:File[])=>{const f=files[0];if(!f)return;try{const info=await inspectPdf(f);setFile(info);setResult(null);const first=await renderPdfPage(info.buf,1,0.45);setPreview(first.url);}catch(error){toast(error instanceof Error?error.message:"Could not read this PDF.");}},[setResult]);
   useEffect(()=>()=>{setPreview("");},[]);
-  const process=()=>run(async(setP)=>{if(!file)return;const [w,h]=outputSize;if(!Number.isFinite(w)||!Number.isFinite(h)||w<72||h<72||w>14400||h>14400)throw new Error("Page width and height must be between 72 and 14,400 points.");setP(15,"Embedding page content…");const source=new Uint8Array(file.buf.slice(0)),out=await PDFDocument.create(),embedded=await out.embedPdf(source);if(embedded.length!==file.pages)throw new Error("The PDF library could not embed every source page.");for(let i=0;i<embedded.length;i++){setP(15+Math.round(i/embedded.length*70),"Building page "+(i+1)+" of "+embedded.length+"…");const page=out.addPage([w,h]),image=embedded[i];if(fit==="stretch"){page.drawPage(image,{x:0,y:0,width:w,height:h});}else{const factor=Math.min(w/image.width,h/image.height),fitted={width:image.width*factor,height:image.height*factor};page.drawPage(image,{x:(w-fitted.width)/2,y:(h-fitted.height)/2,width:fitted.width,height:fitted.height});}}setP(90,"Saving and checking the new document…");const bytes=await out.save(),check=await PDFDocument.load(bytes);if(check.getPageCount()!==file.pages)throw new Error("Output verification failed: page count changed.");const actual=check.getPages();if(actual.some(p=>Math.abs(p.getWidth()-w)>0.1||Math.abs(p.getHeight()-h)>0.1))throw new Error("Output verification failed: page dimensions do not match the chosen size.");const previewBuffer=new ArrayBuffer(bytes.byteLength);new Uint8Array(previewBuffer).set(bytes);const previewPage=await renderPdfPage(previewBuffer,1,0.45);setPreview(previewPage.url);setResult({blob:new Blob([bytes as BlobPart],{type:"application/pdf"}),name:baseName(file.name)+"_resized.pdf",meta:file.pages+" pages · "+w.toFixed(0)+" × "+h.toFixed(0)+" pt · "+fit+" fit"});});
+  const process = () => run(async (setP) => {
+    if (!file) return;
+    const { PDFDocument, degrees } = await import("@/lib/pdf-doc");
+    const [w, h] = outputSize;
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w < 72 || h < 72 || w > 14400 || h > 14400) {
+      throw new Error("Page width and height must be between 72 and 14,400 points.");
+    }
+    setP(15, "Embedding page content…");
+    const source = await PDFDocument.load(file.buf.slice(0));
+    const pages = source.getPages();
+    const out = await PDFDocument.create();
+    const boxes = pages.map((sheet) => {
+      if (!sheet.node.Contents()) sheet.pushOperators();
+      const { x, y, width, height } = sheet.getCropBox();
+      return { left: x, bottom: y, right: x + width, top: y + height };
+    });
+    const embedded = await out.embedPages(pages, boxes);
+    if (embedded.length !== file.pages) throw new Error("The PDF library could not embed every source page.");
+    for (const [index, artwork] of embedded.entries()) {
+      setP(15 + Math.round(index / embedded.length * 70), "Building page " + (index + 1) + " of " + embedded.length + "…");
+      const rotation = ((pages[index].getRotation().angle % 360) + 360) % 360;
+      const sideways = rotation === 90 || rotation === 270;
+      const visibleWidth = sideways ? artwork.height : artwork.width;
+      const visibleHeight = sideways ? artwork.width : artwork.height;
+      const factor = Math.min(w / visibleWidth, h / visibleHeight);
+      const fittedWidth = fit === "stretch" ? w : visibleWidth * factor;
+      const fittedHeight = fit === "stretch" ? h : visibleHeight * factor;
+      out.addPage([w, h]).drawPage(artwork, {
+        rotate: degrees(-rotation),
+        width: sideways ? fittedHeight : fittedWidth,
+        height: sideways ? fittedWidth : fittedHeight,
+        x: (w - fittedWidth) / 2 + (rotation === 180 || rotation === 270 ? fittedWidth : 0),
+        y: (h - fittedHeight) / 2 + (rotation === 90 || rotation === 180 ? fittedHeight : 0),
+      });
+    }
+    setP(90, "Saving and checking the new document…");
+    const bytes = await out.save();
+    const check = await PDFDocument.load(bytes);
+    if (check.getPageCount() !== file.pages) throw new Error("Output verification failed: page count changed.");
+    if (check.getPages().some(page => Math.abs(page.getWidth() - w) > 0.1 || Math.abs(page.getHeight() - h) > 0.1)) {
+      throw new Error("Output verification failed: page dimensions do not match the chosen size.");
+    }
+    const previewBuffer = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(previewBuffer).set(bytes);
+    const previewPage = await renderPdfPage(previewBuffer, 1, 0.45);
+    setPreview(previewPage.url);
+    setResult({
+      blob: new Blob([bytes as BlobPart], { type: "application/pdf" }),
+      name: baseName(file.name) + "_resized.pdf",
+      meta: file.pages + " pages · " + w.toFixed(0) + " × " + h.toFixed(0) + " pt · " + fit + " fit",
+    });
+  });
   const clear=()=>{setFile(null);setPreview("");reset();};
   return <div className="space-y-5">{!file?<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={(f)=>void addFile(f)} title="Choose a PDF to resize" subtitle="Change page dimensions while preserving vector page artwork locally"/>:<><div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--elevated)] p-4"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{file.name}</p><p className="text-xs text-[var(--muted)]">{fmtSize(file.size)} · {file.pages} pages · source {file.widths[0].toFixed(0)} × {file.heights[0].toFixed(0)} pt</p></div><button className="btn btn-ghost px-3 py-2 text-xs" onClick={clear}>Start over</button></div><div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]"><div className="card space-y-3 p-4"><SectionLabel>{result?"Resized page preview":"Original first-page preview"}</SectionLabel>{preview&&<img src={preview} alt={result?"Resized PDF first page":"Original PDF first page"} className="mx-auto max-h-[60vh] max-w-full object-contain"/>}</div><div className="card space-y-4 p-5"><SectionLabel>New page size</SectionLabel><label className="label-mono block">Preset<select aria-label="Page size preset" className="input mt-2 w-full" value={preset} onChange={(e)=>setPreset(e.target.value as PagePreset)}><option value="A4">A4</option><option value="Letter">US Letter</option><option value="A3">A3</option><option value="custom">Custom</option></select></label><label className="label-mono block">Orientation<select aria-label="Orientation" className="input mt-2 w-full" value={orientation} onChange={(e)=>setOrientation(e.target.value)}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>{preset==="custom"&&<div className="grid grid-cols-2 gap-3"><label className="label-mono">Width<input aria-label="Custom width" type="number" min="72" max="14400" className="input mt-2 w-full" value={width} onChange={(e)=>setWidth(+e.target.value)}/></label><label className="label-mono">Height<input aria-label="Custom height" type="number" min="72" max="14400" className="input mt-2 w-full" value={height} onChange={(e)=>setHeight(+e.target.value)}/></label></div>}<label className="label-mono block">Content fit<select aria-label="Content fit" className="input mt-2 w-full" value={fit} onChange={(e)=>setFit(e.target.value)}><option value="contain">Fit inside (preserve proportions)</option><option value="stretch">Stretch to fill page</option></select></label><p className="text-xs text-[var(--muted)]">Page artwork is embedded locally. Form fields, links, and annotations are not copied into the resized output; original page content remains vector where supported.</p><button className="btn btn-primary w-full justify-center px-4 py-3" disabled={busy} onClick={process}>{busy?"Resizing…":"Create resized PDF"}</button></div></div>{progress&&<p className="text-xs text-[var(--muted)]">{progress.msg} {progress.pct}%</p>}{result&&<ResultCard blob={result.blob} filename={result.name} meta={result.meta}/>}</>}</div>;
 }
@@ -81,7 +134,8 @@ export function PdfRedactionTool(){
     const sourceMarks=currentRegions;if(!sourceMarks.length){toast("Draw at least one redaction rectangle on the preview first.");return;}
     setBusy(true);setResult(null);
     try{
-      const totalArea=file.widths.reduce((sum,w,i)=>sum+w*file.heights[i],0),scale=Math.min(1.4,Math.sqrt(18_000_000/totalArea)),source=await pdfjsLib.getDocument({data:new Uint8Array(file.buf.slice(0))}).promise,out=await PDFDocument.create();
+      const{PDFDocument}=await import("@/lib/pdf-doc"),{loadPdfDocument}=await import("@/lib/pdf-view");
+      const totalArea=file.widths.reduce((sum,w,i)=>sum+w*file.heights[i],0),scale=Math.min(1.4,Math.sqrt(18_000_000/totalArea)),source=await loadPdfDocument(new Uint8Array(file.buf.slice(0))),out=await PDFDocument.create();
       try{
         for(let n=1;n<=file.pages;n++){
           const originalPage=await source.getPage(n),viewport=originalPage.getViewport({scale}),canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);const ctx=canvas.getContext("2d");if(!ctx)throw new Error("PDF rendering is not available.");await originalPage.render({canvasContext:ctx,viewport}).promise;
@@ -92,7 +146,7 @@ export function PdfRedactionTool(){
         }
       }finally{await source.destroy();}
       if(!targets.some((n)=>scope==="current"?(regions[n]||[]).length>0:sourceMarks.length>0))throw new Error("No redaction area was applied to the selected pages.");
-      const bytes=await out.save(),verify=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;
+      const bytes=await out.save(),verify=await loadPdfDocument(new Uint8Array(bytes));
       try{for(let n=1;n<=verify.numPages;n++){const content=await(await verify.getPage(n)).getTextContent();if(content.items.some((item)=>"str" in item&&item.str.trim()))throw new Error("The output still contains selectable text; redaction verification failed.");}}finally{await verify.destroy();}
       setResult({blob:new Blob([bytes as BlobPart],{type:"application/pdf"}),name:baseName(file.name)+"_redacted.pdf",meta:targets.length+" page(s) processed · raster-only output verified to contain no selectable source text"});
     }catch(error){toast(error instanceof Error?error.message:"Could not securely create the redacted PDF.");}

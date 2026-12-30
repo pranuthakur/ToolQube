@@ -1,3 +1,4 @@
+import { pdfFieldType } from "./pdf-field-type";
 import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef } from "pdf-lib";
 
 type Output = { blob: Blob; name: string; meta: string; preview?: string };
@@ -87,7 +88,7 @@ function namedDestinationEntries(doc: PDFDocument): { name: string; page: number
 }
 
 function normalizeField(field: any): { type: string; value: unknown; supported: boolean } {
-  const type = field?.constructor?.name ?? "Unknown";
+  const type = pdfFieldType(field);
   try {
     if (type === "PDFTextField") return { type, value: field.getText(), supported: true };
     if (type === "PDFCheckBox") return { type, value: field.isChecked(), supported: true };

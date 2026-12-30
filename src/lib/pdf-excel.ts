@@ -1,5 +1,3 @@
-import { ensurePdfWorker, pdfjsLib } from "./pdf";
-
 export interface ExcelSheet {
   name: string;
   rows: string[][];
@@ -162,8 +160,9 @@ export async function pdfToExcelSheets(
   buf: ArrayBuffer,
   onProgress?: (pct: number, msg: string) => void
 ): Promise<PdfExcelResult> {
+  const { ensurePdfWorker, loadPdfDocument } = await import("./pdf-view");
   ensurePdfWorker();
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+  const pdf = await loadPdfDocument(new Uint8Array(buf.slice(0)));
   try {
     const sheets: ExcelSheet[] = [];
     const usedNames = new Set<string>();

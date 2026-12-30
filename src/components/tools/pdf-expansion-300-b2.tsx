@@ -4,8 +4,7 @@ import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { PDF_ACCEPT, fmtSize } from "@/lib/utils";
-import { inspectPdfSignatures } from "@/lib/pdf-mission-300";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, type PdfFile } from "./shared";
 
 const MAX_PDF_BYTES = 50 * 1024 * 1024;
@@ -21,13 +20,13 @@ export function PdfDigitalSignatureInspectorTool() {
   };
   const process = () => run(async (setP) => {
     if (!file) throw new Error("Choose a PDF first.");
-    setP(20, "Inspecting signature fields without validating trustâ€¦");
-    setResult(await inspectPdfSignatures(file.buf, file.name)); setP(100, "Complete");
+    setP(20, "Inspecting signature fields without validating trust…");
+    setResult(await (await import("@/lib/pdf-mission-300")).inspectPdfSignatures(file.buf, file.name)); setP(100, "Complete");
   });
   const clear = () => { setFile(null); reset(); };
   return <Shell
     upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={onFiles} title={file ? "Choose another PDF" : "Drop a PDF file here"} subtitle="Signature metadata is inspected locally; 50 MB maximum" />}
-    preview={file && <p className="card p-4 text-sm">{file.name} Â· {fmtSize(file.size)}</p>}
+    preview={file && <p className="card p-4 text-sm">{file.name} · {fmtSize(file.size)}</p>}
     options={<p className="card p-4 text-xs text-[var(--muted)]">Reports supported signature fields, byte ranges and stored contents size. It does not verify cryptographic integrity, certificate chains or certificate trust.</p>}
     action={{ label: "Inspect PDF signatures", disabled: !file || busy, busy, onClick: process }} progress={progress} result={result} onReset={clear} />;
 }

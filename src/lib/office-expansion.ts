@@ -1,4 +1,4 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { loadSafeOfficeZip, OFFICE_ZIP_LIMITS } from "@/lib/office-zip";
 import { parseSafeXml } from "@/lib/safe-xml";
 

@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import JSZip from "jszip";
-import { PDFName, PDFArray, PDFDict, PDFNumber, PDFHexString, PDFStream, PDFObject, StandardFonts, rgb } from "pdf-lib";
-import { createWorker } from "tesseract.js";
+import { loadJSZip } from "@/lib/lazy-deps";
+import type { PDFObject, PDFName as PDFNameType } from "pdf-lib";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
-import { PDFDocument, pdfjsLib, ensurePdfWorker } from "@/lib/pdf";
+import { loadTesseract } from "@/lib/lazy-deps";
 import { PDF_ACCEPT, baseName, fmtSize } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 
@@ -34,55 +33,60 @@ export function PdfOcrTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
+      const { createWorker } = await loadTesseract();
       ensurePdfWorker();
       setP(3, "Opening PDF…");
-      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(file.buf.slice(0)) }).promise;
-      const n = pdf.numPages;
-      let range: number[] = [];
-      if (pages.trim()) {
-        const m = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(pages);
-        if (!m) throw new Error("Pages must look like “1-5” or leave blank for all.");
-        const a = Math.max(1, +m[1]), b = Math.min(n, +m[2]);
-        if (a > b) throw new Error("Start page is after end page.");
-        range = Array.from({ length: b - a + 1 }, (_, i) => a + i);
-      } else {
-        range = Array.from({ length: n }, (_, i) => i + 1);
-      }
-      setP(6, "Starting OCR engine…");
-      const worker = await createWorker("eng", 1, {
-        workerPath: "/tesseract/worker.min.js",
-        corePath: "/tesseract-core",
-        langPath: "/tessdata",
-        gzip: true,
-      });
+      const pdf = await loadPdfDocument(new Uint8Array(file.buf.slice(0)));
       try {
-        const parts: string[] = [];
-        let confSum = 0, confN = 0;
-        for (let i = 0; i < range.length; i++) {
-          const pno = range[i];
-          setP(10 + (i / range.length) * 40, `Rendering page ${pno}/${n}…`);
-          const page = await pdf.getPage(pno);
-          const vp = page.getViewport({ scale: 2 });
-          const c = document.createElement("canvas");
-          c.width = vp.width; c.height = vp.height;
-          await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
-          page.cleanup();
-          setP(50 + (i / range.length) * 42, `OCR page ${pno}…`);
-          const { data } = await worker.recognize(c);
-          confSum += data.confidence || 0; confN++;
-          parts.push(`—— Page ${pno} ——\n${data.text.trim()}\n`);
-          await tick();
+        const n = pdf.numPages;
+        let range: number[] = [];
+        if (pages.trim()) {
+          const m = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(pages);
+          if (!m) throw new Error("Pages must look like “1-5” or leave blank for all.");
+          const a = Math.max(1, +m[1]), b = Math.min(n, +m[2]);
+          if (a > b) throw new Error("Start page is after end page.");
+          range = Array.from({ length: b - a + 1 }, (_, i) => a + i);
+        } else {
+          range = Array.from({ length: n }, (_, i) => i + 1);
         }
-        const text = parts.join("\n");
-        setP(95, "Saving…");
-        setResult({
-          blob: new Blob([text], { type: "text/plain" }),
-          name: `${baseName(file.name)}_ocr.txt`,
-          meta: `${range.length} page${range.length > 1 ? "s" : ""} · avg confidence ${confN ? Math.round(confSum / confN) : 0}% · eng`,
+        setP(6, "Starting OCR engine…");
+        const worker = await createWorker("eng", 1, {
+          workerPath: "/tesseract/worker.min.js",
+          corePath: "/tesseract-core",
+          langPath: "/tessdata",
+          gzip: true,
         });
-        setP(100);
+        try {
+          const parts: string[] = [];
+          let confSum = 0, confN = 0;
+          for (let i = 0; i < range.length; i++) {
+            const pno = range[i];
+            setP(10 + (i / range.length) * 40, `Rendering page ${pno}/${n}…`);
+            const page = await pdf.getPage(pno);
+            const vp = page.getViewport({ scale: 2 });
+            const c = document.createElement("canvas");
+            c.width = vp.width; c.height = vp.height;
+            await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
+            page.cleanup();
+            setP(50 + (i / range.length) * 42, `OCR page ${pno}…`);
+            const { data } = await worker.recognize(c);
+            confSum += data.confidence || 0; confN++;
+            parts.push(`—— Page ${pno} ——\n${data.text.trim()}\n`);
+            await tick();
+          }
+          const text = parts.join("\n");
+          setP(95, "Saving…");
+          setResult({
+            blob: new Blob([text], { type: "text/plain" }),
+            name: `${baseName(file.name)}_ocr.txt`,
+            meta: `${range.length} page${range.length > 1 ? "s" : ""} · avg confidence ${confN ? Math.round(confSum / confN) : 0}% · eng`,
+          });
+          setP(100);
+        } finally {
+          await worker.terminate();
+        }
       } finally {
-        await worker.terminate();
         await pdf.destroy();
       }
     });
@@ -113,6 +117,7 @@ export function PdfBookletTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument } = await import("@/lib/pdf-doc");
       setP(10, "Loading document…");
       const src = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
       const n = src.getPageCount();
@@ -176,6 +181,7 @@ export function PdfPageLabelsTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument, PDFName, PDFArray, PDFDict, PDFNumber, PDFHexString } = await import("pdf-lib");
       setP(15, "Loading document…");
       const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
       const n = doc.getPageCount();
@@ -185,7 +191,7 @@ export function PdfPageLabelsTool() {
       } else {
         const nums = PDFArray.withContext(doc.context);
         for (let i = 0; i < n; i++) {
-          const map = new Map<PDFName, PDFObject>([
+          const map = new Map<PDFNameType, PDFObject>([
             [PDFName.of("S"), PDFName.of(style)],
             [PDFName.of("St"), PDFNumber.of(start + i)],
           ]);
@@ -262,6 +268,7 @@ export function PdfBatesTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument, StandardFonts, rgb } = await import("@/lib/pdf-doc");
       setP(15, "Loading document…");
       const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
       const font = await doc.embedFont(StandardFonts.Courier);
@@ -341,9 +348,11 @@ export function PdfExtractImagesTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument, PDFName, PDFDict, PDFStream } = await import("pdf-lib");
       setP(10, "Loading document…");
       const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
       const pages = doc.getPages();
+      const { default: JSZip } = await loadJSZip();
       const zip = new JSZip();
       let found = 0, skipped = 0;
       for (let pi = 0; pi < pages.length; pi++) {
@@ -397,6 +406,7 @@ export function PdfRemoveAnnotationsTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument, PDFName } = await import("pdf-lib");
       setP(15, "Loading document…");
       const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
       const pages = doc.getPages();
@@ -457,6 +467,7 @@ export function PdfAddLinksTool() {
       const u = url.trim();
       if (!u) throw new Error("Enter a URL to link to.");
       if (!/^https?:\/\/|^mailto:|^\//i.test(u)) throw new Error("URL must start with http://, https://, mailto: or /");
+      const { PDFDocument, PDFName, PDFDict, PDFHexString } = await import("pdf-lib");
       setP(15, "Loading document…");
       const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
       const all = doc.getPages();
@@ -473,12 +484,12 @@ export function PdfAddLinksTool() {
         setP(15 + (i / targets.length) * 75, `Linking page ${targets[i] + 1}…`);
         const page = all[targets[i]];
         const { width, height } = page.getSize();
-        const action = PDFDict.fromMapWithContext(new Map<PDFName, PDFObject>([
+        const action = PDFDict.fromMapWithContext(new Map<PDFNameType, PDFObject>([
           [PDFName.of("Type"), PDFName.of("Action")],
           [PDFName.of("S"), PDFName.of("URI")],
           [PDFName.of("URI"), PDFHexString.fromText(u)],
         ]), doc.context);
-        const annot = PDFDict.fromMapWithContext(new Map<PDFName, PDFObject>([
+        const annot = PDFDict.fromMapWithContext(new Map<PDFNameType, PDFObject>([
           [PDFName.of("Type"), PDFName.of("Annot")],
           [PDFName.of("Subtype"), PDFName.of("Link")],
           [PDFName.of("Rect"), doc.context.obj([fx1 * width, fy1 * height, fx2 * width, fy2 * height])],

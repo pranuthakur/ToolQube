@@ -4,8 +4,7 @@ import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { PDF_ACCEPT, baseName, fmtSize } from "@/lib/utils";
-import { ensurePdfWorker, pdfjsLib } from "@/lib/pdf";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { SectionLabel, useProcessor, type PdfFile } from "./shared";
 
 const MAX_PDF_BYTES = 50 * 1024 * 1024;
@@ -21,8 +20,9 @@ function selectPdf(files: File[], accept: (file: PdfFile) => void) {
 }
 
 async function openPdf(buf: ArrayBuffer) {
+  const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
   ensurePdfWorker();
-  return pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+  return loadPdfDocument(new Uint8Array(buf.slice(0)));
 }
 
 function PdfUpload({ file, onFiles }: { file: PdfFile | null; onFiles: (files: File[]) => void }) {

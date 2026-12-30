@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { ensurePdfWorker, pdfjsLib } from "@/lib/pdf";
 import { docxFromRuns, type DocRun } from "@/lib/docx";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 import { fmtSize, baseName, PDF_ACCEPT } from "@/lib/utils";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 
 interface RawItem {
   str: string;
@@ -86,8 +85,10 @@ export function PdfToWordTool() {
     setPages(null);
     setPreview("");
     try {
+      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
-      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(pf.buf.slice(0)) }).promise;
+      const pdf = await loadPdfDocument(new Uint8Array(pf.buf.slice(0)));
+      try {
       const nPages = pdf.numPages;
       const out: { num: number; lines: DocRun[][] }[] = [];
       let lineCount = 0, charCount = 0;
@@ -115,7 +116,6 @@ export function PdfToWordTool() {
         out.push({ num: i, lines });
         page.cleanup();
       }
-      await pdf.destroy();
       setPages(out);
       setStats({ pages: nPages, lines: lineCount, chars: charCount });
       const text = out
@@ -123,6 +123,7 @@ export function PdfToWordTool() {
         .join("\n\n");
       setPreview(text.slice(0, 20000));
       if (!charCount) toast("⚠ No extractable text found — this PDF may be scanned images.");
+      } finally { await pdf.destroy(); }
     } catch {
       toast("⚠ Could not read that PDF — it may be corrupted or password-protected.");
       setFile(null);

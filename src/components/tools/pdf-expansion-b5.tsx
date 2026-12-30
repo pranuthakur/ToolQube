@@ -1,13 +1,10 @@
 "use client";
 
 import { useCallback, useState, type ChangeEvent } from "react";
-import JSZip from "jszip";
-import { PDFButton, PDFCheckBox, PDFDropdown, PDFOptionList, PDFRadioGroup, PDFSignature, PDFTextField } from "pdf-lib";
-import { PDFDocument } from "@/lib/pdf";
+import { loadJSZip } from "@/lib/lazy-deps";
 import type { PDFField } from "pdf-lib";
-import { ensurePdfWorker, pdfjsLib } from "@/lib/pdf";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
 import { PDF_ACCEPT, baseName, fmtSize } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -75,6 +72,7 @@ function PdfPageBoxEditor() {
     if (!file) return;
     const values = [left, right, top, bottom];
     if (values.some((v) => !Number.isFinite(v) || v < 0 || v > 5000)) throw new Error("Enter margins from 0 to 5,000 PDF points.");
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });
     const pages = pdf.getPages();
     if (!pages.length || pages.length > 1000) throw new Error("Box editing supports PDFs with 1–1,000 pages.");
@@ -112,9 +110,10 @@ interface PageMetrics extends Row {
 }
 
 async function renderedPageMetrics(file: PdfFile, setP: (pct: number, msg?: string) => void): Promise<PageMetrics[]> {
+  const { ensurePdfWorker, pdfjsLib } = await import("@/lib/pdf-view");
   ensurePdfWorker();
   const task = pdfjsLib.getDocument({ data: new Uint8Array(file.buf.slice(0)) });
-  let doc: Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]> | null = null;
+  let doc: Awaited<ReturnType<(typeof import("pdfjs-dist"))["getDocument"]>["promise"]> | null = null;
   try {
     doc = await task.promise;
     if (!doc.numPages || doc.numPages > MAX_ANALYSIS_PAGES) throw new Error(`Rendered analysis is limited to 1–${MAX_ANALYSIS_PAGES} pages per PDF.`);
@@ -190,8 +189,9 @@ function PdfAttachmentExtractor() {
   const { file, setFile, add } = usePdfSource(clearOnUpload);
   const process = () => run(async (setP) => {
     if (!file) return;
+    const { ensurePdfWorker, pdfjsLib } = await import("@/lib/pdf-view");
     ensurePdfWorker(); const task = pdfjsLib.getDocument({ data: new Uint8Array(file.buf.slice(0)) });
-    let doc: Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]> | null = null;
+    let doc: Awaited<ReturnType<(typeof import("pdfjs-dist"))["getDocument"]>["promise"]> | null = null;
     try {
       doc = await task.promise; const raw = await doc.getAttachments() as Record<string, { filename?: string; content: Uint8Array; description?: string }> | null;
       const attachments = Object.entries(raw ?? {}).map(([key, item]) => ({ key, ...item }));
@@ -199,6 +199,7 @@ function PdfAttachmentExtractor() {
       if (attachments.length > MAX_ATTACHMENTS) throw new Error(`Extraction is limited to ${MAX_ATTACHMENTS} attachments.`);
       const total = attachments.reduce((sum, a) => sum + a.content.byteLength, 0);
       if (total > MAX_ATTACHMENT_BYTES) throw new Error("Extracted attachments exceed the 50 MB total safety limit.");
+      const { default: JSZip } = await loadJSZip();
       const zip = new JSZip(), used = new Set<string>(), report: Row[] = [];
       attachments.forEach((a, i) => {
         const name = uniqueFilename(a.filename || a.key, used, i); zip.file(name, a.content, { createFolders: false });
@@ -222,6 +223,7 @@ function PdfAttachmentEmbedder() {
     if (attachments.length > MAX_ATTACHMENTS) throw new Error(`Embedding is limited to ${MAX_ATTACHMENTS} files.`);
     const total = attachments.reduce((sum, f) => sum + f.size, 0);
     if (total > MAX_ATTACHMENT_BYTES) throw new Error("Attachments are limited to 50 MB total.");
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });
     const used = new Set<string>();
     for (let i = 0; i < attachments.length; i++) {
@@ -247,14 +249,14 @@ function readFieldValue(field: PDFField): FieldValue {
   } catch { return null; }
   return null;
 }
-function getFieldType(field: PDFField): string {
-  if (field instanceof PDFTextField) return "Text";
-  if (field instanceof PDFCheckBox) return "CheckBox";
-  if (field instanceof PDFRadioGroup) return "RadioGroup";
-  if (field instanceof PDFDropdown) return "Dropdown";
-  if (field instanceof PDFOptionList) return "OptionList";
-  if (field instanceof PDFButton) return "Button";
-  if (field instanceof PDFSignature) return "Signature";
+function getFieldType(field: PDFField, lib: typeof import("pdf-lib")): string {
+  if (field instanceof lib.PDFTextField) return "Text";
+  if (field instanceof lib.PDFCheckBox) return "CheckBox";
+  if (field instanceof lib.PDFRadioGroup) return "RadioGroup";
+  if (field instanceof lib.PDFDropdown) return "Dropdown";
+  if (field instanceof lib.PDFOptionList) return "OptionList";
+  if (field instanceof lib.PDFButton) return "Button";
+  if (field instanceof lib.PDFSignature) return "Signature";
   return "Other";
 }
 function PdfFormReport({ mode }: { mode: "inspect" | "export" }) {
@@ -264,9 +266,11 @@ function PdfFormReport({ mode }: { mode: "inspect" | "export" }) {
   const { file, setFile, add } = usePdfSource(clearOnUpload);
   const process = () => run(async (setP) => {
     if (!file) return;
+    const pdfLib = await import("pdf-lib");
+    const { PDFDocument } = pdfLib;
     const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });
     const fields = pdf.getForm().getFields();
-    const values = fields.map((field) => ({ name: field.getName(), type: getFieldType(field), value: readFieldValue(field) }));
+    const values = fields.map((field) => ({ name: field.getName(), type: getFieldType(field, pdfLib), value: readFieldValue(field) }));
     const report: Row[] = mode === "inspect" ? values.map((f) => ({ fieldName: f.name, fieldType: f.type, currentValue: Array.isArray(f.value) ? f.value.join("; ") : f.value === null ? "unavailable" : String(f.value) })) : values.map((f) => ({ fieldName: f.name, value: f.value === null ? "" : Array.isArray(f.value) ? f.value.join("; ") : String(f.value) }));
     const body = mode === "export" && format === "json" ? JSON.stringify(values.map(({ name, value }) => ({ name, value })), null, 2) : toCsv(report, mode === "inspect" ? ["fieldName", "fieldType", "currentValue"] : ["fieldName", "value"]);
     const ext = mode === "export" && format === "json" ? "json" : "csv", mime = ext === "json" ? "application/json" : "text/csv;charset=utf-8";

@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import JSZip from "jszip";
-import * as XLSX from "xlsx";
+import type JSZip from "jszip";
+import { loadJSZip, loadXLSX } from "@/lib/lazy-deps";
+import type * as XLSX from "xlsx";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { fmtSize } from "@/lib/utils";
 import { ProcessingProgress } from "@/components/processing-progress";
 import { ResultCard } from "@/components/result-card";
 import { SectionLabel, useProcessor } from "./shared";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { loadSafeOfficeZip } from "@/lib/office-zip";
 
 type OfficeKind = "docx-inspector" | "docx-image-extractor" | "docx-metadata-cleaner" | "docx-hyperlink-extractor" | "docx-table-extractor" | "xlsx-inspector" | "xlsx-duplicate-row-remover" | "xlsx-sheet-splitter" | "xlsx-sheet-merger" | "pptx-media-extractor";
@@ -108,6 +109,7 @@ async function extractDocxImages(zip: JSZip) {
   const paths = docxMediaPaths(zip);
   if (!paths.length) throw new Error("No embedded Word media files were found.");
   if (paths.length > 500) throw new Error("Image extraction is limited to 500 embedded media files.");
+  const { default: JSZip } = await loadJSZip();
   const out = new JSZip();
   const used = new Set<string>();
   for (const path of paths) {
@@ -171,17 +173,19 @@ async function extractDocxTables(zip: JSZip) {
 async function loadWorkbook(buffer: ArrayBuffer, kind: OfficeKind) {
   const loaded = await loadZip(buffer, kind);
   if (!loaded.zip.file("xl/workbook.xml") || !loaded.zip.file("[Content_Types].xml")) throw new Error("This package is missing required XLSX workbook parts.");
+  const xlsx = await loadXLSX();
   let workbook: XLSX.WorkBook;
-  try { workbook = XLSX.read(new Uint8Array(buffer), { type: "array", cellDates: true, cellStyles: true, bookVBA: false }); }
+  try { workbook = xlsx.read(new Uint8Array(buffer), { type: "array", cellDates: true, cellStyles: true, bookVBA: false }); }
   catch { throw new Error("The workbook is malformed or uses unsupported Excel features."); }
   if (!workbook.SheetNames.length) throw new Error("The workbook does not contain any worksheets.");
   return { workbook, expandedBytes: loaded.expandedBytes };
 }
 
-function workbookReport(workbook: XLSX.WorkBook, name: string, expandedBytes: number) {
+async function workbookReport(workbook: XLSX.WorkBook, name: string, expandedBytes: number) {
+  const xlsx = await loadXLSX();
   let totalCells = 0;
   const sheets = workbook.SheetNames.map((sheetName) => {
-    const sheet = workbook.Sheets[sheetName], range = sheet["!ref"] ? XLSX.utils.decode_range(sheet["!ref"]!) : null;
+    const sheet = workbook.Sheets[sheetName], range = sheet["!ref"] ? xlsx.utils.decode_range(sheet["!ref"]!) : null;
     const keys = Object.keys(sheet).filter((key) => /^[A-Z]{1,3}[1-9]\d*$/i.test(key));
     totalCells += keys.length;
     if (totalCells > XLSX_MAX_CELLS) throw new Error("Workbook inspection is limited to 1,000,000 populated cells.");
@@ -207,10 +211,11 @@ function stableCell(cell: XLSX.CellObject | undefined) {
   return JSON.stringify([cell.t ?? typeof value, value ?? null]);
 }
 
-function removeDuplicateRows(workbook: XLSX.WorkBook, sheetName: string, columnText: string, header: boolean) {
+async function removeDuplicateRows(workbook: XLSX.WorkBook, sheetName: string, columnText: string, header: boolean) {
+  const xlsx = await loadXLSX();
   const sheet = workbook.Sheets[sheetName];
   if (!sheet?.["!ref"]) throw new Error("The selected worksheet is empty.");
-  const range = XLSX.utils.decode_range(sheet["!ref"]);
+  const range = xlsx.utils.decode_range(sheet["!ref"]);
   const selectedColumns = columnText.trim() === "*" ? Array.from({ length: range.e.c - range.s.c + 1 }, (_, i) => range.s.c + i) : columnText.split(",").map((value) => {
     const number = Number(value.trim());
     if (!Number.isInteger(number) || number < 1 || number > 16384) throw new Error("Enter * or 1-based column numbers such as 1,3.");
@@ -221,7 +226,7 @@ function removeDuplicateRows(workbook: XLSX.WorkBook, sheetName: string, columnT
   const rows: number[] = [];
   const seen = new Set<string>();
   for (let r = range.s.r; r <= range.e.r; r++) {
-    const key = JSON.stringify(selectedColumns.map((c) => stableCell(sheet[XLSX.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined)));
+    const key = JSON.stringify(selectedColumns.map((c) => stableCell(sheet[xlsx.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined)));
     if (header && r === range.s.r) { rows.push(r); seen.add(key); continue; }
     if (!seen.has(key)) { seen.add(key); rows.push(r); }
   }
@@ -238,23 +243,25 @@ function removeDuplicateRows(workbook: XLSX.WorkBook, sheetName: string, columnT
   for (const oldRow of rows) {
     const newRow = newRowByOld.get(oldRow)!;
     for (let c = range.s.c; c <= range.e.c; c++) {
-      const oldAddress = XLSX.utils.encode_cell({ r: oldRow, c }), cell = original.get(oldAddress);
-      if (cell) sheet[XLSX.utils.encode_cell({ r: newRow, c })] = { ...cell };
+      const oldAddress = xlsx.utils.encode_cell({ r: oldRow, c }), cell = original.get(oldAddress);
+      if (cell) sheet[xlsx.utils.encode_cell({ r: newRow, c })] = { ...cell };
     }
   }
-  sheet["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: range.s.c }, e: { r: rows.length - 1, c: range.e.c } });
+  sheet["!ref"] = xlsx.utils.encode_range({ s: { r: 0, c: range.s.c }, e: { r: rows.length - 1, c: range.e.c } });
   if (merged.length) sheet["!merges"] = merged.map((merge) => ({ s: { ...merge.s, r: newRowByOld.get(merge.s.r) ?? merge.s.r }, e: { ...merge.e, r: newRowByOld.get(merge.e.r) ?? merge.e.r } }));
   if (sheet["!rows"]) sheet["!rows"] = rows.map((r) => sheet["!rows"]![r]);
   return { removed, kept: rows.length };
 }
 
-function workbookArrayBuffer(workbook: XLSX.WorkBook) {
-  const output = XLSX.write(workbook, { bookType: "xlsx", type: "array", compression: true, cellStyles: true });
+async function workbookArrayBuffer(workbook: XLSX.WorkBook) {
+  const xlsx = await loadXLSX();
+  const output = xlsx.write(workbook, { bookType: "xlsx", type: "array", compression: true, cellStyles: true });
   return output instanceof ArrayBuffer ? output : output.buffer.slice(output.byteOffset, output.byteOffset + output.byteLength) as ArrayBuffer;
 }
 
 async function splitWorkbook(workbook: XLSX.WorkBook, selectedSheets: string[]) {
   if (!selectedSheets.length) throw new Error("Select at least one worksheet to export.");
+  const { default: JSZip } = await loadJSZip();
   const output = new JSZip(), used = new Set<string>();
   for (const name of selectedSheets) {
     const sheet = workbook.Sheets[name];
@@ -263,19 +270,20 @@ async function splitWorkbook(workbook: XLSX.WorkBook, selectedSheets: string[]) 
     while (used.has(fileName.toLowerCase())) fileName = `${safeLeaf(name)}-${suffix++}.xlsx`;
     used.add(fileName.toLowerCase());
     const part: XLSX.WorkBook = { SheetNames: [name], Sheets: { [name]: sheet }, Props: workbook.Props, Custprops: workbook.Custprops, Workbook: { Sheets: [{ name, Hidden: 0 }] } };
-    output.file(fileName, new Uint8Array(workbookArrayBuffer(part)));
+    output.file(fileName, new Uint8Array(await workbookArrayBuffer(part)));
   }
   return { blob: await output.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 5 } }), names: [...used] };
 }
 
-function mergeWorkbook(workbook: XLSX.WorkBook, selectedSheets: string[], keepHeader: boolean, includeSource: boolean) {
+async function mergeWorkbook(workbook: XLSX.WorkBook, selectedSheets: string[], keepHeader: boolean, includeSource: boolean) {
+  const xlsx = await loadXLSX();
   if (selectedSheets.length < 2) throw new Error("Select at least two worksheets to merge.");
   const rows: unknown[][] = [];
   let headerCreated = false;
   for (const name of selectedSheets) {
     const sheet = workbook.Sheets[name];
     if (!sheet) throw new Error(`Worksheet “${name}” was not found.`);
-    const sourceRows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: "", blankrows: false });
+    const sourceRows = xlsx.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: "", blankrows: false });
     const start = keepHeader && headerCreated ? 1 : 0;
     for (let index = start; index < sourceRows.length; index++) {
       const source = sourceRows[index];
@@ -288,8 +296,8 @@ function mergeWorkbook(workbook: XLSX.WorkBook, selectedSheets: string[], keepHe
   }
   if (!rows.length) throw new Error("The selected worksheets contain no rows to merge.");
   if (rows.length > XLSX_MAX_CELLS) throw new Error("Merged output is limited to 1,000,000 rows.");
-  const out = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(out, XLSX.utils.aoa_to_sheet(rows), "Merged");
+  const out = xlsx.utils.book_new();
+  xlsx.utils.book_append_sheet(out, xlsx.utils.aoa_to_sheet(rows), "Merged");
   return { workbook: out, rows: rows.length };
 }
 
@@ -333,6 +341,7 @@ async function processOffice(kind: OfficeKind, file: OfficeFile, options: { sele
     const paths = Object.keys(zip.files).filter((name) => !zip.files[name].dir && /^ppt\/media\/[^/]+$/i.test(name)).sort((a, b) => a.localeCompare(b));
     if (!paths.length) throw new Error("No embedded images, audio or video media were found.");
     if (paths.length > 500) throw new Error("Media extraction is limited to 500 files.");
+    const { default: JSZip } = await loadJSZip();
     const out = new JSZip(), used = new Set<string>();
     for (const path of paths) {
       let name = safeLeaf(path), stem = name.replace(/\.[^.]*$/, ""), ext = name.match(/\.[^.]+$/)?.[0] ?? "", index = 2;
@@ -346,19 +355,19 @@ async function processOffice(kind: OfficeKind, file: OfficeFile, options: { sele
   const { workbook, expandedBytes } = await loadWorkbook(file.buffer, kind);
   setP(40, "Reading worksheet data…");
   if (kind === "xlsx-inspector") {
-    const report = workbookReport(workbook, file.name, expandedBytes), json = JSON.stringify(report, null, 2);
+    const report = await workbookReport(workbook, file.name, expandedBytes), json = JSON.stringify(report, null, 2);
     return { blob: new Blob([json], { type: "application/json;charset=utf-8" }), name: `${safeBaseName(file.name)}-inspection.json`, meta: `${report.sheetCount} worksheets · ${report.populatedCells} populated cells`, preview: json };
   }
   if (kind === "xlsx-duplicate-row-remover") {
-    const changed = removeDuplicateRows(workbook, options.selectedSheet, options.columns, options.header);
-    const out = workbookArrayBuffer(workbook), blob = new Blob([out], { type: CONFIG[kind].mime });
+    const changed = await removeDuplicateRows(workbook, options.selectedSheet, options.columns, options.header);
+    const out = await workbookArrayBuffer(workbook), blob = new Blob([out], { type: CONFIG[kind].mime });
     return { blob, name: `${safeBaseName(file.name)}-deduplicated.xlsx`, meta: `${changed.removed} duplicate rows removed · formulas and cell objects are carried through; review formulas that reference shifted rows; advanced Excel features may be simplified by the XLSX writer`, preview: `${options.selectedSheet}\n${changed.kept} rows retained\n${changed.removed} duplicate rows removed` };
   }
   if (kind === "xlsx-sheet-splitter") {
     const { blob, names } = await splitWorkbook(workbook, options.selectedSheets);
     return { blob, name: `${safeBaseName(file.name)}-sheets.zip`, meta: `${names.length} single-sheet workbooks · ZIP package`, preview: names.join("\n") };
   }
-  const merged = mergeWorkbook(workbook, options.selectedSheets, options.keepHeader, options.includeSource), out = workbookArrayBuffer(merged.workbook), blob = new Blob([out], { type: CONFIG[kind].mime });
+  const merged = await mergeWorkbook(workbook, options.selectedSheets, options.keepHeader, options.includeSource), out = await workbookArrayBuffer(merged.workbook), blob = new Blob([out], { type: CONFIG[kind].mime });
   return { blob, name: `${safeBaseName(file.name)}-merged.xlsx`, meta: `${merged.rows} merged rows in a new worksheet · formula results are exported as cached values and cell formatting is not retained`, preview: `${options.selectedSheets.join(" + ")}\n${merged.rows} output rows\nFormula cells use their last saved values; formatting is simplified.` };
 }
 

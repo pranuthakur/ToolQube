@@ -1,4 +1,4 @@
-import Papa from "papaparse";
+import { loadPapa } from "./lazy-deps";
 
 export const TEXT_MISSION_LIMIT = 500_000;
 const MAX_OUTPUT = 2 * 1024 * 1024;
@@ -53,8 +53,9 @@ export function convertIndentation(input: string, direction: "tabs-to-spaces" | 
   return artifact(lines.join(""), "converted-indentation.txt", direction.replaceAll("-", " ") + " · tab width " + width + " · " + (leadingOnly ? "leading indentation only" : "all whitespace"));
 }
 
-export function transformDelimiters(input: string, from: string, to: string) {
+export async function transformDelimiters(input: string, from: string, to: string) {
   limit(input); if (!input) throw new Error("Enter delimited text first.");
+  const Papa = (await loadPapa()).default;
   if (!from || !to || from === '"' || to === '"') throw new Error("Choose supported separators other than a quote character.");
   const parsed = Papa.parse<string[]>(input, { delimiter: from, quoteChar: '"', escapeChar: '"', dynamicTyping: false });
   if (parsed.errors.length) throw new Error("Could not parse delimited input: " + parsed.errors[0]!.message);
@@ -233,7 +234,8 @@ function cellText(value: unknown) {
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
   return JSON.stringify(value);
 }
-export function jsonToTsv(input: string, selectedColumns: string, flattenNested: boolean) {
+export async function jsonToTsv(input: string, selectedColumns: string, flattenNested: boolean) {
+  const Papa = (await loadPapa()).default;
   const root = parseJson(input), source = Array.isArray(root) ? root : [root];
   if (!source.length || source.length > MAX_ROWS || source.some((item) => !item || typeof item !== "object" || Array.isArray(item))) throw new Error("JSON to TSV expects 1–100,000 objects or an array of objects.");
   const rows = source.map((item) => flattenNested ? flattenObject(item as Record<string, unknown>) : item as Record<string, unknown>);
@@ -251,8 +253,9 @@ function inferCell(value: string) {
   }
   return value;
 }
-export function tsvToJson(input: string, hasHeader: boolean, inferTypes: boolean) {
+export async function tsvToJson(input: string, hasHeader: boolean, inferTypes: boolean) {
   limit(input); if (!input.trim()) throw new Error("Enter tab-separated data first.");
+  const Papa = (await loadPapa()).default;
   const parsed = Papa.parse<string[]>(input, { delimiter: "\t", quoteChar: '"', escapeChar: '"', skipEmptyLines: "greedy", dynamicTyping: false });
   if (parsed.errors.length) throw new Error("Malformed TSV: " + parsed.errors[0]!.message);
   const rows = parsed.data, width = rows[0]?.length ?? 0;

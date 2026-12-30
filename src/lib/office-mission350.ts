@@ -1,4 +1,4 @@
-﻿import JSZip from "jszip";
+﻿import type JSZip from "jszip";
 import { loadCheckedOfficeZip, readOfficeXml } from "@/lib/office-secure";
 import { OFFICE_ZIP_LIMITS } from "@/lib/office-zip";
 import type { OfficeOutput } from "@/lib/office-expansion";

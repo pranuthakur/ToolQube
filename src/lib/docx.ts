@@ -10,8 +10,9 @@
  * \uN unicode, ignorable destinations) — not a regex strip.
  */
 
-import JSZip from "jszip";
-import { PDFDocument, StandardFonts, rgb } from "@/lib/pdf";
+import type JSZip from "jszip";
+import { loadJSZip } from "@/lib/lazy-deps";
+import type { PDFDocument } from "@/lib/pdf-doc";
 import { esc, safeUrl } from "@/lib/markdown";
 import { loadSafeOfficeZip, type OfficeReadOptions } from "@/lib/office-zip";
 import { loadCheckedOfficeZip } from "@/lib/office-secure";
@@ -440,12 +441,13 @@ function drawLine(
   f: PdfFonts,
   x: number,
   y: number,
-  size: number
+  size: number,
+  color: import("pdf-lib").RGB
 ) {
   let cx = x;
   for (const p of pieces) {
     const font = fontFor(f, p.bold, p.italic);
-    page.drawText(cleanWinAnsi(p.text), { x: cx, y, size, font, color: rgb(0.12, 0.1, 0.09) });
+    page.drawText(cleanWinAnsi(p.text), { x: cx, y, size, font, color });
     cx += font.widthOfTextAtSize(cleanWinAnsi(p.text), size);
   }
 }
@@ -454,7 +456,9 @@ export async function docxToPdf(buf: ArrayBuffer, onProgress?: (pct: number) => 
   const blocks = await parseDocx(buf);
   onProgress?.(20);
 
+  const { PDFDocument, StandardFonts, rgb } = await import("@/lib/pdf-doc");
   const doc = await PDFDocument.create();
+  const textColor = rgb(0.12, 0.1, 0.09);
   const f: PdfFonts = {
     reg: await doc.embedFont(StandardFonts.Helvetica),
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
@@ -478,7 +482,7 @@ export async function docxToPdf(buf: ArrayBuffer, onProgress?: (pct: number) => 
     const lines = layoutLines(pieces, f, size, maxW - indent);
     for (const ln of lines) {
       ensure(size * 1.4);
-      drawLine(page, ln.pieces, f, M + indent, y, size);
+      drawLine(page, ln.pieces, f, M + indent, y, size, textColor);
       y -= size * 1.35;
     }
     y -= gapAfter;
@@ -543,7 +547,8 @@ async function docxZip(documentXml: string, title?: string): Promise<Uint8Array>
   const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xmlEsc(t ?? "")}</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString()}</dcterms:created></cp:coreProperties>`;
 
-  const zip = new JSZip();
+  const JSZipCtor = (await loadJSZip()).default;
+  const zip = new JSZipCtor();
   zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`);
   zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

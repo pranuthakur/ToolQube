@@ -4,7 +4,6 @@ import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 import { SectionLabel, useProcessor } from "./shared";
-import { pdf350 } from "@/lib/pdf-mission350";
 
 type F={name:string;size:number;buffer:ArrayBuffer};
 function PdfPanel({title,action,description,edit=false,compare=false}:{title:string;action:string;description:string;edit?:boolean;compare?:boolean}){
@@ -12,7 +11,7 @@ function PdfPanel({title,action,description,edit=false,compare=false}:{title:str
  const {progress,result,busy,run,reset,setResult}=useProcessor();
  const pick=(which:"first"|"second")=>(files:File[])=>{const f=files[0];if(!f)return;if(!/\.pdf$/i.test(f.name)||f.size>50*1024*1024){toast("Choose a PDF file under 50 MB.");return;}void f.arrayBuffer().then(buffer=>{const value={name:f.name,size:f.size,buffer};which==="first"?setFile(value):setSecond(value);reset();}).catch(()=>toast("Could not read this PDF."));};
  const clear=()=>{setFile(null);setSecond(null);reset();};
- const process=()=>run(async p=>{if(!file)throw Error("Choose a PDF first.");if(compare&&!second)throw Error("Choose both PDFs.");p(15,"Inspecting PDF locally…");const settings:any={field,required,readOnly,types:types.split(",").map(x=>x.trim()).filter(Boolean),orientation,minWidth,maxWidth,minHeight,maxHeight,tolerance,format,duplex,printScaling:scaling,copies,second:second?.buffer};const out=await pdf350(file.buffer,file.name,action,settings);setResult({blob:out.blob,name:out.name,meta:out.meta});p(100,"Complete");});
+ const process=()=>run(async p=>{if(!file)throw Error("Choose a PDF first.");if(compare&&!second)throw Error("Choose both PDFs.");p(15,"Inspecting PDF locally…");const settings:any={field,required,readOnly,types:types.split(",").map(x=>x.trim()).filter(Boolean),orientation,minWidth,maxWidth,minHeight,maxHeight,tolerance,format,duplex,printScaling:scaling,copies,second:second?.buffer};const out=await (await import("@/lib/pdf-mission350")).pdf350(file.buffer,file.name,action,settings);setResult({blob:out.blob,name:out.name,meta:out.meta});p(100,"Complete");});
  const num=(label:string,value:number,set:(v:number)=>void)=><label className="block text-sm">{label}<input className="input mt-1 w-full" type="number" min={0} max={10000} value={value} onChange={e=>set(Math.max(0,Number(e.target.value)||0))}/></label>;
  return <div className="space-y-5"><div className="card space-y-4 p-5"><SectionLabel>{title}</SectionLabel><p className="text-sm text-[var(--muted)]">{description}</p><UploadZone accept={{"application/pdf":[".pdf"]}} multiple={false} onFiles={pick("first")} title={file?"Choose another PDF":"Drop a PDF file here"} subtitle="Processed locally · maximum 50 MB" compact={!!file}/>{file&&<div className="flex items-center gap-3 text-sm"><span className="min-w-0 flex-1 truncate">{file.name}</span><button className="btn btn-ghost px-3 py-1" onClick={()=>{setFile(null);reset();}}>Remove</button></div>}
  {compare&&<><UploadZone accept={{"application/pdf":[".pdf"]}} multiple={false} onFiles={pick("second")} title={second?"Choose another comparison PDF":"Drop the second PDF here"} subtitle="Comparison uses selectable text and page dimensions" compact={!!second}/>{second&&<p className="text-xs">Comparison file: {second.name}</p>}</>}

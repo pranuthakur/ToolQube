@@ -1,15 +1,12 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import JSZip from "jszip";
-import { PDFDocument, degrees, rgb, StandardFonts } from "@/lib/pdf";
-import { ensurePdfWorker, pdfjsLib } from "@/lib/pdf";
+import { loadJSZip } from "@/lib/lazy-deps";
 import { UploadZone } from "@/components/upload-zone";
-import { ProcessingProgress } from "@/components/processing-progress";
-import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 import { fmtSize, baseName, PDF_ACCEPT, IMG_ACCEPT, downloadBlob } from "@/lib/utils";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
+import { Shell } from "./shell";
 
 const tick = () => new Promise((r) => setTimeout(r, 25));
 
@@ -28,6 +25,7 @@ export function CompressTool() {
   }, [setResult]);
 
   const process = () => run(async (setP) => {
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     setP(15, "Parsing PDF…");
     const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
     setP(55, "Rebuilding object streams…");
@@ -81,9 +79,11 @@ export function PdfToJpgTool() {
   const process = () => run(async (setP) => {
     setRendering(true);
     try {
+      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
       setP(8, "Opening PDF…");
-      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(file!.buf.slice(0)) }).promise;
+      const pdf = await loadPdfDocument(new Uint8Array(file!.buf.slice(0)));
+      try {
       setCount(pdf.numPages);
       const sc = parseFloat(scale);
       const base = baseName(file!.name);
@@ -101,17 +101,19 @@ export function PdfToJpgTool() {
         await tick();
       }
       setP(96, "Packaging…");
+      const { default: JSZip } = await loadJSZip();
       const zip = new JSZip();
       out.forEach((p) => zip.file(p.name, p.blob));
       const zipBlob = await zip.generateAsync({ type: "blob" });
       setPages(out);
       setResult({ blob: zipBlob, name: `${base}_jpg.zip`, meta: `${out.length} JPG images` });
-      await pdf.destroy();
+      } finally { await pdf.destroy(); }
     } finally { setRendering(false); }
   });
 
   const downloadAll = async () => {
     if (!pages?.length) return;
+    const { default: JSZip } = await loadJSZip();
     const zip = new JSZip();
     pages.forEach((p) => zip.file(p.name, p.blob));
     const blob = await zip.generateAsync({ type: "blob" });
@@ -181,6 +183,7 @@ export function WatermarkTool() {
 
   const process = () => run(async (setP) => {
     if (!text.trim()) throw new Error("Enter watermark text");
+    const { PDFDocument, StandardFonts, rgb, degrees } = await import("@/lib/pdf-doc");
     setP(15, "Loading document…");
     const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
     const font = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -292,6 +295,7 @@ export function PageNumbersTool() {
   }, []);
 
   const process = () => run(async (setP) => {
+    const { PDFDocument, StandardFonts, rgb } = await import("@/lib/pdf-doc");
     setP(15, "Loading document…");
     const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
     const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -389,6 +393,7 @@ export function AddImagesTool() {
   }, []);
 
   const process = () => run(async (setP) => {
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     setP(15, "Loading document…");
     const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
     const image = img!.type === "image/png"
@@ -451,32 +456,5 @@ export function AddImagesTool() {
   );
 }
 
-/* ============================================================
-   shared shell
-   ============================================================ */
-export function Shell({ upload, preview, options, action, progress, result, onReset, previewResult }: {
-  upload: React.ReactNode;
-  preview?: React.ReactNode;
-  options?: React.ReactNode;
-  action: { label: string; disabled: boolean; busy: boolean; onClick: () => void };
-  progress: { pct: number; msg: string } | null;
-  result: { blob: Blob; name: string; meta: string; original?: File } | null;
-  onReset: () => void;
-  previewResult?: boolean;
-}) {
-  return (
-    <div className="space-y-6">
-      {upload}
-      {preview}
-      {options}
-      <ProcessingProgress pct={progress?.pct ?? null} msg={progress?.msg} />
-      {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta} onReset={onReset}
-        preview={previewResult} original={result.original} />}
-      <div>
-        <button className="btn btn-primary px-7 py-3 text-sm" disabled={action.disabled || action.busy} onClick={action.onClick}>
-          {action.busy ? "Processing…" : action.label}
-        </button>
-      </div>
-    </div>
-  );
-}
+/* Shell moved to ./shell so non-PDF tools don't pull this module's
+   pdf-lib/pdfjs/jszip imports. */

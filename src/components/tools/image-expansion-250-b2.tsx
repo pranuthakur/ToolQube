@@ -1,12 +1,14 @@
 "use client";
 
+import { useImageProcessor } from "./use-image-processor";
+
 import { useEffect, useRef, useState } from "react";
-import JSZip from "jszip";
+import { loadJSZip } from "@/lib/lazy-deps";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { IMG_ALL_ACCEPT, baseName } from "@/lib/utils";
-import { Shell } from "./pdf-edit";
-import { SectionLabel, useProcessor } from "./shared";
+import { Shell } from "./shell";
+import { SectionLabel } from "./shared";
 import { useImgState, previewNode } from "./image-adjust";
 import { canvasToBlob } from "./image-utils";
 import { loadSource, makeCanvas, pixels, putPixels, hexToRgb } from "./imgfx";
@@ -44,7 +46,6 @@ async function withCanvas(img: NonNullable<ReturnType<typeof useImgState>["img"]
   try {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new Error("Canvas is not available in this browser.");
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
     transform(source, canvas);
     const blob = await canvasToBlob(canvas, "image/png");
     return { blob, name: `${baseName(img.name)}-${name}.png`, meta: `${canvas.width} × ${canvas.height} px · PNG · processed locally` };
@@ -77,7 +78,7 @@ function ramp(stops: RgbRamp, amount: number): [number, number, number] {
 
 export function ImageChannelClippingAnalyzerTool() {
   const { img, pick } = useImgState(), [cutoff, setCutoff] = useState(1), [summary, setSummary] = useState<Array<{ channel: string; dark: string; bright: string; mean: string }>>([]);
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(img);
   const process = () => run(async (setP) => {
     if (!img) return;
     const source = await loadSource(img.url), canvas = makeCanvas(img.w, img.h);
@@ -104,12 +105,12 @@ export function ImageChannelClippingAnalyzerTool() {
       setResult({ blob: new Blob([text], { type: "text/csv" }), name: `${baseName(img.name)}-channel-clipping.csv`, meta: `${visible.toLocaleString()} visible pixels · alpha-zero pixels excluded · clipping cutoff ${cutoff}/255` }); setP(100);
     } finally { source.src = ""; canvas.width = 0; canvas.height = 0; }
   });
-  return <ImageShell img={img} pick={pick} options={<div className="card space-y-3 p-4"><label className="block text-sm">Clipping cutoff (0–8)<input aria-label="Clipping cutoff" type="number" min="0" max="8" className="input ml-2 w-24" value={cutoff} onChange={(e) => setCutoff(Math.max(0, Math.min(8, Number(e.target.value) || 0)))} /></label><p className="text-xs text-[var(--muted)]">Counts channel samples at or below the cutoff and at or above 255 minus the cutoff. This is a clipping diagnostic, not a histogram.</p>{summary.length > 0 && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Channel</th><th className="p-2">Near black</th><th className="p-2">Near white</th><th className="p-2">Mean</th></tr></thead><tbody>{summary.map((r) => <tr key={r.channel}><td className="p-2">{r.channel}</td><td className="p-2">{Number(r.dark).toFixed(2)}%</td><td className="p-2">{Number(r.bright).toFixed(2)}%</td><td className="p-2">{Number(r.mean).toFixed(2)}</td></tr>)}</tbody></table></div>}</div>} action={{ label: "Analyze channel clipping", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
+  return <ImageShell img={img} pick={pick} options={<div className="card space-y-3 p-4"><label className="block text-sm">Clipping cutoff (0–8)<input aria-label="Clipping cutoff" type="number" min="0" max="8" className="input ml-2 w-24" value={cutoff} onChange={(e) => setCutoff(Math.max(0, Math.min(8, Number(e.target.value) || 0)))} /></label><p className="text-xs text-[var(--muted)]">Counts channel samples at or below the cutoff and at or above 255 minus the cutoff. This is a clipping diagnostic, not a histogram.</p>{result && summary.length > 0 && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Channel</th><th className="p-2">Near black</th><th className="p-2">Near white</th><th className="p-2">Mean</th></tr></thead><tbody>{summary.map((r) => <tr key={r.channel}><td className="p-2">{r.channel}</td><td className="p-2">{Number(r.dark).toFixed(2)}%</td><td className="p-2">{Number(r.bright).toFixed(2)}%</td><td className="p-2">{Number(r.mean).toFixed(2)}</td></tr>)}</tbody></table></div>}</div>} action={{ label: "Analyze channel clipping", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
 }
 
 export function ImagePrintSizeCalculatorTool() {
   const { img, pick } = useImgState(), [dpi, setDpi] = useState(300);
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(img);
   const process = () => run(async (setP) => {
     if (!img) return;
     const safeDpi = Math.max(30, Math.min(1200, Math.round(dpi)));
@@ -124,7 +125,7 @@ function gray(data: Uint8ClampedArray, index: number) { return (data[index] * 0.
 
 export function ImageFalseColorGeneratorTool() {
   const { img, pick } = useImgState(), [palette, setPalette] = useState("thermal");
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(img);
   const render = (source: HTMLImageElement, canvas: HTMLCanvasElement) => {
     ensurePixelBudget(canvas.width, canvas.height);
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!; ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
@@ -147,7 +148,7 @@ export function ImageFalseColorGeneratorTool() {
 
 export function ImageGradientMapEditorTool() {
   const { img, pick } = useImgState(), [shadow, setShadow] = useState("#14264d"), [mid, setMid] = useState("#b98758"), [highlight, setHighlight] = useState("#f6e9c8");
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(img);
   const render = (source: HTMLImageElement, canvas: HTMLCanvasElement) => {
     ensurePixelBudget(canvas.width, canvas.height);
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!; ctx.drawImage(source, 0, 0, canvas.width, canvas.height); const data = pixels(canvas);
@@ -166,7 +167,7 @@ function ColorPicker({ label, value, onChange }: { label: string; value: string;
 
 export function ImageExposureBracketingGeneratorTool() {
   const { img, pick } = useImgState(), [variants, setVariants] = useState(5), [range, setRange] = useState(2);
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(img);
   const renderPreview = (source: HTMLImageElement, canvas: HTMLCanvasElement) => {
     ensurePixelBudget(canvas.width, canvas.height);
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!; ctx.drawImage(source, 0, 0, canvas.width, canvas.height); const data = pixels(canvas);
@@ -176,7 +177,7 @@ export function ImageExposureBracketingGeneratorTool() {
   };
   const preview = previewNode(img, renderPreview, [variants, range]);
   const process = () => run(async (setP) => {
-    if (!img) return; ensurePixelBudget(img.w, img.h); const source = await loadSource(img.url), zip = new JSZip();
+    if (!img) return; ensurePixelBudget(img.w, img.h); const source = await loadSource(img.url); const { default: JSZip } = await loadJSZip(); const zip = new JSZip();
     try {
       for (let variant = 0; variant < variants; variant++) {
         const ev = -range + 2 * range * variant / (variants - 1), canvas = makeCanvas(img.w, img.h);
@@ -202,7 +203,7 @@ function exposeSrgb(value: number, multiplier: number) { const srgb = value / 25
 export function ImageMorphologyEditorTool() {
   const { img, pick } = useImgState(), [operation, setOperation] = useState("dilate"), [threshold, setThreshold] = useState(128), [kernel, setKernel] = useState(3), [iterations, setIterations] = useState(1);
   const workerRef = useRef<Worker | null>(null);
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(img);
   useEffect(() => () => { workerRef.current?.terminate(); workerRef.current = null; }, []);
   const process = () => run(async (setP) => {
     if (!img) return; ensurePixelBudget(img.w, img.h, MAX_MORPH_PIXELS); setP(10, "Preparing morphology worker…");
@@ -227,7 +228,7 @@ export function ImageMorphologyEditorTool() {
 
 export function ImageChromaKeyTool() {
   const { img, pick } = useImgState(), [keyColor, setKeyColor] = useState("#00ff00"), [tolerance, setTolerance] = useState(70), [softness, setSoftness] = useState(40), [spill, setSpill] = useState(35);
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(img);
   const render = (source: HTMLImageElement, canvas: HTMLCanvasElement) => {
     ensurePixelBudget(canvas.width, canvas.height);
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!; ctx.drawImage(source, 0, 0, canvas.width, canvas.height); const data = pixels(canvas), [kr, kg, kb] = parseColor(keyColor);
@@ -255,7 +256,7 @@ function gcd(a: number, b: number): number { return b ? gcd(b, a % b) : a || 1; 
 
 export function ImageAspectRatioAnalyzerTool() {
   const { img, pick } = useImgState();
-  const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const { progress, result, busy, run, reset, setResult } = useImageProcessor(img);
   const process = () => run(async (setP) => {
     if (!img) return;
     const common = gcd(img.w, img.h), ratio = `${img.w / common}:${img.h / common}`, rows: unknown[][] = [["format", "targetRatio", "ratioDifferencePercent", "fitWidthPx", "fitHeightPx"]];

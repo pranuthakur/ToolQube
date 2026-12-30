@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { PDFDocument } from "@/lib/pdf";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 import { fmtSize, baseName, PDF_ACCEPT } from "@/lib/utils";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 
 interface Meta {
   title: string;
@@ -41,6 +40,7 @@ export function PdfMetadataTool() {
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
     const buf = await f.arrayBuffer();
     try {
+      const { PDFDocument } = await import("@/lib/pdf-doc");
       // updateMetadata:false — pdf-lib otherwise overwrites Producer/ModDate on load
       const doc = await PDFDocument.load(new Uint8Array(buf.slice(0)), { ignoreEncryption: true, updateMetadata: false });
       const m: Meta = {
@@ -65,6 +65,7 @@ export function PdfMetadataTool() {
 
   const process = () => run(async (setP) => {
     if (!file) return;
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     setP(20, "Loading PDF…");
     const doc = await PDFDocument.load(new Uint8Array(file.buf.slice(0)), { ignoreEncryption: true });
     setP(50, "Updating metadata…");

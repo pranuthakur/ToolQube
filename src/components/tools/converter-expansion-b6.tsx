@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { parse as parseToml } from "smol-toml";
+import { loadToml } from "@/lib/lazy-deps";
 import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 import { SectionLabel, useProcessor } from "./shared";
@@ -71,6 +71,7 @@ export function TomlToJsonTool() {
   const process = () => run(async (setP) => {
     if (!text.trim()) throw new Error("Enter TOML to convert.");
     if (text.length > MAX_CONVERTER_INPUT) throw new Error("TOML input is limited to 1,000,000 characters.");
+    const { parse: parseToml } = await loadToml();
     let parsed: unknown;
     try { parsed = parseToml(text, { unsafeKeyBehaviour: "throw", integersAsBigInt: "asNeeded" }); }
     catch (e) { throw new Error(e instanceof Error ? `Invalid TOML: ${e.message}` : "Invalid TOML syntax."); }

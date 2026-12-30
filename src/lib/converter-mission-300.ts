@@ -1,4 +1,4 @@
-import Papa from "papaparse";
+import { loadPapa } from "./lazy-deps";
 
 const MAX_INPUT = 1_000_000;
 const MAX_ROWS = 100_000;
@@ -12,8 +12,9 @@ function output(text: string, filename: string, meta: string, mime = "text/plain
   if (text.length > MAX_OUTPUT) throw new Error("Generated output exceeds the 5 MB limit.");
   return { text, filename, mime, meta };
 }
-function csvRows(input: string): string[][] {
+async function csvRows(input: string): Promise<string[][]> {
   guard(input);
+  const Papa = (await loadPapa()).default;
   const parsed = Papa.parse<string[]>(input, { delimiter: ",", quoteChar: '"', escapeChar: '"', dynamicTyping: false, skipEmptyLines: "greedy" });
   if (parsed.errors.length) throw new Error("CSV could not be parsed: " + parsed.errors[0]!.message);
   if (!parsed.data.length || parsed.data.length > MAX_ROWS) throw new Error("CSV must contain 1 to 100,000 rows.");
@@ -25,8 +26,8 @@ function csvRows(input: string): string[][] {
 function markdownCell(value: string) {
   return value.replaceAll("\\", "\\\\").replaceAll("|", "\\|").replace(/\r\n|\r|\n/g, "<br>");
 }
-export function csvToMarkdownTable(input: string, alignment: "left" | "center" | "right" = "left") {
-  const rows = csvRows(input), width = rows[0]!.length;
+export async function csvToMarkdownTable(input: string, alignment: "left" | "center" | "right" = "left") {
+  const rows = await csvRows(input), width = rows[0]!.length;
   const align = alignment === "center" ? ":---:" : alignment === "right" ? "---:" : ":---";
   const lines = [
     "| " + rows[0]!.map(markdownCell).join(" | ") + " |",
@@ -54,8 +55,9 @@ function splitMarkdownRow(line: string): string[] {
 function markdownAlignmentRow(cells: string[]) {
   return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
 }
-export function markdownTableToCsv(input: string) {
+export async function markdownTableToCsv(input: string) {
   guard(input);
+  const Papa = (await loadPapa()).default;
   const lines = input.split(/\r\n|\n|\r/).filter((line) => line.trim());
   let start = -1;
   for (let index = 0; index + 1 < lines.length; index++) {

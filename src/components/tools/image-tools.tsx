@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
-import { PDFDocument, degrees } from "@/lib/pdf";
+import type { PDFDocument } from "@/lib/pdf-doc";
 import { UploadZone } from "@/components/upload-zone";
 import { ProcessingProgress } from "@/components/processing-progress";
 import { ResultCard } from "@/components/result-card";
@@ -155,6 +155,7 @@ export function JpgToPdfTool() {
   });
 
   const process = () => run(async (setP) => {
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     const doc = await PDFDocument.create();
     const m = +margin;
     for (let i = 0; i < images.length; i++) {
@@ -286,6 +287,7 @@ export function ImageToPdfTool() {
   const effDims = (im: ImgItem) => im.rot % 180 ? { w: im.h, h: im.w } : { w: im.w, h: im.h };
 
   const process = () => run(async (setP) => {
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     const doc = await PDFDocument.create();
     const entries: ({ image: import("pdf-lib").PDFImage; wPx: number; hPx: number } & { im: ImgItem })[] = [];
     for (let i = 0; i < images.length; i++) {

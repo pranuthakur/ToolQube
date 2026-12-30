@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
-import Papa from "papaparse";
+import { useState, useMemo, useCallback, useEffect } from "react";
+import { loadPapa } from "@/lib/lazy-deps";
 import { Copy, Check, Download, Eraser, UploadCloud, AlertTriangle } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn, downloadBlob } from "@/lib/utils";
@@ -31,7 +31,7 @@ function uniqueHeaders(fields: string[]): string[] {
   });
 }
 
-function parseCsv(text: string, delim: string, headers: boolean): Parsed {
+function parseCsv(text: string, delim: string, headers: boolean, Papa: typeof import("papaparse")): Parsed {
   const res = Papa.parse<string[]>(text, {
     delimiter: delim === "auto" ? "" : delim,
     header: false,
@@ -74,13 +74,19 @@ export function CsvToJsonTool() {
   const [copied, setCopied] = useState(false);
   const [fileName, setFileName] = useState("");
 
-  const parsed = useMemo(() => {
-    if (!text.trim()) return null;
-    try {
-      return parseCsv(text, delim, headers);
-    } catch (e) {
-      return { rows: [], fields: null, errors: [e instanceof Error ? e.message : "Parse failed"], delimiter: "," } as Parsed;
-    }
+  const [parsed, setParsed] = useState<Parsed | null>(null);
+  useEffect(() => {
+    if (!text.trim()) { setParsed(null); return; }
+    let cancelled = false;
+    void loadPapa().then(({ default: Papa }) => {
+      if (cancelled) return;
+      try {
+        setParsed(parseCsv(text, delim, headers, Papa));
+      } catch (e) {
+        setParsed({ rows: [], fields: null, errors: [e instanceof Error ? e.message : "Parse failed"], delimiter: "," });
+      }
+    });
+    return () => { cancelled = true; };
   }, [text, delim, headers]);
 
   const json = useMemo(() => (parsed && parsed.rows.length ? toJson(parsed, headers) : ""), [parsed, headers]);

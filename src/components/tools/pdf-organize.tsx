@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
-import JSZip from "jszip";
-import { PDFDocument, degrees } from "@/lib/pdf";
+import { useState, useCallback, useRef, useLayoutEffect } from "react";
+import { loadJSZip } from "@/lib/lazy-deps";
 import { usePdfThumbs } from "@/hooks/use-pdf-thumbs";
 import { UploadZone } from "@/components/upload-zone";
 import { ProcessingProgress } from "@/components/processing-progress";
@@ -11,6 +10,23 @@ import { toast } from "@/lib/toast";
 import { fmtSize, baseName, PDF_ACCEPT } from "@/lib/utils";
 import { useProcessor, PdfFileList, SectionLabel, type PdfFile, type Progress } from "./shared";
 
+// A completed job belongs only to the input snapshot that started it.
+function useDocumentProcessor(input: PdfFile | PdfFile[] | null) {
+  const processor = useProcessor();
+  const { reset, setResult } = processor;
+  const current = useRef(input);
+  useLayoutEffect(() => {
+    current.current = input;
+    reset();
+  }, [input, reset]);
+  return {
+    ...processor,
+    setResult: (value: NonNullable<typeof processor.result>) => {
+      if (current.current === input) setResult(value);
+    },
+  };
+}
+
 const tick = () => new Promise((r) => setTimeout(r, 25));
 
 /* ============================================================
@@ -18,7 +34,7 @@ const tick = () => new Promise((r) => setTimeout(r, 25));
    ============================================================ */
 export function MergeTool() {
   const [files, setFiles] = useState<PdfFile[]>([]);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useDocumentProcessor(files);
   const seq = useRef(0);
 
   const addFiles = useCallback(async (fs: File[]) => {
@@ -40,6 +56,7 @@ export function MergeTool() {
     });
 
   const process = () => run(async (setP: (p: number, m?: string) => void) => {
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     const out = await PDFDocument.create();
     for (let i = 0; i < files.length; i++) {
       setP((i / files.length) * 90, `Merging ${files[i].name}…`);
@@ -82,7 +99,7 @@ export function SplitTool() {
   const [from, setFrom] = useState(1);
   const [to, setTo] = useState(1);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useDocumentProcessor(file);
   const thumbs = usePdfThumbs(file?.buf ?? null);
   const count = thumbs.count;
 
@@ -98,10 +115,12 @@ export function SplitTool() {
   });
 
   const process = () => run(async (setP) => {
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
     const base = baseName(file!.name);
     if (mode === "all") {
       setP(5, "Extracting pages…");
+      const { default: JSZip } = await loadJSZip();
       const zip = new JSZip();
       const n = doc.getPageCount();
       for (let i = 0; i < n; i++) {
@@ -134,6 +153,7 @@ export function SplitTool() {
   return (
     <ToolShell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} inputLabel="Select a PDF to split" title="Drop a PDF here" subtitle="Click thumbnails to select pages for extraction" />}
+      previewError={thumbs.error}
       preview={file && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -171,7 +191,7 @@ export function SplitTool() {
       )}
       action={{
         label: mode === "all" ? "Split all pages" : "Extract pages",
-        disabled: !file || (mode === "selected" && selected.size === 0) || (mode === "range" && to < from),
+        disabled: !file || !count || (mode === "selected" && selected.size === 0) || (mode === "range" && to < from),
         busy, onClick: process,
       }}
       progress={progress}
@@ -189,7 +209,7 @@ export function RotateTool() {
   const [mode, setMode] = useState<"all" | "pick">("all");
   const [angle, setAngle] = useState<-90 | 90 | 180>(90);
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useDocumentProcessor(file);
   const thumbs = usePdfThumbs(file?.buf ?? null);
   const count = thumbs.count;
 
@@ -201,6 +221,7 @@ export function RotateTool() {
   }, []);
 
   const process = () => run(async (setP) => {
+    const { PDFDocument, degrees } = await import("@/lib/pdf-doc");
     setP(10, "Loading document…");
     const src = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
     const out = await PDFDocument.create();
@@ -223,6 +244,7 @@ export function RotateTool() {
   return (
     <ToolShell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Fix sideways scans in seconds" />}
+      previewError={thumbs.error}
       preview={file && (
         <div className="space-y-4">
           <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {count ? `${count} pages` : ""}</span></p>
@@ -270,7 +292,7 @@ export function RotateTool() {
 export function ExtractTool() {
   const [file, setFile] = useState<PdfFile | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useDocumentProcessor(file);
   const thumbs = usePdfThumbs(file?.buf ?? null);
   const count = thumbs.count;
 
@@ -282,6 +304,7 @@ export function ExtractTool() {
   }, []);
 
   const process = () => run(async (setP) => {
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
     const idx = [...selected].sort((a, b) => a - b);
     setP(20, "Copying selected pages…");
@@ -302,6 +325,7 @@ export function ExtractTool() {
   return (
     <ToolShell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Click pages to select them" />}
+      previewError={thumbs.error}
       preview={file && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -342,7 +366,7 @@ export function OrganizeTool() {
   const [rots, setRots] = useState<Record<number, number>>({});
   const [deleted, setDeleted] = useState<Set<number>>(new Set());
   const [dragIdx, setDragIdx] = useState<number | null>(null);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useDocumentProcessor(file);
   const thumbs = usePdfThumbs(file?.buf ?? null);
   const count = thumbs.count || order.length;
 
@@ -351,6 +375,7 @@ export function OrganizeTool() {
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
     const buf = await f.arrayBuffer();
     try {
+      const { PDFDocument } = await import("@/lib/pdf-doc");
       const doc = await PDFDocument.load(new Uint8Array(buf), { ignoreEncryption: true });
       const n = doc.getPageCount();
       setFile({ id: 1, name: f.name, size: f.size, buf });
@@ -369,6 +394,7 @@ export function OrganizeTool() {
   });
 
   const process = () => run(async (setP) => {
+    const { PDFDocument, degrees } = await import("@/lib/pdf-doc");
     const src = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
     const out = await PDFDocument.create();
     const kept = order.filter((i) => !deleted.has(i));
@@ -390,6 +416,7 @@ export function OrganizeTool() {
   return (
     <ToolShell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Drag pages to reorder — rotate or delete as needed" />}
+      previewError={thumbs.error}
       preview={file && (
         <div className="space-y-3">
           <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {kept} of {order.length} pages kept</span></p>
@@ -449,9 +476,10 @@ export function OrganizeTool() {
 /* ============================================================
    shared shell
    ============================================================ */
-function ToolShell({ upload, preview, options, action, progress, result, onReset }: {
+function ToolShell({ upload, preview, previewError, options, action, progress, result, onReset }: {
   upload: React.ReactNode;
   preview?: React.ReactNode;
+  previewError?: string | null;
   options?: React.ReactNode;
   action: { label: string; disabled: boolean; busy: boolean; onClick: () => void };
   progress: Progress | null;
@@ -462,6 +490,7 @@ function ToolShell({ upload, preview, options, action, progress, result, onReset
     <div className="space-y-6">
       {upload}
       {preview}
+      {previewError && <p role="alert" className="text-sm">Could not read the PDF preview. Check that the file is valid and not password-protected, then try again.</p>}
       {options}
       <ProcessingProgress pct={progress?.pct ?? null} msg={progress?.msg} />
       {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta} onReset={onReset} />}

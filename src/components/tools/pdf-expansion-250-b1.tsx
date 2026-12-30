@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, StandardFonts, rgb } from "pdf-lib";
+import type { PDFDocument } from "pdf-lib";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { PDF_ACCEPT, baseName, fmtSize } from "@/lib/utils";
-import { pdfjsLib, ensurePdfWorker } from "@/lib/pdf";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { SectionLabel, useProcessor, type PdfFile } from "./shared";
 
 const MAX_PDF_BYTES = 50 * 1024 * 1024;
@@ -29,8 +28,9 @@ function bytesToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 }
 
 async function openPdf(buf: ArrayBuffer) {
+  const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
   ensurePdfWorker();
-  return pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+  return loadPdfDocument(new Uint8Array(buf.slice(0)));
 }
 
 function SinglePdfShell({ file, onFiles, options, action, progress, result, reset, preview, uploadTitle = "Drop a PDF file" }: {
@@ -107,6 +107,7 @@ export function PdfTocGeneratorTool() {
   const { progress, result, busy, run, reset, setResult } = useProcessor();
   const process = () => run(async (setP) => {
     if (!file) return;
+    const { PDFDocument, StandardFonts, rgb, PDFName } = await import("pdf-lib");
     const sourceDoc = await PDFDocument.load(file.buf.slice(0), { ignoreEncryption: false });
     if (sourceDoc.getPageCount() > 500) throw new Error("TOC generation is limited to 500 source pages.");
     let entries: TocEntry[] = [];
@@ -164,8 +165,11 @@ export function PdfTocGeneratorTool() {
   const loadBookmarks = async () => {
     if (!file) return;
     try {
-      const pdf = await openPdf(file.buf), outline = await pdf.getOutline();
-      setSource("bookmarks"); setManual(outline?.length ? `${outline.length} top-level bookmark(s) detected; generate to resolve destinations.` : "No bookmarks found."); await pdf.destroy();
+      const pdf = await openPdf(file.buf);
+      try {
+        const outline = await pdf.getOutline();
+        setSource("bookmarks"); setManual(outline?.length ? `${outline.length} top-level bookmark(s) detected; generate to resolve destinations.` : "No bookmarks found.");
+      } finally { await pdf.destroy(); }
     } catch { toast("Could not read PDF bookmarks."); }
   };
   return <SinglePdfShell file={file} onFiles={(files) => { setResult(null); readPdfFile(files, setFile); }} progress={progress} result={result} reset={reset} uploadTitle="Choose a PDF to add a contents page"
@@ -204,6 +208,7 @@ export function PdfContactSheetGeneratorTool() {
         const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not encode the contact sheet.")), "image/png"));
         if (format === "png") setResult({ blob: image, name: `${baseName(file.name)}-contact-sheet.png`, meta: `${pageNumbers.length} labeled pages · ${cols} columns · ${width}×${height}px` });
         else {
+          const { PDFDocument } = await import("pdf-lib");
           const doc = await PDFDocument.create(), embedded = await doc.embedPng(await image.arrayBuffer());
           const pageW = orientation === "landscape" ? 792 : 612, pageH = orientation === "landscape" ? 612 : 792;
           const scaleToPage = Math.min((pageW - 48) / width, (pageH - 48) / height), out = doc.addPage([pageW, pageH]);
@@ -276,7 +281,8 @@ export function PdfPageColorClassifierTool() {
 }
 
 type ActionFinding = { object: string; kind: string; keys: string };
-function inspectActionObjects(doc: PDFDocument): ActionFinding[] {
+async function inspectActionObjects(doc: PDFDocument): Promise<ActionFinding[]> {
+  const { PDFRef, PDFDict, PDFArray, PDFName } = await import("pdf-lib");
   const findings: ActionFinding[] = [], seenRefs = new Set<string>(), seenObjects = new WeakSet<object>();
   let visitedObjects = 0, truncated = false;
   const actionKeys = new Set(["OpenAction", "AA", "JavaScript", "JS", "Launch", "SubmitForm", "ImportData", "GoToR"]);
@@ -318,8 +324,9 @@ export function PdfJavascriptActionInspectorTool() {
   const { progress, result, busy, run, reset, setResult } = useProcessor();
   const process = () => run(async (setP) => {
     if (!file) return;
+    const { PDFDocument } = await import("pdf-lib");
     const doc = await PDFDocument.load(file.buf.slice(0));
-    const findings = inspectActionObjects(doc), rows = [["object", "finding", "dictionaryKeys"], ...findings.map((finding) => [finding.object, finding.kind, finding.keys])];
+    const findings = await inspectActionObjects(doc), rows = [["object", "finding", "dictionaryKeys"], ...findings.map((finding) => [finding.object, finding.kind, finding.keys])];
     const csv = toCsv(rows);
     setResult({ blob: new Blob([csv], { type: "text/csv" }), name: `${baseName(file.name)}-pdf-actions.csv`, meta: `${findings.length} action-related dictionaries · static inspection only · no action was executed` });
     setP(100);
@@ -338,6 +345,7 @@ export function PdfDimensionNormalizerTool() {
   const { progress, result, busy, run, reset, setResult } = useProcessor();
   const process = () => run(async (setP) => {
     if (!file) return;
+    const { PDFDocument, PDFName } = await import("pdf-lib");
     const source = await PDFDocument.load(file.buf.slice(0));
     if (source.getPageCount() > 300) throw new Error("Dimension normalization is limited to 300 pages.");
     if (preset === "Custom" && (customWidthMm < 50 || customWidthMm > 2000 || customHeightMm < 50 || customHeightMm > 2000)) throw new Error("Custom dimensions must be between 50 and 2,000 millimeters.");
@@ -419,6 +427,7 @@ export function PdfImageResolutionAuditorTool() {
   const process = () => run(async (setP) => {
     if (!file) return;
     const pdf = await openPdf(file.buf);
+    const { pdfjsLib } = await import("@/lib/pdf-view");
     try {
       if (pdf.numPages > 150) throw new Error("Image resolution auditing is limited to 150 pages.");
       const rows: unknown[][] = [["page", "image", "pixelWidth", "pixelHeight", "placedWidthPt", "placedHeightPt", "estimatedDpiX", "estimatedDpiY", "note"]];
@@ -430,7 +439,10 @@ export function PdfImageResolutionAuditorTool() {
           const fn = list.fnArray[i], args = list.argsArray[i] as any[];
           if (fn === pdfjsLib.OPS.save) stack.push([...matrix] as Matrix);
           else if (fn === pdfjsLib.OPS.restore && stack.length) matrix = stack.pop()!;
-          else if (fn === pdfjsLib.OPS.transform && Array.isArray(args?.[0])) matrix = multiplyMatrix(matrix, args[0]);
+          else if (fn === pdfjsLib.OPS.transform) {
+            const transform = Array.isArray(args?.[0]) ? args[0] : args;
+            if (transform?.length === 6) matrix = multiplyMatrix(matrix, transform);
+          }
           else if (fn === pdfjsLib.OPS.paintImageXObject || fn === pdfjsLib.OPS.paintInlineImageXObject || fn === pdfjsLib.OPS.paintInlineImageXObjectGroup) {
             let imageData: any = null;
             if (fn === pdfjsLib.OPS.paintImageXObject && typeof args?.[0] === "string") { try { imageData = page.objs.get(args[0]); } catch { imageData = null; } }
@@ -469,6 +481,7 @@ export function PdfMetadataComparatorTool() {
   const upload = <div className="grid gap-4 md:grid-cols-2">{files.map((file, i) => <div key={i} className="space-y-2"><SectionLabel>PDF {i + 1}</SectionLabel>{file ? <div className="card p-4"><p className="truncate text-sm font-semibold">{file.name}</p><p className="text-xs text-[var(--muted)]">{fmtSize(file.size)}</p><button className="btn btn-ghost mt-2 px-3 py-1" onClick={() => setFiles((old) => old.map((item, index) => index === i ? null : item))}>Replace PDF {i + 1}</button></div> : <UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={(selected) => onFiles(i, selected)} title={`Choose PDF ${i + 1}`} subtitle="Metadata read locally" compact />}</div>)}</div>;
   const process = () => run(async (setP) => {
     if (!files[0] || !files[1]) return;
+    const { PDFDocument } = await import("pdf-lib");
     const docs = await Promise.all(files.map((file) => PDFDocument.load(file!.buf.slice(0))));
     const left = pdfMetadata(docs[0]), right = pdfMetadata(docs[1]);
     const comparisons = Object.keys(left).map((field) => {

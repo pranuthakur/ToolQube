@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { utils } from "xlsx";
-import { parseDocx, type DocBlock, type DocRun } from "@/lib/docx";
-import { readPptxContent } from "@/lib/office-document-b5";
-import { readSafeXlsx, type Workbook } from "@/lib/office-xlsx";
+import { loadXLSX } from "@/lib/lazy-deps";
+import type { DocBlock, DocRun } from "@/lib/docx";
+import type { readPptxContent } from "@/lib/office-document-b5";
+import type { Workbook } from "@/lib/office-xlsx";
 
 type OfficeKind = "docx" | "xlsx" | "pptx";
 type Presentation = Awaited<ReturnType<typeof readPptxContent>>;
 type SlideContent = Awaited<ReturnType<Presentation["readSlide"]>>;
 type OfficeContent =
   | { kind: "docx"; blocks: DocBlock[] }
-  | { kind: "xlsx"; workbook: Workbook }
+  | { kind: "xlsx"; workbook: Workbook; utils: typeof import("xlsx").utils }
   | { kind: "pptx"; presentation: Presentation };
 
 const maxExpandedBytes = 32 * 1024 * 1024;
@@ -26,9 +26,21 @@ async function readOffice(blob: Blob, kind: OfficeKind, signal: AbortSignal): Pr
   signal.throwIfAborted();
   const options = { expandedBytes: maxExpandedBytes, signal };
   switch (kind) {
-    case "docx": return { kind, blocks: await parseDocx(bytes, options) };
-    case "xlsx": return { kind, workbook: await readSafeXlsx(bytes, { ...options, previewRows: sheetRows + 1 }) };
-    case "pptx": return { kind, presentation: await readPptxContent(bytes, options) };
+    case "docx": {
+      const { parseDocx } = await import("@/lib/docx");
+      signal.throwIfAborted();
+      return { kind, blocks: await parseDocx(bytes, options) };
+    }
+    case "xlsx": {
+      const [{ readSafeXlsx }, { utils }] = await Promise.all([import("@/lib/office-xlsx"), loadXLSX()]);
+      signal.throwIfAborted();
+      return { kind, utils, workbook: await readSafeXlsx(bytes, { ...options, previewRows: sheetRows + 1 }) };
+    }
+    case "pptx": {
+      const { readPptxContent } = await import("@/lib/office-document-b5");
+      signal.throwIfAborted();
+      return { kind, presentation: await readPptxContent(bytes, options) };
+    }
   }
 }
 
@@ -58,7 +70,7 @@ export function OfficePreview({ blob, kind }: { blob: Blob; kind: OfficeKind }) 
   if (typeof result === "string") return <p role="alert" className="break-words">Unable to preview this file. {result}</p>;
   switch (result.kind) {
     case "docx": return <DocumentContent blocks={result.blocks} />;
-    case "xlsx": return <SpreadsheetContent workbook={result.workbook} />;
+    case "xlsx": return <SpreadsheetContent {...result} />;
     case "pptx": return <PresentationContent presentation={result.presentation} />;
   }
 }
@@ -122,7 +134,7 @@ function DocumentContent({ blocks }: { blocks: DocBlock[] }) {
   );
 }
 
-function SpreadsheetContent({ workbook }: { workbook: Workbook }) {
+function SpreadsheetContent({ workbook, utils }: Extract<OfficeContent, { kind: "xlsx" }>) {
   const [selected, setSelected] = useState(workbook.SheetNames[0]);
   const sheet = workbook.Sheets[selected];
   const reference = sheet?.["!ref"];

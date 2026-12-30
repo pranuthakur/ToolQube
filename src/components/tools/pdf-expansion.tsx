@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { PDFDocument } from "@/lib/pdf";
-import { pdfjsLib, ensurePdfWorker } from "@/lib/pdf";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
 import { PDF_ACCEPT, baseName, fmtSize } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -38,7 +36,7 @@ function PdfExpansionTool({ mode }: { mode: Mode }) {
   const [horizontal, setHorizontal] = useState("center");
   const [vertical, setVertical] = useState("middle");
   const [targetSize, setTargetSize] = useState("a4p");
-  const [inkThreshold, setInkThreshold] = useState(0.15);
+  const [inkThreshold, setInkThreshold] = useState(0.005);
   const [rows, setRows] = useState<Array<Record<string, string | number>>>([]);
   const title = ({ poster: "PDF Poster Tiler", mirror: "PDF Mirror Pages", scale: "PDF Page Scaling", align: "PDF Page Alignment", blank: "PDF Blank Page Detector", sizes: "PDF Page Size Analyzer" } as const)[mode];
 
@@ -47,8 +45,10 @@ function PdfExpansionTool({ mode }: { mode: Mode }) {
     setP(8, "Opening PDF…");
 
     if (mode === "blank" || mode === "sizes") {
+      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
-      const doc = await pdfjsLib.getDocument({ data: new Uint8Array(file.buf.slice(0)) }).promise;
+      const doc = await loadPdfDocument(new Uint8Array(file.buf.slice(0)));
+      try {
       if (doc.numPages > MAX_RENDER_PAGES && mode === "blank") throw new Error(`Blank detection is limited to ${MAX_RENDER_PAGES} pages per document.`);
       if (doc.numPages > MAX_PDF_PAGES) throw new Error(`Analysis is limited to ${MAX_PDF_PAGES} pages per document.`);
       const records: Array<Record<string, string | number>> = [];
@@ -76,14 +76,16 @@ function PdfExpansionTool({ mode }: { mode: Mode }) {
         }
         page.cleanup(); await tick();
       }
-      await doc.destroy();
       setRows(records);
       const headers = Object.keys(records[0] ?? { page: 0 });
       const csv = [headers.join(","), ...records.map((r) => headers.map((h) => `"${String(r[h] ?? "").replaceAll('"', '""')}"`).join(","))].join("\r\n");
       setResult({ blob: new Blob([csv], { type: "text/csv;charset=utf-8" }), name: `${baseName(file.name)}_${mode === "blank" ? "blank-pages" : "page-sizes"}.csv`, meta: `${records.length} pages analyzed locally; ${mode === "blank" ? "blank status is a visual estimate" : "dimensions are in PDF points (1/72 inch)"}` });
-      setP(100); return;
+      setP(100);
+      } finally { await doc.destroy(); }
+      return;
     }
 
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });
     const pages = pdf.getPages();
     if (!pages.length) throw new Error("The selected PDF has no pages.");

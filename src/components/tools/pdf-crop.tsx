@@ -6,16 +6,15 @@ import { ResultCard } from "@/components/result-card";
 import { UploadZone } from "@/components/upload-zone";
 import { toast } from "@/lib/toast";
 import { PDF_ACCEPT, fmtSize } from "@/lib/utils";
-import { PDFDocument, ensurePdfWorker, pdfjsLib } from "@/lib/pdf";
 import { SectionLabel } from "./shared";
 
 type Margins = { top: number; right: number; bottom: number; left: number };
 type PdfInput = { name: string; size: number; bytes: Uint8Array; pages: number; boxes: { width: number; height: number }[] };
 
 async function renderPdfPage(bytes: Uint8Array, number: number): Promise<string> {
+  const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
   ensurePdfWorker();
-  const task = pdfjsLib.getDocument({ data: bytes.slice() });
-  const doc = await task.promise;
+  const doc = await loadPdfDocument(bytes.slice());
   try {
     const page = await doc.getPage(number);
     const viewport = page.getViewport({ scale: 0.8 });
@@ -29,6 +28,7 @@ async function renderPdfPage(bytes: Uint8Array, number: number): Promise<string>
 }
 
 async function cropPdf(input: PdfInput, pageNumber: number, allPages: boolean, margins: Margins): Promise<Uint8Array> {
+  const { PDFDocument } = await import("@/lib/pdf-doc");
   const doc = await PDFDocument.load(input.bytes.slice(), { ignoreEncryption: true });
   const pages = doc.getPages();
   const targets = allPages ? pages : [pages[pageNumber - 1]];
@@ -46,6 +46,11 @@ async function cropPdf(input: PdfInput, pageNumber: number, allPages: boolean, m
 }
 
 export function PdfCropTool() {
+  const [session, setSession] = useState(0);
+  return <Editor key={session} onReset={() => setSession((value) => value + 1)} />;
+}
+
+function Editor({ onReset }: { onReset: () => void }) {
   const [input, setInput] = useState<PdfInput | null>(null);
   const [page, setPage] = useState(1);
   const [allPages, setAllPages] = useState(false);
@@ -66,9 +71,10 @@ export function PdfCropTool() {
     const id = ++loadRequest.current; setBusy(true);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
+      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
+      const { PDFDocument } = await import("@/lib/pdf-doc");
       ensurePdfWorker();
-      const task = pdfjsLib.getDocument({ data: bytes.slice() });
-      const pdf = await task.promise;
+      const pdf = await loadPdfDocument(bytes.slice());
       let next: PdfInput;
       try {
         const pdfLibDoc = await PDFDocument.load(bytes.slice(), { ignoreEncryption: true });
@@ -77,7 +83,6 @@ export function PdfCropTool() {
       } finally { await pdf.destroy(); }
       if (id !== loadRequest.current) return;
       setInput(next); setPage(1); setAllPages(false); setCropped(null); setAfter(""); setResult(null);
-      const image = await renderPdfPage(bytes, 1); if (id === loadRequest.current) setBefore(image);
     } catch (error) { if (id === loadRequest.current) toast(error instanceof Error ? `Could not read this PDF: ${error.message}` : "Could not read this PDF. It may be damaged or password-protected."); }
     finally { if (id === loadRequest.current) setBusy(false); }
   }, []);
@@ -94,14 +99,16 @@ export function PdfCropTool() {
   };
 
   const prepareCrop = async () => {
-    if (!input) return;
+    if (!input || busy) return;
+    const id = ++loadRequest.current;
     setBusy(true); setAfter(""); setCropped(null); setResult(null);
     try {
       const bytes = await cropPdf(input, page, allPages, margins);
       const image = await renderPdfPage(bytes, page);
+      if (id !== loadRequest.current) return;
       setCropped(bytes); setAfter(image);
-    } catch (error) { toast(error instanceof Error ? error.message : "Could not preview the crop."); }
-    finally { setBusy(false); }
+    } catch (error) { if (id === loadRequest.current) toast(error instanceof Error ? error.message : "Could not preview the crop."); }
+    finally { if (id === loadRequest.current) setBusy(false); }
   };
 
   const exportPdf = () => {
@@ -117,12 +124,14 @@ export function PdfCropTool() {
   const box = input.boxes[page - 1];
   const cropStyle = box ? { left: `${margins.left / box.width * 100}%`, right: `${margins.right / box.width * 100}%`, top: `${margins.top / box.height * 100}%`, bottom: `${margins.bottom / box.height * 100}%` } : undefined;
   return <div className="space-y-5">
+    <button type="button" className="btn btn-ghost" onClick={onReset}>Start over</button>
+    <fieldset disabled={busy} className="min-w-0 space-y-5">
     <div className="card flex flex-wrap items-center gap-3 p-4">
       <Crop size={19} className="text-[var(--primary)]" />
       <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{input.name}</p><p className="text-xs text-[var(--muted)]">{input.pages} pages · {fmtSize(input.size)}</p></div>
-      <button type="button" className="btn btn-ghost p-2" aria-label="Previous page" disabled={page <= 1} onClick={() => { setPage((n) => n - 1); setAfter(""); setCropped(null); }}><ChevronLeft /></button>
-      <label className="label-mono">Page<input aria-label="Page number" className="input ml-2 w-20" type="number" min="1" max={input.pages} value={page} onChange={(e) => { const n = Math.max(1, Math.min(input.pages, +e.target.value || 1)); setPage(n); setAfter(""); setCropped(null); }} /></label>
-      <button type="button" className="btn btn-ghost p-2" aria-label="Next page" disabled={page >= input.pages} onClick={() => { setPage((n) => n + 1); setAfter(""); setCropped(null); }}><ChevronRight /></button>
+      <button type="button" className="btn btn-ghost p-2" aria-label="Previous page" disabled={page <= 1} onClick={() => { setPage((n) => n - 1); setAfter(""); setCropped(null); setResult(null); }}><ChevronLeft /></button>
+      <label className="label-mono">Page<input aria-label="Page number" className="input ml-2 w-20" type="number" min="1" max={input.pages} value={page} onChange={(e) => { const n = Math.max(1, Math.min(input.pages, +e.target.value || 1)); setPage(n); setAfter(""); setCropped(null); setResult(null); }} /></label>
+      <button type="button" className="btn btn-ghost p-2" aria-label="Next page" disabled={page >= input.pages} onClick={() => { setPage((n) => n + 1); setAfter(""); setCropped(null); setResult(null); }}><ChevronRight /></button>
     </div>
     <div className="card grid gap-4 p-4 md:grid-cols-2">
       <div><SectionLabel>Original · page {page}</SectionLabel><div className="relative mx-auto w-fit max-w-full overflow-hidden bg-white shadow-sm">{before ? <img src={before} alt={`Original PDF page ${page}`} className="block max-h-[65vh] max-w-full object-contain" /> : <p className="p-8 text-sm text-[var(--muted)]">Rendering page…</p>}{before && cropStyle && <div aria-label="Selected crop area" className="pointer-events-none absolute border-2 border-dashed border-[var(--primary)] bg-[rgba(184,84,50,0.12)]" style={cropStyle} />}</div></div>
@@ -130,10 +139,11 @@ export function PdfCropTool() {
     </div>
     <div className="card space-y-4 p-5">
       <div className="flex flex-wrap gap-4">{([ ["Top", "top"], ["Right", "right"], ["Bottom", "bottom"], ["Left", "left"] ] as const).map(([label, key]) => <label className="label-mono" key={key}>{label} (pt)<input aria-label={`${label} margin`} className="input mt-1 w-28" type="number" min="0" max="2000" step="1" value={margins[key]} onChange={(e) => setMargin(key, +e.target.value)} /></label>)}</div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allPages} onChange={(e) => { setAllPages(e.target.checked); setAfter(""); setCropped(null); }} /> Apply these margins to all {input.pages} pages</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allPages} onChange={(e) => { setAllPages(e.target.checked); setAfter(""); setCropped(null); setResult(null); }} /> Apply these margins to all {input.pages} pages</label>
       {box && <p className="text-xs text-[var(--muted)]">Page size: {box.width.toFixed(1)} × {box.height.toFixed(1)} pt. Crop is applied by setting the PDF page crop box; content outside it remains embedded in the source document.</p>}
       <div className="flex flex-wrap gap-2"><button className="btn btn-soft px-5 py-2.5" disabled={busy} onClick={() => void prepareCrop()}>{busy ? "Preparing…" : "Preview crop"}</button><button className="btn btn-primary px-5 py-2.5" disabled={!cropped || busy} onClick={exportPdf}>Export cropped PDF</button></div>
     </div>
+    </fieldset>
     {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta} />}
   </div>;
 }

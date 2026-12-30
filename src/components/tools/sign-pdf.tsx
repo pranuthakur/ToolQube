@@ -2,14 +2,13 @@
 
 import { useState, useCallback, useRef } from "react";
 import { PenLine, Type, ImagePlus, Trash2, AlertTriangle, Stamp, FileText } from "lucide-react";
-import { PDFDocument } from "@/lib/pdf";
-import { ensurePdfWorker, pdfjsLib } from "@/lib/pdf";
+import type { PDFDocument } from "@/lib/pdf-doc";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 import { cn, fmtSize, baseName } from "@/lib/utils";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 
 const PDF_ACCEPT = { "application/pdf": [".pdf"] };
 const PREVIEW_SCALE = 1.2;
@@ -234,9 +233,11 @@ export function SignTool() {
     setSig(null);
     setPages(null);
     try {
+      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
-      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(pf.buf.slice(0)) }).promise;
+      const pdf = await loadPdfDocument(new Uint8Array(pf.buf.slice(0)));
       const out: PageInfo[] = [];
+      try {
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const v1 = page.getViewport({ scale: 1 });
@@ -247,7 +248,7 @@ export function SignTool() {
         out.push({ num: i, url: c.toDataURL("image/png"), wPt: v1.width, hPt: v1.height });
         page.cleanup();
       }
-      await pdf.destroy();
+      } finally { await pdf.destroy(); }
       setPages(out);
       setPageIdx(0);
     } catch {
@@ -314,6 +315,7 @@ export function SignTool() {
 
   const process = () => run(async (setP) => {
     if (!file || !placements.length || !pages) return;
+    const { PDFDocument } = await import("@/lib/pdf-doc");
     setP(15, "Loading PDF…");
     const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
     // embed each unique signature once

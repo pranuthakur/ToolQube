@@ -1,4 +1,5 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
+import { loadJSZip } from "@/lib/lazy-deps";
 
 export const OFFICE_ZIP_LIMITS = {
   inputBytes: 50 * 1024 * 1024,
@@ -124,9 +125,11 @@ export async function loadSafeOfficeZip(input: ArrayBuffer | Uint8Array, options
   // decompression. It rejects oversized declarations before any inflation.
   const expandedLimit = Math.min(options?.expandedBytes ?? OFFICE_ZIP_LIMITS.expandedBytes, OFFICE_ZIP_LIMITS.expandedBytes);
   const declared = inspectCentralDirectory(bytes, expandedLimit);
+  // A failed chunk download says nothing about the validity of the file.
+  const JSZipCtor = (await loadJSZip()).default;
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(bytes, { checkCRC32: false, createFolders: false });
+    zip = await JSZipCtor.loadAsync(bytes, { checkCRC32: false, createFolders: false });
   } catch {
     reject("The Office package is malformed, encrypted or unsupported.");
   }

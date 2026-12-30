@@ -1,4 +1,4 @@
-import Papa from "papaparse";
+import { loadPapa } from "./lazy-deps";
 
 export type Mission374Result = { text: string; meta: string; filename: string };
 const MAX_TEXT = 1_000_000;
@@ -234,8 +234,9 @@ export function convertRoman(input: string, direction: "integerToRoman" | "roman
 
 const safeIdentifier = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 function quoteSqlString(value: string) { return `'${value.replaceAll("'", "''")}'`; }
-export function csvToSqlInsert(input: string, table: string, emptyAsNull = false): Mission374Result {
+export async function csvToSqlInsert(input: string, table: string, emptyAsNull = false): Promise<Mission374Result> {
   bounded(input, 2_000_000);
+  const Papa = (await loadPapa()).default;
   if (!table.split(".").every((part) => safeIdentifier.test(part))) throw new Error("Table name must use simple ASCII identifiers, optionally schema-qualified with dots.");
   const parsed = Papa.parse<string[]>(input, { delimiter: ",", quoteChar: '"', escapeChar: '"', skipEmptyLines: "greedy", dynamicTyping: false });
   if (parsed.errors.length) { const firstError = parsed.errors[0]!; throw new Error(`CSV parse error on row ${(firstError.row ?? 0) + 1}: ${firstError.message}`); }

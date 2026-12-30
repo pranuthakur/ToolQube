@@ -64,7 +64,7 @@ export function PdfPreview({ blob, expanded = false }: { blob: Blob; expanded?: 
 
     async function open() {
       try {
-        const { ensurePdfWorker, pdfjsLib } = await import("@/lib/pdf");
+        const { ensurePdfWorker, pdfjsLib } = await import("@/lib/pdf-view");
         if (!active) return;
         const data = new Uint8Array(await blob.arrayBuffer());
         if (!active) return;

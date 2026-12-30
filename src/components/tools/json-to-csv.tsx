@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
-import Papa from "papaparse";
+import { useState, useMemo, useCallback, useEffect } from "react";
+import { loadPapa } from "@/lib/lazy-deps";
 import { Copy, Check, Download, Eraser, UploadCloud, AlertTriangle } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn, downloadBlob } from "@/lib/utils";
@@ -86,9 +86,14 @@ export function JsonToCsvTool() {
     return selected ? columns.filter((c) => selected.has(c)) : columns;
   }, [parsed, columns, selected]);
 
-  const csv = useMemo(() => {
-    if (!parsed || !parsed.rows.length || !activeCols.length) return "";
-    return Papa.unparse(parsed.rows, { columns: activeCols, delimiter: delim, header: true });
+  const [csv, setCsv] = useState("");
+  useEffect(() => {
+    if (!parsed || !parsed.rows.length || !activeCols.length) { setCsv(""); return; }
+    let cancelled = false;
+    void loadPapa().then(({ default: Papa }) => {
+      if (!cancelled) setCsv(Papa.unparse(parsed.rows, { columns: activeCols, delimiter: delim, header: true }));
+    });
+    return () => { cancelled = true; };
   }, [parsed, activeCols, delim]);
 
   // reset column selection when data changes

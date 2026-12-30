@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import JSZip from "jszip";
-import { ensurePdfWorker, pdfjsLib } from "@/lib/pdf";
+import { loadJSZip } from "@/lib/lazy-deps";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 import { fmtSize, baseName, PDF_ACCEPT, downloadBlob } from "@/lib/utils";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 
 const tick = () => new Promise((r) => setTimeout(r, 25));
 
@@ -34,11 +33,13 @@ export function PdfToPngTool() {
     setFile(pf);
     // read page count up-front so the picker is ready
     try {
+      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
-      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(pf.buf.slice(0)) }).promise;
-      setNumPages(pdf.numPages);
-      setSelected(new Set(Array.from({ length: pdf.numPages }, (_, i) => i + 1)));
-      await pdf.destroy();
+      const pdf = await loadPdfDocument(new Uint8Array(pf.buf.slice(0)));
+      try {
+        setNumPages(pdf.numPages);
+        setSelected(new Set(Array.from({ length: pdf.numPages }, (_, i) => i + 1)));
+      } finally { await pdf.destroy(); }
     } catch {
       toast("⚠ Could not read that PDF — it may be corrupted or password-protected.");
       setFile(null);
@@ -61,9 +62,11 @@ export function PdfToPngTool() {
     if (!file || !selected.size) return;
     setRendering(true);
     try {
+      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
       setP(5, "Opening PDF…");
-      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(file.buf.slice(0)) }).promise;
+      const pdf = await loadPdfDocument(new Uint8Array(file.buf.slice(0)));
+      try {
       const sc = parseFloat(scale);
       const base = baseName(file.name);
       const nums = [...selected].sort((a, b) => a - b);
@@ -88,17 +91,19 @@ export function PdfToPngTool() {
         await tick();
       }
       setP(94, "Packaging…");
+      const { default: JSZip } = await loadJSZip();
       const zip = new JSZip();
       out.forEach((p) => zip.file(p.name, p.blob));
       const zipBlob = await zip.generateAsync({ type: "blob" });
       setPages(out);
       setResult({ blob: zipBlob, name: `${base}_png.zip`, meta: `${out.length} PNG images` });
-      await pdf.destroy();
+      } finally { await pdf.destroy(); }
     } finally { setRendering(false); }
   });
 
   const downloadAll = async () => {
     if (!pages?.length) return;
+    const { default: JSZip } = await loadJSZip();
     const zip = new JSZip();
     pages.forEach((p) => zip.file(p.name, p.blob));
     downloadBlob(await zip.generateAsync({ type: "blob" }), `${baseName(file!.name)}_png.zip`);

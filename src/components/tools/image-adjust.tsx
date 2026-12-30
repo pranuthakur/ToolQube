@@ -1,10 +1,12 @@
 "use client";
 
+import { useImageProcessor, useImageResult } from "./use-image-processor";
+
 import { useState, useMemo } from "react";
-import JSZip from "jszip";
+import { loadJSZip } from "@/lib/lazy-deps";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultPreviewAction } from "@/components/result-preview";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel } from "./shared";
 import { IMG_ALL_ACCEPT, baseName } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -31,7 +33,7 @@ export function useCanvasTool(
   render: (src: HTMLImageElement, canvas: HTMLCanvasElement) => void,
   metaExtra?: string
 ) {
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(img);
   const process = () =>
     run(async (setP) => {
       if (!img) return;
@@ -289,13 +291,14 @@ export function FaviconGeneratorTool() {
   const [bg, setBg] = useState("#ffffff");
   const [padding, setPadding] = useState(10);
   const [shape, setShape] = useState<"square" | "circle" | "rounded">("square");
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, result, setResult, busy, run, reset } = useImageProcessor(img);
 
   const process = () =>
     run(async (setP) => {
       if (!img) return;
       const src = await loadSource(img.url);
       setP(10, "Rendering sizes…");
+      const { default: JSZip } = await loadJSZip();
       const zip = new JSZip();
       const files: { name: string; size: number }[] = [];
       for (let i = 0; i < FAV_SIZES.length; i++) {
@@ -496,7 +499,7 @@ export function AsciiArtTool() {
   const [width, setWidth] = useState(100);
   const [charset, setCharset] = useState(ASCII_CHARS);
   const [invert, setInvert] = useState(false);
-  const [out, setOut] = useState<{ text: string; cols: number; rows: number } | null>(null);
+  const [out, setOut] = useImageResult<{ text: string; cols: number; rows: number }>(img);
   const [busy, setBusy] = useState(false);
 
   const process = async () => {

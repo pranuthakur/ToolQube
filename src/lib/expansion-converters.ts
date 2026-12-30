@@ -1,5 +1,5 @@
-import Papa from "papaparse";
 import { parseSafeXml } from "@/lib/safe-xml";
+import { loadPapa } from "./lazy-deps";
 
 const MAX_CONVERTER_INPUT = 1_000_000;
 const MAX_XML_ROWS = 20_000;
@@ -107,8 +107,9 @@ function fieldName(value: string, index: number, existing: Set<string>) {
   return name;
 }
 
-export function csvToXml(input: string, rootValue: string, rowValue: string, firstRowIsHeader: boolean): string {
+export async function csvToXml(input: string, rootValue: string, rowValue: string, firstRowIsHeader: boolean): Promise<string> {
   checkInput(input);
+  const Papa = (await loadPapa()).default;
   if (input.length > MAX_CONVERTER_INPUT) throw new Error("CSV input is limited to 1,000,000 characters.");
   const root = xmlName(rootValue.trim(), "Root element");
   const row = xmlName(rowValue.trim(), "Row element");

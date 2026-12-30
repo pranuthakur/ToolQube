@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { PDFDocument } from "@/lib/pdf";
-import { PDFName, PDFDict, PDFArray, PDFHexString, PDFString } from "pdf-lib";
-import { pdfjsLib, ensurePdfWorker } from "@/lib/pdf";
+import type { PDFDocument } from "pdf-lib";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
 import { SliderField } from "./imgfx";
 import { PDF_ACCEPT, baseName, fmtSize } from "@/lib/utils";
@@ -34,6 +32,7 @@ function CsvTool({ mode }: { mode: PdfMode }) {
   const process = () => run(async (setP) => {
     if (!file) return;
     if (mode === "margin") {
+      const { PDFDocument } = await import("pdf-lib");
       const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false }), pages = pdf.getPages();
       if (!pages.length || pages.length > MAX_PAGES) throw new Error(`Margin adjustment supports 1–${MAX_PAGES} pages.`);
       for (let i = 0; i < pages.length; i++) {
@@ -42,12 +41,14 @@ function CsvTool({ mode }: { mode: PdfMode }) {
       }
       const bytes = await pdf.save(); setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: `${baseName(file.name)}_margins.pdf`, meta: `${pages.length} pages · ${margin} pt border on every side · existing annotations are not shifted` }); setP(100); return;
     }
-    let doc: Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]> | null = null;
+    const { PDFDocument, PDFName, PDFDict, PDFArray, PDFHexString, PDFString } = await import("pdf-lib");
+    let doc: Awaited<ReturnType<(typeof import("pdfjs-dist"))["getDocument"]>["promise"]> | null = null;
     let sourcePdf: PDFDocument | null = null;
     let pageCount = 0;
     if (mode === "duplicates") {
+      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
-      doc = await pdfjsLib.getDocument({ data: new Uint8Array(file.buf.slice(0)) }).promise;
+      doc = await loadPdfDocument(new Uint8Array(file.buf.slice(0)));
       pageCount = doc.numPages;
     } else {
       sourcePdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });

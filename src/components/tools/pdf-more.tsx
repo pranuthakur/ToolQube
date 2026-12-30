@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { PDFName } from "pdf-lib";
 import { UploadZone } from "@/components/upload-zone";
-import { Shell } from "./pdf-edit";
+import { Shell } from "./shell";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
-import { PDFDocument, pdfjsLib, ensurePdfWorker } from "@/lib/pdf";
 import { PDF_ACCEPT, baseName, fmtSize } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 
@@ -23,7 +21,7 @@ function usePdfFile() {
 
 /* ---------- shared raster helpers (pdfjs render → canvas → pdf-lib embed) ---------- */
 
-async function renderPageToCanvas(page: pdfjsLib.PDFPageProxy, scale: number): Promise<HTMLCanvasElement> {
+async function renderPageToCanvas(page: import("pdfjs-dist").PDFPageProxy, scale: number): Promise<HTMLCanvasElement> {
   const vp = page.getViewport({ scale });
   const c = document.createElement("canvas");
   c.width = Math.ceil(vp.width);
@@ -33,8 +31,9 @@ async function renderPageToCanvas(page: pdfjsLib.PDFPageProxy, scale: number): P
 }
 
 async function openPdfjs(buf: ArrayBuffer) {
+  const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
   ensurePdfWorker();
-  return pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+  return loadPdfDocument(new Uint8Array(buf.slice(0)));
 }
 
 /* ============================================================
@@ -57,9 +56,12 @@ export function PdfNUpTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument } = await import("@/lib/pdf-doc");
       const preset = NUP_SHEETS.find((s) => s.id === sheet)!;
       const pdf = await openPdfjs(file.buf);
       const n = pdf.numPages;
+      let totalSheets = 0;
+      try {
       const rows = cols;
       const perSheet = cols * rows;
       const sheetW = preset.w, sheetH = preset.h;
@@ -67,7 +69,7 @@ export function PdfNUpTool() {
       const cellWPx = ((sheetW - margin * 2) / cols) * PX;
       const cellHPx = ((sheetH - margin * 2) / rows) * PX;
       const out = await PDFDocument.create();
-      const totalSheets = Math.ceil(n / perSheet);
+      totalSheets = Math.ceil(n / perSheet);
       for (let s = 0; s < totalSheets; s++) {
         setP(8 + (s / totalSheets) * 80, `Sheet ${s + 1}/${totalSheets}…`);
         const canvas = document.createElement("canvas");
@@ -98,13 +100,13 @@ export function PdfNUpTool() {
       }
       setP(93, "Saving…");
       const bytes = await out.save();
-      await pdf.destroy();
       setResult({
         blob: new Blob([bytes as BlobPart], { type: "application/pdf" }),
         name: `${baseName(file.name)}_${cols}up.pdf`,
         meta: `${n} pages → ${totalSheets} sheet${totalSheets > 1 ? "s" : ""} (${cols}×${rows}) · rasterized`,
       });
       setP(100);
+      } finally { await pdf.destroy(); }
     });
 
   return (
@@ -148,8 +150,10 @@ export function PdfGrayscaleTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument } = await import("@/lib/pdf-doc");
       const pdf = await openPdfjs(file.buf);
       const n = pdf.numPages;
+      try {
       const out = await PDFDocument.create();
       for (let i = 1; i <= n; i++) {
         setP(5 + (i / n) * 80, `Converting page ${i}/${n}…`);
@@ -175,13 +179,13 @@ export function PdfGrayscaleTool() {
       }
       setP(93, "Saving…");
       const bytes = await out.save();
-      await pdf.destroy();
       setResult({
         blob: new Blob([bytes as BlobPart], { type: "application/pdf" }),
         name: `${baseName(file.name)}_grayscale.pdf`,
         meta: `${n} pages · grayscale · rasterized at 144 dpi`,
       });
       setP(100);
+      } finally { await pdf.destroy(); }
     });
 
   if (!file) {
@@ -219,6 +223,7 @@ export function PdfRepairTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument } = await import("@/lib/pdf-doc");
       let method = "";
       let bytes: Uint8Array | null = null;
       // Attempt 1: strict-ish pdf-lib reload + resave (fixes xref/trailer damage)
@@ -232,6 +237,7 @@ export function PdfRepairTool() {
         setP(40, "Structure rebuild failed — trying browser renderer…");
         try {
           const pdf = await openPdfjs(file.buf);
+          try {
           const n = pdf.numPages;
           const out = await PDFDocument.create();
           for (let i = 1; i <= n; i++) {
@@ -246,9 +252,9 @@ export function PdfRepairTool() {
             np.drawImage(img, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
             await tick();
           }
-          await pdf.destroy();
           bytes = await out.save();
           method = "rasterized rebuild (page images)";
+          } finally { await pdf.destroy(); }
         } catch {
           throw new Error(`Could not repair this file: ${e1 instanceof Error ? e1.message : "unreadable PDF"}. The file may be too damaged.`);
         }
@@ -289,8 +295,10 @@ export function PdfPageBackgroundTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument } = await import("@/lib/pdf-doc");
       const pdf = await openPdfjs(file.buf);
       const n = pdf.numPages;
+      try {
       const out = await PDFDocument.create();
       const m = /^#?([0-9a-f]{6})$/i.exec(color.trim());
       if (!m) throw new Error("Enter a hex color like #ffffff.");
@@ -320,13 +328,13 @@ export function PdfPageBackgroundTool() {
       }
       setP(93, "Saving…");
       const bytes = await out.save();
-      await pdf.destroy();
       setResult({
         blob: new Blob([bytes as BlobPart], { type: "application/pdf" }),
         name: `${baseName(file.name)}_background.pdf`,
         meta: `${n} pages · background ${color}${margin ? ` · ${margin}% inset` : ""} · rasterized`,
       });
       setP(100);
+      } finally { await pdf.destroy(); }
     });
 
   return (
@@ -379,6 +387,8 @@ export function PdfAConverterTool() {
   const process = () =>
     run(async (setP) => {
       if (!file) return;
+      const { PDFDocument } = await import("@/lib/pdf-doc");
+      const { PDFName } = await import("pdf-lib");
       setP(15, "Loading document…");
       const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
       const n = doc.getPageCount();

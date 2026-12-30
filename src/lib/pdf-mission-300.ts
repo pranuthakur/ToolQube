@@ -1,5 +1,9 @@
+import { captureWidgetCleanup } from "@/lib/pdf-widget-cleanup";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFString } from "pdf-lib";
-import { ensurePdfWorker, pdfjsLib } from "@/lib/pdf";
+import { ensurePdfWorker, loadPdfDocument } from "@/lib/pdf-view";
+import { parsePdfPageRange } from "./pdf-mission-utils";
+
+export { parsePdfPageRange };
 
 const N = (value: string) => PDFName.of(value);
 const LIMIT_BYTES = 50 * 1024 * 1024;
@@ -121,22 +125,6 @@ export async function inspectPdfOcg(input: ArrayBuffer, fileName: string): Promi
   return safeCsvReport(`${fileName.replace(/\.pdf$/i, "")}-optional-content-groups.csv`, rows, `${rows.length - 1} optional content group(s); no layer content was changed`);
 }
 
-export function parsePdfPageRange(spec: string, pageCount: number): number[] {
-  if (!Number.isInteger(pageCount) || pageCount < 1) throw new Error("PDF has no pages.");
-  const pages: number[] = [];
-  for (const part of spec.split(",")) {
-    const token = part.trim(); if (!token) continue;
-    const match = token.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-    if (!match) throw new Error(`Invalid page range: ${token}`);
-    const start = Number(match[1]), end = Number(match[2] ?? match[1]);
-    if (start < 1 || end < start || end > pageCount || end - start > 1000) throw new Error(`Page range ${token} is outside the document or too large.`);
-    for (let page = start; page <= end; page++) pages.push(page - 1);
-    if (pages.length > 2_000) throw new Error("Selection is limited to 2,000 page instances.");
-  }
-  if (!pages.length) throw new Error("Enter at least one page or range, such as 1,3-5.");
-  return pages;
-}
-
 export async function repeatPdfPages(input: ArrayBuffer, fileName: string, range: string, repeats: number, mode: "sequential" | "grouped") {
   if (!Number.isInteger(repeats) || repeats < 2 || repeats > 100) throw new Error("Repeat count must be between 2 and 100.");
   const source = await loadPdf(input), selected = parsePdfPageRange(range, source.getPageCount());
@@ -175,7 +163,7 @@ export async function interleavePdfs(files: Array<{ name: string; input: ArrayBu
 
 export async function inspectPdfTextLayer(input: ArrayBuffer, fileName: string): Promise<PdfReport> {
   assertPdfSize(input); ensurePdfWorker();
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(input.slice(0)), isEvalSupported: false, enableXfa: false }).promise;
+  const pdf = await loadPdfDocument(new Uint8Array(input.slice(0)), { isEvalSupported: false, enableXfa: false });
   try {
     if (pdf.numPages > 500) throw new Error("Text layer inspection is limited to 500 pages.");
     const rows: unknown[][] = [["page", "characters", "wordLikeTokens", "hasSelectableText", "assessment"]];
@@ -217,7 +205,9 @@ export async function removePdfFormField(input: ArrayBuffer, fileName: string, s
   const { doc, form, fields } = await listPdfAcroFields(input), byName = new Map(fields.map((field) => [field.getName(), field]));
   const selected = [...new Set(selectedNames)].map((name) => byName.get(name));
   if (selected.some((field) => !field)) throw new Error("One or more selected fields are no longer present.");
+  const cleanup = captureWidgetCleanup(doc, selected.map(field => field!));
   selected.forEach((field) => form.removeField(field!));
+  cleanup();
   const bytes = await doc.save({ updateFieldAppearances: false });
   return { blob: blobBytes(bytes), name: `${fileName.replace(/\.pdf$/i, "")}-fields-removed.pdf`, meta: `${selected.length} AcroForm field(s) removed using pdf-lib widget cleanup; unrelated page content retained` };
 }
