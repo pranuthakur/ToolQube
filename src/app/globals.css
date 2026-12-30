@@ -137,6 +137,95 @@ body {
   box-shadow: 0 1px 2px rgba(var(--ink-rgb), 0.04), 0 8px 24px rgba(var(--ink-rgb), 0.05);
 }
 
+/* Shared by the directory, category grids and popular tools. */
+.tool-card {
+  @apply flex h-full items-start gap-3 p-5 transition-[translate,box-shadow] duration-200 motion-safe:hover:-translate-y-[3px] hover:shadow-lg;
+}
+.tool-card > span {
+  @apply grid h-11 w-11 shrink-0 place-items-center rounded-xl;
+}
+.tool-card > div { @apply min-w-0 flex-1; }
+.tool-card h3 { @apply text-base font-semibold leading-snug; }
+.tool-card p { @apply mt-1.5 line-clamp-2 text-[15px] leading-relaxed text-[var(--desc)]; }
+/* Only the directory defines the shared SVG masks. Keep the tile background
+   separate from the glyph so its category color and shape remain intact. */
+.directory-masks > .tool-card > span::before,
+.directory-masks > a.tool-card::after {
+  content: "";
+  background: currentColor;
+  forced-color-adjust: none;
+}
+.directory-masks > .tool-card > span::before {
+  width: 20px;
+  height: 20px;
+  mask-image: var(--tool-icon);
+}
+.directory-masks > a.tool-card::after {
+  width: 16px;
+  height: 16px;
+  mask-image: url(#directory-arrow);
+}
+.tool-arrow, .directory-masks > a.tool-card::after {
+  @apply mt-1 shrink-0 text-[var(--muted)] transition-all duration-200;
+}
+@media (hover: hover) {
+  .tool-card:hover > .tool-arrow, .directory-masks > a.tool-card:hover::after {
+    @apply translate-x-0.5 text-[var(--primary)];
+  }
+}
+
+/* Keep repeated presentation out of the Features HTML and Flight payload. */
+.feature-grid > .card {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 8.75rem;
+  @apply flex h-full flex-col p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg;
+}
+/* Estimate the content box only until a card has been laid out once. */
+.category-grid > .tool-card {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 5rem;
+}
+@media (min-width: 64rem) {
+  .category-grid > .tool-card { contain-intrinsic-block-size: auto 6rem; }
+}
+.feature-grid > .card > h3 {
+  @apply font-sans text-base font-semibold;
+}
+@media (hover: hover) {
+  .feature-grid > .card:hover > h3 { color: var(--primary); }
+}
+.feature-grid > .card > p {
+  @apply mt-2 flex-1 text-sm leading-relaxed text-[var(--muted)];
+}
+.feature-grid > .card > span {
+  @apply mt-4 text-sm font-semibold text-[var(--primary)];
+}
+
+/* Same surface treatment as .card, distinct class so tool-page selectors
+   that target .card (result cards, upload rows) never match SEO content. */
+.seo-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(var(--ink-rgb), 0.04), 0 8px 24px rgba(var(--ink-rgb), 0.05);
+}
+
+/* Related-tool link cards — same surface as .card but a distinct class so
+   .card-scoped test locators and result-card selectors never collide. */
+.rel-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(var(--ink-rgb), 0.04), 0 8px 24px rgba(var(--ink-rgb), 0.05);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.rel-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 4px 16px rgba(var(--ink-rgb), 0.1);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -292,6 +381,14 @@ select.input { cursor: pointer; }
 .dark .btn-primary { background: #bc5636; }
 .dark .btn-primary:hover:not(:disabled) { background: #a94b30; }
 
+/* above-the-fold entrance: pure CSS so content paints before hydration and
+   stays visible with JS disabled; covered by the reduced-motion block below */
+@keyframes hero-in {
+  from { transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero-in { animation: hero-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -328,3 +425,13 @@ select.input { cursor: pointer; }
 .md-body th { background: var(--elevated); }
 .md-body hr { border: none; border-top: 1px solid var(--line); margin: 1.2em 0; }
 .md-body img { max-width: 100%; border-radius: 0.5rem; }
+
+@keyframes hero-float { 50% { transform: translateY(-9px); } }
+@keyframes hero-left { 50% { transform: translate(30px, -20px); } }
+@keyframes hero-right { 50% { transform: translate(-40px, 25px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-float { animation: hero-float ease-in-out infinite; }
+  .hero-drift-left { animation: hero-left 12s ease-in-out infinite; }
+  .hero-drift-right { animation: hero-right 14s ease-in-out infinite; }
+  [data-paused] :is(.hero-float, .hero-drift-left, .hero-drift-right) { animation-play-state: paused; }
+}

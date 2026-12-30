@@ -1,13 +1,18 @@
+import { pageMetadata, PageSchema } from "@/components/page-seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Clock } from "lucide-react";
 import { TOOLS, getTool, SECTION_LABELS, SUBCATEGORY_LABELS, SECTION_ACCENT } from "@/lib/tools";
+import { getToolSeo } from "@/lib/seo/tool-seo";
+import { SITE_NAME } from "@/lib/site";
 import { ToolRunner } from "@/components/tools/tool-runner";
 import { Breadcrumbs } from "@/components/breadcrumbs";
-import { ToolCard } from "@/components/tool-card";
+import { ToolSeoSections } from "@/components/tool-seo-sections";
+import { RelatedTools } from "@/components/related-tools";
+import { SeoInline } from "@/components/seo-inline";
 
-const expansionSections = new Set(["developer", "audio", "video", "calculator", "utility", "color"]);
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return TOOLS.map((t) => ({ slug: t.slug }));
@@ -17,35 +22,27 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const tool = getTool(slug);
   if (!tool) return {};
-  return {
-    title: tool.title,
-    description: tool.description,
-    alternates: { canonical: `/tools/${slug}` },
-    openGraph: {
-      title: `${tool.title} · ToolQube`,
-      description: tool.description,
-      url: `/tools/${slug}`,
-      images: [{ url: "/icon-512.png", width: 512, height: 512 }],
-    },
-  };
+  const seo = getToolSeo(slug);
+  const seoTitle = seo?.seoTitle ?? tool.title;
+  const seoDescription = seo?.metaDescription ?? tool.description;
+  return pageMetadata(`/tools/${slug}`, `${seoTitle} · ${SITE_NAME}`, seoDescription, tool.status === "live");
 }
 
 export default async function ToolPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const tool = getTool(slug);
   if (!tool) notFound();
-  const related = expansionSections.has(tool.section) ? TOOLS.filter((candidate) =>
-    candidate.status === "live" && candidate.section === tool.section && candidate.slug !== slug,
-  ).sort((a, b) => Number(b.category === tool.category) - Number(a.category === tool.category)).slice(0, 3) : [];
+  const seo = tool.status === "live" ? getToolSeo(slug) : undefined;
 
   return (
     <div className="mx-auto max-w-4xl px-5 pb-20 pt-8">
+      <PageSchema path={`/tools/${slug}`} name={tool.title} description={seo?.metaDescription ?? tool.description} tool={tool} />
       <Breadcrumbs
         className="mb-6"
         items={[
           { label: "Home", href: "/" },
           { label: "Tools", href: "/tools" },
-          { label: SECTION_LABELS[tool.section], href: `/tools?cat=${tool.section}` },
+          { label: SECTION_LABELS[tool.section], href: `/categories/${tool.section}` },
           { label: tool.title, href: `/tools/${tool.slug}` },
         ]}
       />
@@ -55,6 +52,9 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         </p>
         <h1 className="mt-3 font-sans text-3xl font-bold tracking-tight md:text-4xl">{tool.title}</h1>
         <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--desc)] md:text-lg">{tool.description}</p>
+        {seo?.introduction && (
+          <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-[var(--muted)]"><SeoInline text={seo.introduction} /></p>
+        )}
       </header>
 
       {tool.status === "live" ? (
@@ -73,14 +73,8 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           <Link href="/tools" className="btn btn-primary mt-2 px-6 py-2.5 text-sm">Browse working tools</Link>
         </div>
       )}
-      {related.length > 0 && (
-        <section className="mt-8" aria-labelledby="related-tools">
-          <h2 className="mb-4 text-xl font-semibold" id="related-tools">Related tools</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {related.map((candidate) => <ToolCard key={candidate.slug} tool={candidate} />)}
-          </div>
-        </section>
-      )}
+      {seo && <ToolSeoSections seo={seo} toolTitle={tool.title} />}
+      {tool.status === "live" && <RelatedTools tool={tool} />}
     </div>
   );
 }

@@ -1,16 +1,19 @@
+import { pageMetadata, PageSchema } from "@/components/page-seo";
 import type { Metadata } from "next";
 import { Reveal } from "@/components/reveal";
+import { TOOLS, liveSections } from "@/lib/tools";
 
-export const metadata: Metadata = {
-  title: "About",
-  description: "ToolQube is a free, privacy-first toolkit for PDFs, images, text and documents that runs entirely in your browser.",
-  alternates: { canonical: "/about" },
-  openGraph: { url: "/about" },
-};
+const liveCount = TOOLS.filter((t) => t.status === "live").length;
+const categoryCount = liveSections().length;
+
+const title = "About ToolQube — Free Private Browser Tools";
+const description = `ToolQube is a free, privacy-first toolkit of ${liveCount} online tools across ${categoryCount} categories for PDFs, images, text, documents, audio, video and developers — everything runs locally in your browser.`;
+export const metadata: Metadata = pageMetadata("/about", title, description);
 
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl px-5 pb-24 pt-16">
+      <PageSchema path="/about" name={title} description={description} />
       <Reveal>
         <p className="label-mono">About</p>
         <h1 className="mt-3 font-sans text-3xl font-bold tracking-tight md:text-4xl">Documents deserve better tools.</h1>

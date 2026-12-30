@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
 import { Files, Minimize2, FileImage, FileSpreadsheet } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 
@@ -36,20 +35,15 @@ const CHIPS = [
   },
 ];
 
-function Float({ children, dur, delay = 0, reduce }: { children: ReactNode; dur: number; delay?: number; reduce: boolean | null }) {
+function Float({ children, dur, delay = 0 }: { children: ReactNode; dur: number; delay?: number }) {
   return (
-    <motion.div
-      animate={reduce ? {} : { y: [0, -9, 0] }}
-      transition={{ duration: dur, delay, repeat: Infinity, ease: "easeInOut" }}
-    >
+    <div className="hero-float" style={{ animationDuration: dur + "s", animationDelay: delay + "s" }}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
 export function HeroArt() {
-  const reduce = useReducedMotion();
-
   return (
     <div className="relative mx-auto h-[330px] w-full max-w-[540px] sm:h-[400px] lg:h-[500px]" aria-hidden="true">
       {/* dotted texture + soft brand glows */}
@@ -70,7 +64,7 @@ export function HeroArt() {
 
       {/* central brand mark */}
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-        <Float dur={7} reduce={reduce}>
+        <Float dur={7}>
           <div className="relative">
             <div className="absolute -inset-5 rounded-[2rem] bg-[rgba(var(--primary-rgb),0.15)] blur-xl" />
             <div className="relative grid h-32 w-32 place-items-center rounded-[1.75rem] border border-[var(--line)] bg-[var(--elevated)] shadow-2xl shadow-[rgba(var(--ink-rgb),0.18)] sm:h-40 sm:w-40 md:h-44 md:w-44">
@@ -83,7 +77,7 @@ export function HeroArt() {
       {/* floating tool chips */}
       {CHIPS.map((c, i) => (
         <div key={c.label} className={`absolute ${c.className}`}>
-          <Float dur={c.dur} delay={i * 0.5} reduce={reduce}>
+          <Float dur={c.dur} delay={i * 0.5}>
             <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--elevated)] px-4 py-3 shadow-lg shadow-[rgba(var(--ink-rgb),0.12)]">
               <span className={`grid h-9 w-9 place-items-center rounded-xl ${c.tile}`}>
                 <c.icon size={17} />

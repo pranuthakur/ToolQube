@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/logo";
-import { TOOLS } from "@/lib/tools";
+import { TOOLS, SECTION_LABELS, SECTION_ORDER } from "@/lib/tools";
 
 export function Footer() {
   const live = TOOLS.filter((t) => t.status === "live");
+  const liveSections = SECTION_ORDER.filter((s) => live.some((t) => t.section === s));
   return (
     <footer className="mt-24 border-t border-[var(--line)] bg-[var(--surface)]">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
         <div>
           <div className="flex items-center gap-2.5">
             <LogoMark className="h-8 w-8" />
@@ -33,9 +34,22 @@ export function Footer() {
         <div>
           <h3 className="label-mono mb-4">Company</h3>
           <ul className="space-y-2.5 text-sm">
+            <li><Link href="/" className="text-[var(--muted)] transition-colors hover:text-[var(--primary)]">Home</Link></li>
             <li><Link href="/tools" className="text-[var(--muted)] transition-colors hover:text-[var(--primary)]">All tools</Link></li>
             <li><Link href="/features" className="text-[var(--muted)] transition-colors hover:text-[var(--primary)]">Features</Link></li>
             <li><Link href="/about" className="text-[var(--muted)] transition-colors hover:text-[var(--primary)]">About</Link></li>
+          </ul>
+        </div>
+        <div>
+          <h3 className="label-mono mb-4">Categories</h3>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+            {liveSections.map((s) => (
+              <li key={s}>
+                <Link href={`/categories/${s}`} className="text-[var(--muted)] transition-colors hover:text-[var(--primary)]">
+                  {SECTION_LABELS[s]}
+                </Link>
+              </li>
+            ))}
           </ul>
         </div>
       </div>

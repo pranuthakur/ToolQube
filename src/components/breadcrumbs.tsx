@@ -1,3 +1,4 @@
+import { JsonLd } from "./json-ld";
 import Link from "next/link";
 import { ChevronRight, Home } from "lucide-react";
 import { SITE_URL } from "@/lib/site";
@@ -17,20 +18,18 @@ export function Breadcrumbs({ items, className = "" }: { items: BreadcrumbItem[]
 
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
+    "@type": "BreadcrumbList" as const,
+    "@id": SITE_URL + items[items.length - 1].href + "#breadcrumb",
     itemListElement: items.map((item, index) => ({
-      "@type": "ListItem",
+      "@type": "ListItem" as const,
       position: index + 1,
       name: item.label,
       ...(item.href ? { item: `${SITE_URL}${item.href}` } : {}),
     })),
   };
-  // Escape "<" so a label can never terminate the script element early.
-  const json = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
-
   return (
     <div className={className}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />
+      <JsonLd data={jsonLd} />
       <nav aria-label="Breadcrumb">
         <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
           {items.map((item, index) => {
@@ -51,7 +50,7 @@ export function Breadcrumbs({ items, className = "" }: { items: BreadcrumbItem[]
                     {body}
                   </span>
                 ) : (
-                  <Link
+                  <Link prefetch={false}
                     href={item.href}
                     className="flex min-w-0 items-center gap-1.5 text-[var(--muted)] transition-colors hover:text-[var(--primary)]"
                   >
