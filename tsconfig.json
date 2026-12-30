@@ -23,5 +23,5 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "backup-v1"]
+  "exclude": ["node_modules", "backup-v1", "test-results", "audit-logs"]
 }

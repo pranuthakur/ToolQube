@@ -13,8 +13,8 @@
 
 ## Conventions
 - Tools: add entry to `TOOLS` in `src/lib/tools.ts`, component to `src/components/tools/`, register slug in `tool-runner.tsx` `COMPONENTS`, icon key in `tool-card.tsx` `ICONS`.
-- Tool UI: reuse `Shell` (exported from `pdf-edit.tsx`), `useProcessor`/`SectionLabel`/`PdfFile` from `shared.tsx`, `UploadZone`, `ResultCard`.
-- PDF.js worker is local: `/pdf.worker.min.mjs` (see `src/lib/pdf.ts`).
+- Tool UI: reuse `Shell` (exported from `src/components/tools/shell.tsx` — keep it free of heavy lib imports), `useProcessor`/`SectionLabel`/`PdfFile` from `shared.tsx`, `UploadZone`, `ResultCard`.
+- PDF libs are split: `@/lib/pdf-doc` (pdf-lib), `@/lib/pdf-view` (pdfjs-dist + local worker `/pdf.worker.min.mjs`), `@/lib/pdf` (barrel). Heavy deps (jszip, xlsx, papaparse, smol-toml, tesseract.js, pdf-lib, pdfjs-dist) are lazy-loaded via `src/lib/lazy-deps.ts` or `await import()` inside async process functions — never statically import them in tool modules or shared components.
 - Saved Files: IndexedDB via `src/lib/local-files.ts`; `UploadZone` auto-saves PDFs and consumes staged files gated by `accept`.
 
 ## Rebrand notes (PDFNOVA/ToolNova → ToolQube)

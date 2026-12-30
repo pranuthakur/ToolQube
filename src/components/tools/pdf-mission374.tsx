@@ -5,7 +5,6 @@ import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 import { SectionLabel, useProcessor } from "./shared";
-import { pdf374 } from "@/lib/pdf-mission374";
 
 type Picked = { name: string; data: ArrayBuffer };
 const descriptions: Record<string, string> = {
@@ -51,14 +50,14 @@ function Pdf374Panel({ title, action }: { title: string; action: string }) {
     if (action === "compareFields" && !second) throw new Error("Choose both PDF files.");
     report(15, "Processing PDF locally…");
     const settings: Record<string, unknown> = { format, page, annotationIndex, destinationType, destinationPage, url, pageLayout, pageMode, HideToolbar: hideToolbar, HideMenubar: hideMenubar, FitWindow: fitWindow, CenterWindow: centerWindow, DisplayDocTitle: displayTitle, second: second?.data };
-    const out = await pdf374(first.data, first.name, action, settings);
+    const out = await (await import("@/lib/pdf-mission374")).pdf374(first.data, first.name, action, settings);
     setResult({ blob: out.blob, name: out.name, meta: out.meta });
     report(100, "Complete");
   });
   const inspectLinks = () => run(async (report) => {
     if (!first) throw new Error("Choose a PDF first.");
     report(15, "Inspecting supported link annotations…");
-    const out = await pdf374(first.data, first.name, "listLinks", { format });
+    const out = await (await import("@/lib/pdf-mission374")).pdf374(first.data, first.name, "listLinks", { format });
     setResult({ blob: out.blob, name: out.name, meta: out.meta });
     report(100, "Link report ready");
   });

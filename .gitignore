@@ -68,3 +68,12 @@ qa/shots/
 # Release QA artifacts
 audit-before-*.json
 qa/*.webm
+
+# Local agent worktrees and stray artifacts
+/.kilo/
+/NUL
+/Microsoft/
+
+# Throwaway repro/diagnostic scripts
+qa/*.tmp.mjs
+qa/scan-tmp.mjs
