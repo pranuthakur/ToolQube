@@ -42,9 +42,12 @@ test.describe("UI & theme", () => {
 
   test("saved files: section visible, empty state, uploaded PDF appears", async ({ page }) => {
     const section = page.locator('section[aria-label="Saved files"]');
-    // Fresh browser context → IndexedDB is empty → empty state
+    // Fresh browser context → IndexedDB is empty → empty state.
+    // The section renders only after hydration + IndexedDB resolves; Firefox and
+    // WebKit can exceed the default 5s window under full-suite load (verified via
+    // traces — the section does appear), so allow a wider bounded window.
     await page.goto("/tools");
-    await expect(section).toBeVisible();
+    await expect(section).toBeVisible({ timeout: 20_000 });
     await expect(section.getByRole("heading", { name: "Saved files" })).toBeVisible();
     await expect(section.getByText(/No saved files yet/)).toBeVisible();
 
@@ -72,7 +75,7 @@ test.describe("UI & theme", () => {
     })).toBe(true);
 
     await page.goto("/tools");
-    await expect(section.getByText("merge-a.pdf")).toBeVisible({ timeout: 10000 });
+    await expect(section.getByText("merge-a.pdf")).toBeVisible({ timeout: 20_000 });
     await expect(section.getByRole("button", { name: "Delete merge-a.pdf" })).toBeVisible();
     await expect(section.getByRole("button", { name: "Open merge-a.pdf in a tool" })).toBeVisible();
   });

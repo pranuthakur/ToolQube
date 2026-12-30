@@ -1,0 +1,1878 @@
+[
+  {
+    "slug": "pdf-to-jpg",
+    "file": "doc2.pdf",
+    "action": "Convert to JPG",
+    "expect": [
+      "images rendered",
+      "JPG"
+    ],
+    "downloadButton": "Download all as ZIP",
+    "download": "_jpg\\.zip",
+    "downloadCheck": "zip",
+    "second": {
+      "file": "doc3.pdf",
+      "expect": [
+        "images rendered"
+      ]
+    },
+    "invalid": {
+      "file": "fake.pdf",
+      "expectToast": "⚠"
+    },
+    "reset": "Start over"
+  },
+  {
+    "slug": "pdf-to-excel",
+    "file": "excel-table.pdf",
+    "action": "Convert to Excel",
+    "expect": [
+      "sheet",
+      "row"
+    ],
+    "download": true,
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "file": "text-heavy.pdf",
+      "expect": [
+        "sheet",
+        "row"
+      ]
+    },
+    "invalid": {
+      "file": "corrupt.pdf",
+      "expectToast": "⚠"
+    },
+    "reset": "Start over"
+  },
+  {
+    "slug": "jpg-to-pdf",
+    "file": "photo.jpg",
+    "action": "Convert to PDF",
+    "expect": [
+      "image\\(s\\)",
+      "PDF"
+    ],
+    "download": "toolqube-images\\.pdf",
+    "downloadCheck": "pdf",
+    "downloadExpect": [
+      "%PDF-"
+    ],
+    "second": {
+      "file": "img1.png",
+      "expect": [
+        "image\\(s\\)"
+      ]
+    },
+    "invalid": {
+      "file": "corrupt.jpg",
+      "expectToast": "⚠"
+    }
+  },
+  {
+    "slug": "image-to-pdf",
+    "file": "photo.png",
+    "action": "Convert to PDF",
+    "expect": [
+      "image\\(s\\)",
+      "PDF"
+    ],
+    "download": "toolqube-images.*\\.pdf",
+    "downloadCheck": "pdf",
+    "downloadExpect": [
+      "%PDF-"
+    ],
+    "second": {
+      "file": "photo.jpg",
+      "expect": [
+        "image\\(s\\)"
+      ]
+    },
+    "invalid": {
+      "file": "corrupt.png",
+      "expectToast": "⚠"
+    }
+  },
+  {
+    "slug": "csv-to-json",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea[aria-label='CSV input']",
+        "value": "name,age,city\nAlice,30,Paris\nBob,25,\"New York, NY\""
+      }
+    ],
+    "expect": [
+      "rows",
+      "Alice",
+      "Bob"
+    ],
+    "downloadButton": "Download .json",
+    "download": "\\.json",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\\\"name\\\"",
+      "\\\"Alice\\\"",
+      "New York, NY"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='CSV input']",
+          "value": "id\n7\n8"
+        }
+      ],
+      "expect": [
+        "7",
+        "8"
+      ],
+      "expectNot": "Alice"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='CSV input']",
+          "value": "a,b\n\"unclosed,2"
+        }
+      ],
+      "expectError": "warning|error|Parse"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "json-to-csv",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea[aria-label='JSON input']",
+        "value": "[{\"name\":\"Alice\",\"age\":30},{\"name\":\"Bob\",\"city\":\"Paris\"}]"
+      }
+    ],
+    "expect": [
+      "CSV output",
+      "Alice",
+      "Bob"
+    ],
+    "value": [
+      "Alice"
+    ],
+    "valueSel": "textarea[aria-label='CSV output']",
+    "downloadButton": "Download .csv",
+    "download": "\\.csv",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "name,age,city",
+      "Alice"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON input']",
+          "value": "[{\"x\":1}]"
+        }
+      ],
+      "expect": [
+        "x"
+      ],
+      "expectNot": "Alice"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON input']",
+          "value": "{not json"
+        }
+      ],
+      "expectError": "Invalid JSON"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "xml-to-json",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea[aria-label='XML input']",
+        "value": "<?xml version=\"1.0\"?><root><item id=\"1\">Hello</item><item>World</item></root>"
+      }
+    ],
+    "expect": [
+      "item",
+      "Hello",
+      "World"
+    ],
+    "downloadButton": ".json",
+    "download": "output\\.json",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "Hello",
+      "World"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='XML input']",
+          "value": "<r><a>one</a></r>"
+        }
+      ],
+      "expect": [
+        "one"
+      ],
+      "expectNot": "Hello"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='XML input']",
+          "value": "<root><unclosed>"
+        }
+      ],
+      "expectError": "XML parse error"
+    },
+    "reset": "Clear",
+    "allowConsole": [
+      "XML Parsing Error"
+    ]
+  },
+  {
+    "slug": "yaml-to-json",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea[aria-label='YAML input']",
+        "value": "name: ToolQube\nversion: 1\ntags:\n  - pdf\n  - tools\nmeta:\n  stable: true\n  score: 4.5"
+      }
+    ],
+    "expect": [
+      "ToolQube",
+      "pdf",
+      "4.5"
+    ],
+    "downloadButton": ".json",
+    "download": "output\\.json",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "ToolQube",
+      "stable"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='YAML input']",
+          "value": "k: v\nn: 2"
+        }
+      ],
+      "expect": [
+        "\\\"k\\\"",
+        "\\\"v\\\""
+      ],
+      "expectNot": "ToolQube"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='YAML input']",
+          "value": "a: [1, 2\nb: :"
+        }
+      ],
+      "expectError": "."
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "json-to-xml",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input data']",
+        "value": "{\"name\":\"Ada\",\"items\":[1,2]}"
+      }
+    ],
+    "action": "Convert JSON to XML",
+    "expect": [
+      "<\\?xml",
+      "<name",
+      "Ada"
+    ],
+    "download": "converted\\.xml",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "<\\?xml",
+      "Ada"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input data']",
+          "value": "{\"x\":true}"
+        }
+      ],
+      "expect": [
+        "<x"
+      ],
+      "expectNot": "Ada"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input data']",
+          "value": "{bad"
+        }
+      ],
+      "expectToast": "Invalid JSON"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "toml-to-json",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input data']",
+        "value": "title = \"Example\"\n[owner]\nname = \"Ada\""
+      }
+    ],
+    "action": "Convert TOML to JSON",
+    "expect": [
+      "Example",
+      "Ada"
+    ],
+    "download": true,
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\\\"title\\\"",
+      "Example"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input data']",
+          "value": "a = 1"
+        }
+      ],
+      "expect": [
+        "\\\"a\\\""
+      ],
+      "expectNot": "Ada"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input data']",
+          "value": "x = [1, 2"
+        }
+      ],
+      "expectToast": "Invalid TOML"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "unix-timestamp-converter",
+    "fills": [
+      {
+        "sel": "input[aria-label='Unix timestamp']",
+        "value": "1735689600"
+      }
+    ],
+    "action": "Convert timestamp",
+    "expect": [
+      "2025-01-01",
+      "1735689600"
+    ],
+    "download": true,
+    "second": {
+      "fills": [
+        {
+          "sel": "input[aria-label='Unix timestamp']",
+          "value": "0"
+        }
+      ],
+      "expect": [
+        "1970-01-01"
+      ],
+      "expectNot": "2025-01-01"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "input[aria-label='Unix timestamp']",
+          "value": "not-a-number"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "number-base-converter",
+    "fills": [
+      {
+        "sel": "input[aria-label='Integer to convert']",
+        "value": "255"
+      }
+    ],
+    "action": "Convert number bases",
+    "expect": [
+      "Binary",
+      "11111111",
+      "Hexadecimal",
+      "FF",
+      "255"
+    ],
+    "download": "number-base-conversions\\.csv",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "representation",
+      "11111111"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "input[aria-label='Integer to convert']",
+          "value": "-10"
+        }
+      ],
+      "expect": [
+        "-10",
+        "-1010"
+      ],
+      "expectNot": "11111111"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "input[aria-label='Integer to convert']",
+          "value": "12x"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "json-to-toml",
+    "fills": [
+      {
+        "sel": "textarea",
+        "nth": 0,
+        "value": "{\n  \"title\": \"MyApp\",\n  \"port\": 8080,\n  \"debug\": false\n}"
+      }
+    ],
+    "action": "Convert to TOML",
+    "expect": [
+      "title",
+      "MyApp",
+      "port"
+    ],
+    "value": [
+      "MyApp"
+    ],
+    "valueSel": "textarea[aria-label='TOML output']",
+    "download": "converted\\.toml",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "MyApp",
+      "8080"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "nth": 0,
+          "value": "{\"a\":1}"
+        }
+      ],
+      "expect": [
+        "\\\"a\\\" = 1"
+      ],
+      "expectNot": "MyApp"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "nth": 0,
+          "value": "[1,2,3]"
+        }
+      ],
+      "expectToast": "object"
+    },
+    "reset": false
+  },
+  {
+    "slug": "decimal-to-fraction",
+    "fills": [
+      {
+        "sel": "input[inputmode='decimal']",
+        "value": "3.125"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "3 1/8",
+      "25/8"
+    ],
+    "value": [
+      "3 1/8",
+      "25/8"
+    ],
+    "valueSel": "textarea[aria-label='Fraction result']",
+    "second": {
+      "fills": [
+        {
+          "sel": "input[inputmode='decimal']",
+          "value": "0.5"
+        }
+      ],
+      "expect": [
+        "1/2"
+      ],
+      "expectNot": "3 1/8"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "input[inputmode='decimal']",
+          "value": "abc"
+        }
+      ],
+      "expectToast": "decimal"
+    },
+    "reset": false
+  },
+  {
+    "slug": "jsonl-to-json-array",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='JSON Lines input']",
+        "value": "{\"id\":1,\"name\":\"Ada\"}\n{\"id\":2,\"name\":\"Lin\"}"
+      }
+    ],
+    "action": "Convert JSON Lines",
+    "expect": [
+      "\\[",
+      "\\]",
+      "Ada",
+      "Lin"
+    ],
+    "download": "records\\.json",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\\\"id\\\": 1",
+      "Ada"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON Lines input']",
+          "value": "{\"only\":true}"
+        }
+      ],
+      "expect": [
+        "only"
+      ],
+      "expectNot": "Ada"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON Lines input']",
+          "value": "{bad}\n{\"ok\":1}"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "json-to-yaml",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='JSON input']",
+        "value": "{\"name\":\"Ada\",\"roles\":[\"admin\",\"editor\"],\"active\":true}"
+      }
+    ],
+    "action": "Convert JSON to YAML",
+    "expect": [
+      "\\\"name\\\": \\\"Ada\\\"",
+      "roles",
+      "admin",
+      "\\\"active\\\": true"
+    ],
+    "download": "converted\\.yaml",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "\\\"name\\\": \\\"Ada\\\"",
+      "editor"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON input']",
+          "value": "{\"x\":null}"
+        }
+      ],
+      "expect": [
+        "\\\"x\\\": null"
+      ],
+      "expectNot": "Ada"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON input']",
+          "value": "{bad"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "json-array-to-jsonl",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='JSON array input']",
+        "value": "[{\"id\":1},{\"id\":2}]"
+      }
+    ],
+    "action": "Convert array to JSON Lines",
+    "expect": [
+      "\\\"id\\\":1",
+      "\\\"id\\\":2"
+    ],
+    "download": "records\\.jsonl",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "\\{\"id\":1\\}",
+      "\\{\"id\":2\\}"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON array input']",
+          "value": "[{\"z\":0}]"
+        }
+      ],
+      "expect": [
+        "\\\"z\\\""
+      ],
+      "expectNot": "\\\"id\\\": 1"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON array input']",
+          "value": "{\"not\":\"array\"}"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "csv-to-xml",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='CSV input']",
+        "value": "name,role\nAda,Engineer\nLin,Designer"
+      }
+    ],
+    "action": "Convert CSV to XML",
+    "expect": [
+      "<records",
+      "<record",
+      "Ada",
+      "Engineer"
+    ],
+    "download": "converted\\.xml",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "<records",
+      "<name>Ada</name>",
+      "Engineer"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='CSV input']",
+          "value": "x,y\n1,2"
+        }
+      ],
+      "expect": [
+        "<x>1</x>",
+        "<y>2</y>"
+      ],
+      "expectNot": "Ada"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='CSV input']",
+          "value": "a,b\n\"unclosed,2"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "xml-to-csv",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='XML input']",
+        "value": "<records><record><name>Ada</name><role>Engineer</role></record><record><name>Lin</name><role>Designer</role></record></records>"
+      }
+    ],
+    "action": "Convert XML to CSV",
+    "expect": [
+      "name",
+      "role",
+      "Ada",
+      "Engineer"
+    ],
+    "download": "converted\\.csv",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "\\\"name\\\",\\\"role\\\"",
+      "\\\"Ada\\\",\\\"Engineer\\\""
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='XML input']",
+          "value": "<r><i><x>one</x></i></r>"
+        }
+      ],
+      "expect": [
+        "one"
+      ],
+      "expectNot": "Ada"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='XML input']",
+          "value": "<!DOCTYPE x [<!ENTITY e \"x\">]><r>&e;</r>"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "html-entities",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Text input']",
+        "value": "Fish & Chips <tag> \"quoted\""
+      }
+    ],
+    "action": "Encode entities",
+    "expect": [
+      "&amp;",
+      "&lt;tag&gt;",
+      "&quot;"
+    ],
+    "download": "html-entities\\.txt",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "&amp;",
+      "&lt;tag&gt;"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Text input']",
+          "value": "a &amp; b &lt;ok&gt;"
+        },
+        {
+          "sel": "select[aria-label='Operation']",
+          "value": "decode"
+        }
+      ],
+      "action": "Decode entities",
+      "expect": [
+        "a & b <ok>"
+      ]
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Text input']",
+          "value": "&notanentity;"
+        }
+      ],
+      "action": "Decode entities",
+      "expect": [
+        "&notanentity;"
+      ],
+      "note": "decode leaves unknown entities literal"
+    },
+    "reset": "Clear",
+    "repeat": false,
+    "note": "encode+decode both exercised; repeat disabled because the action label switches with Operation mode"
+  },
+  {
+    "slug": "json-to-tsv",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input text']",
+        "value": "[{\"name\":\"Ada\",\"city\":\"Paris\"},{\"name\":\"Lin\",\"city\":\"Oslo\"}]"
+      }
+    ],
+    "action": "Process text",
+    "expect": [
+      "name",
+      "city",
+      "Ada",
+      "Paris"
+    ],
+    "value": [
+      "Ada\\tParis"
+    ],
+    "valueSel": "textarea[aria-label='Output preview']",
+    "download": true,
+    "downloadCheck": "text",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input text']",
+          "value": "{\"solo\":\"x\"}"
+        }
+      ],
+      "expect": [
+        "solo"
+      ],
+      "expectNot": "Paris"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input text']",
+          "value": "{bad json"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "tsv-to-json",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input text']",
+        "value": "name\tage\tcity\nAda\t36\tParis\nLin\t29\tOslo"
+      },
+      {
+        "sel": "input[aria-label='Infer scalar types']",
+        "value": "true"
+      }
+    ],
+    "action": "Process text",
+    "expect": [
+      "\\\"name\\\"",
+      "\\\"Ada\\\"",
+      "\\\"age\\\""
+    ],
+    "value": [
+      "\\\"age\\\": 36"
+    ],
+    "valueSel": "textarea[aria-label='Output preview']",
+    "download": true,
+    "downloadCheck": "json",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input text']",
+          "value": "a\tb\n1\t2"
+        }
+      ],
+      "expect": [
+        "\\\"a\\\""
+      ],
+      "expectNot": "\\\"Ada\\\""
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input text']",
+          "value": "a\tb\n1\t2\t3"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "csv-to-markdown-table",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='CSV to Markdown Table input']",
+        "value": "name,note\nAda,\"a | b\"\nLin,plain"
+      }
+    ],
+    "action": "Convert to Markdown",
+    "expect": [
+      "\\| name \\| note \\|",
+      "Ada",
+      "Lin"
+    ],
+    "download": true,
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "\\| name \\|",
+      "Ada"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='CSV to Markdown Table input']",
+          "value": "x\n9"
+        }
+      ],
+      "expect": [
+        "x",
+        "9"
+      ],
+      "expectNot": "Lin"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='CSV to Markdown Table input']",
+          "value": "\"unclosed,2"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "markdown-table-to-csv",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Markdown Table to CSV input']",
+        "value": "| name | note |\n| :--- | ---: |\n| Ada | a \\| b |\n| Lin | plain |"
+      }
+    ],
+    "action": "Convert to CSV",
+    "expect": [
+      "name",
+      "note",
+      "Ada",
+      "Lin"
+    ],
+    "download": true,
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "\\\"name\\\",\\\"note\\\"",
+      "\\\"Ada\\\""
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Markdown Table to CSV input']",
+          "value": "| a | b |\n| --- | --- |\n| 1 | 2 |"
+        }
+      ],
+      "expect": [
+        "\\\"a\\\"",
+        "\\\"1\\\",\\\"2\\\""
+      ],
+      "expectNot": "Lin"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Markdown Table to CSV input']",
+          "value": "not a table at all"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "json-to-ini",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='JSON to INI Converter input']",
+        "value": "{\"app\":{\"name\":\"ToolQube\",\"enabled\":true},\"port\":3000}"
+      }
+    ],
+    "action": "Convert to INI",
+    "expect": [
+      "\\[app\\]",
+      "name",
+      "ToolQube",
+      "enabled",
+      "port"
+    ],
+    "download": true,
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "\\[app\\]",
+      "ToolQube",
+      "3000"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON to INI Converter input']",
+          "value": "{\"k\":\"v\"}"
+        }
+      ],
+      "expect": [
+        "k"
+      ],
+      "expectNot": "ToolQube"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='JSON to INI Converter input']",
+          "value": "{bad"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "ini-to-json",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='INI to JSON Converter input']",
+        "value": "[app]\nname = \"ToolQube\"\nenabled = true\n\n[database.cache]\nport = 3000"
+      }
+    ],
+    "action": "Convert to JSON",
+    "expect": [
+      "ToolQube",
+      "enabled",
+      "port"
+    ],
+    "download": true,
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\\\"ToolQube\\\"",
+      "\\\"port\\\": \\\"3000\\\""
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='INI to JSON Converter input']",
+          "value": "[s]\nk = \"v\""
+        }
+      ],
+      "expect": [
+        "\\\"k\\\""
+      ],
+      "expectNot": "ToolQube"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='INI to JSON Converter input']",
+          "value": "[a]\nk=1\n[a]\nk=2"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "srt-to-webvtt",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='SRT to WebVTT Converter input']",
+        "value": "1\n00:00:01,000 --> 00:00:02,500\n<i>Hello</i> there\n\n2\n00:00:03,000 --> 00:00:04,000\nSecond cue"
+      }
+    ],
+    "action": "Convert to WebVTT",
+    "expect": [
+      "WEBVTT",
+      "00:00:01\\.000",
+      "Hello"
+    ],
+    "download": true,
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "WEBVTT",
+      "00:00:01\\.000 --> 00:00:02\\.500"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='SRT to WebVTT Converter input']",
+          "value": "1\n00:00:05,000 --> 00:00:06,000\nOnly"
+        }
+      ],
+      "expect": [
+        "Only"
+      ],
+      "expectNot": "Hello"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='SRT to WebVTT Converter input']",
+          "value": "1\n00:00:09,000 --> 00:00:01,000\nBackwards"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "webvtt-to-srt",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input']",
+        "value": "WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nHello <i>there</i>\n\n00:00:03.000 --> 00:00:04.000 align:start position:0%\nSecond cue"
+      }
+    ],
+    "action": "Process",
+    "expect": [
+      "00:00:01,000",
+      "Hello",
+      "Second cue"
+    ],
+    "download": "captions\\.srt",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "00:00:01,000 --> 00:00:02,500",
+      "Hello"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "WEBVTT\n\n00:00:10.000 --> 00:00:11.000\nOnly cue"
+        }
+      ],
+      "expect": [
+        "Only cue"
+      ],
+      "expectNot": "Hello"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "not a webvtt file"
+        }
+      ],
+      "expectToast": "WebVTT"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "srt-to-plain-text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input']",
+        "value": "1\n00:00:01,000 --> 00:00:02,500\nHello there\n\n2\n00:00:03,000 --> 00:00:04,000\nSecond cue"
+      }
+    ],
+    "action": "Process",
+    "expect": [
+      "Hello there",
+      "Second cue"
+    ],
+    "expectNot": "00:00:01",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "1\n00:00:01,000 --> 00:00:02,500\nTimed line"
+        },
+        {
+          "sel": "label:has-text('Output options') select",
+          "value": "all"
+        }
+      ],
+      "expect": [
+        "Timed line",
+        "00:00:01,000"
+      ],
+      "expectNot": "Second cue"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "garbage\nno timestamps"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "json-to-url-query-string",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input']",
+        "value": "{\"name\":\"Ada Lovelace\",\"tags\":[\"a\",\"b\"],\"page\":2}"
+      }
+    ],
+    "action": "Process",
+    "expect": [
+      "name=Ada%20Lovelace|name=Ada\\+Lovelace",
+      "tags=a",
+      "tags=b",
+      "page=2"
+    ],
+    "download": "query\\.txt",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "name=",
+      "tags=a",
+      "page=2"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "{\"k\":[\"x\",\"y\"]}"
+        },
+        {
+          "sel": "label:has-text('Array convention') select",
+          "value": "brackets"
+        }
+      ],
+      "expect": [
+        "k%5B%5D=x|k\\[\\]=x",
+        "k%5B%5D=y|k\\[\\]=y"
+      ],
+      "expectNot": "name="
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "{\"nested\":{\"a\":1}}"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "url-query-string-to-json",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input']",
+        "value": "name=Ada&tags=a&tags=b&page=2"
+      }
+    ],
+    "action": "Process",
+    "expect": [
+      "\\\"name\\\"",
+      "\\\"Ada\\\"",
+      "\\\"tags\\\"",
+      "\\\"b\\\""
+    ],
+    "download": "query\\.json",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\\\"name\\\": \\\"Ada\\\"",
+      "\\\"b\\\""
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "?solo=1"
+        }
+      ],
+      "expect": [
+        "solo",
+        "1"
+      ],
+      "expectNot": "\\\"tags\\\""
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "__proto__=x"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "json-to-java-properties",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input']",
+        "value": "{\"app\":{\"name\":\"ToolQube\",\"nested\":{\"deep\":\"v\"}},\"port\":3000}"
+      }
+    ],
+    "action": "Process",
+    "expect": [
+      "app.name=ToolQube",
+      "app.nested.deep=v",
+      "port=3000"
+    ],
+    "download": "application\\.properties",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "app.name=ToolQube",
+      "port=3000"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "{\"k\":\"v\"}"
+        }
+      ],
+      "expect": [
+        "k=v"
+      ],
+      "expectNot": "app.name"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "{\"arr\":[1,2]}"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "java-properties-to-json",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input']",
+        "value": "# comment\napp.name=ToolQube\nport=3000\napp.nested.deep=v"
+      }
+    ],
+    "action": "Process",
+    "expect": [
+      "\\\"app.name\\\"",
+      "ToolQube",
+      "\\\"port\\\""
+    ],
+    "download": "properties\\.json",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\\\"app.name\\\": \\\"ToolQube\\\"",
+      "\\\"port\\\": \\\"3000\\\""
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "only.key = spaced"
+        }
+      ],
+      "expect": [
+        "only.key"
+      ],
+      "expectNot": "ToolQube"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "a=1\na=2"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "rgb-to-cmyk",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Input']",
+        "value": "[[255,0,0],[0,0,0]]"
+      }
+    ],
+    "action": "Process",
+    "expect": [
+      "cmyk",
+      "100"
+    ],
+    "download": "cmyk\\.json",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\\\"cmyk\\\"",
+      "100,\\s*100,\\s*0"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "[[255,255,255]]"
+        }
+      ],
+      "expect": [
+        "0,\\s*0,\\s*0,\\s*0"
+      ]
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Input']",
+          "value": "[[300,0,0]]"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "cmyk-to-rgb-converter",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Converter input']",
+        "value": "0, 100, 100, 0"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "#FF0000",
+      "255"
+    ],
+    "value": [
+      "#FF0000"
+    ],
+    "valueSel": "textarea[aria-label='Conversion preview']",
+    "download": true,
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "#FF0000",
+      "\\\"hex\\\""
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "0, 0, 0, 100"
+        }
+      ],
+      "expect": [
+        "#000000"
+      ],
+      "expectNot": "#FF0000"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "0, 100"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "fraction-to-decimal-converter",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Converter input']",
+        "value": "1/3"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "0\\.333333333333"
+    ],
+    "value": [
+      "0\\.333333333333"
+    ],
+    "valueSel": "textarea[aria-label='Conversion preview']",
+    "download": true,
+    "downloadCheck": "text",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "3/4"
+        }
+      ],
+      "expect": [
+        "0\\.75"
+      ],
+      "expectNot": "0\\.3333"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "1/0"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "roman-numeral-converter",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Converter input']",
+        "value": "1994"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "MCMXCIV"
+    ],
+    "value": [
+      "MCMXCIV"
+    ],
+    "valueSel": "textarea[aria-label='Conversion preview']",
+    "download": "roman-numeral\\.txt",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "MCMXCIV"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "MCMXCIV"
+        },
+        {
+          "sel": "select[aria-label='Conversion direction']",
+          "value": "romanToInteger"
+        }
+      ],
+      "expect": [
+        "1994"
+      ],
+      "expectNot": "MCMXCIV\\n",
+      "note": "preview shows 1994; MCMXCIV appears in meta text"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "IIII"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "csv-to-sql-insert",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Converter input']",
+        "value": "id,name,note\n1,Ada,\"O''Brien\"\n2,Grace,\"\""
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "INSERT INTO",
+      "records",
+      "Ada",
+      "Grace"
+    ],
+    "value": [
+      "INSERT INTO",
+      "Ada"
+    ],
+    "valueSel": "textarea[aria-label='Conversion preview']",
+    "download": true,
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "INSERT INTO",
+      "Ada"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "k\nx"
+        }
+      ],
+      "expect": [
+        "INSERT INTO"
+      ],
+      "expectNot": "Ada"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "a,b\n1,2,3"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "xml-to-yaml-converter",
+    "fills": [
+      {
+        "sel": "textarea[aria-label='Converter input']",
+        "value": "<root id=\"1\"><item>one</item><item>two</item></root>"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "root",
+      "@id",
+      "one",
+      "two"
+    ],
+    "value": [
+      "one",
+      "two"
+    ],
+    "valueSel": "textarea[aria-label='Conversion preview']",
+    "download": true,
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "root",
+      "one"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "<r><x>solo</x></r>"
+        }
+      ],
+      "expect": [
+        "solo"
+      ],
+      "expectNot": "one"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label='Converter input']",
+          "value": "<!DOCTYPE r [<!ENTITY e \"x\">]><r>&e;</r>"
+        }
+      ],
+      "expectToast": "⚠"
+    },
+    "reset": "Reset"
+  },
+  {
+    "slug": "length-unit-converter",
+    "fills": [
+      {
+        "sel": "input[type='number']",
+        "value": "1"
+      },
+      {
+        "sel": "label:has(span:text-is(\"From\")) select",
+        "value": "Kilometers (km)"
+      },
+      {
+        "sel": "label:has(span:text-is(\"To\")) select",
+        "value": "Miles (mi)"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "0\\.621371",
+      "Miles"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "input[type='number']",
+          "value": "1000"
+        }
+      ],
+      "expect": [
+        "621\\.371"
+      ],
+      "expectNot": "0\\.621371"
+    },
+    "reset": false,
+    "note": "input[type=number] blocks non-numeric text and Chrome sanitizes non-finite values to empty; invalid-input path is unreachable via UI. Reuse verified via second pass."
+  },
+  {
+    "slug": "weight-unit-converter",
+    "fills": [
+      {
+        "sel": "input[type='number']",
+        "value": "1"
+      },
+      {
+        "sel": "label:has(span:text-is(\"From\")) select",
+        "value": "Kilograms (kg)"
+      },
+      {
+        "sel": "label:has(span:text-is(\"To\")) select",
+        "value": "Pounds (lb)"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "2\\.20462",
+      "Pounds"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "input[type='number']",
+          "value": "2"
+        }
+      ],
+      "expect": [
+        "4\\.40924"
+      ],
+      "expectNot": "2\\.20462"
+    },
+    "reset": false,
+    "note": "input[type=number] blocks non-numeric text and Chrome sanitizes non-finite values to empty; invalid-input path is unreachable via UI. Reuse verified via second pass."
+  },
+  {
+    "slug": "temperature-converter",
+    "fills": [
+      {
+        "sel": "input[type='number']",
+        "value": "100"
+      },
+      {
+        "sel": "label:has-text('From') select",
+        "value": "Celsius (°C)"
+      },
+      {
+        "sel": "label:has-text('To') select",
+        "value": "Fahrenheit (°F)"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "212",
+      "°F"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "input[type='number']",
+          "value": "0"
+        },
+        {
+          "sel": "label:has-text('To') select",
+          "value": "Kelvin (K)"
+        }
+      ],
+      "expect": [
+        "273\\.15",
+        "K"
+      ],
+      "expectNot": "212"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "input[type='number']",
+          "value": "-300"
+        }
+      ],
+      "action": "Convert",
+      "expectError": "absolute zero|Invalid|below"
+    },
+    "reset": false
+  },
+  {
+    "slug": "digital-storage-converter",
+    "fills": [
+      {
+        "sel": "label:has(span:text-is(\"Unit system\")) select",
+        "value": "decimal"
+      },
+      {
+        "sel": "input[type='number']",
+        "value": "1"
+      },
+      {
+        "sel": "label:has(span:text-is(\"From\")) select",
+        "value": "Megabytes (MB)"
+      },
+      {
+        "sel": "label:has(span:text-is(\"To\")) select",
+        "value": "Gigabytes (GB)"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "0\\.001",
+      "Gigabytes"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "label:has(span:text-is(\"Unit system\")) select",
+          "value": "binary"
+        },
+        {
+          "sel": "input[type='number']",
+          "value": "1"
+        },
+        {
+          "sel": "label:has(span:text-is(\"From\")) select",
+          "value": "Mebibytes (MiB)"
+        },
+        {
+          "sel": "label:has(span:text-is(\"To\")) select",
+          "value": "Gibibytes (GiB)"
+        }
+      ],
+      "expect": [
+        "0\\.0009765625",
+        "Gibibytes"
+      ],
+      "expectNot": "0\\.001"
+    },
+    "reset": false,
+    "note": "input[type=number] blocks non-numeric text and Chrome sanitizes non-finite values to empty; invalid-input path is unreachable via UI. Reuse verified via second pass."
+  },
+  {
+    "slug": "speed-unit-converter",
+    "fills": [
+      {
+        "sel": "input[type='number']",
+        "value": "1"
+      },
+      {
+        "sel": "label:has(span:text-is(\"From\")) select",
+        "value": "Kilometers per hour (km/h)"
+      },
+      {
+        "sel": "label:has(span:text-is(\"To\")) select",
+        "value": "Miles per hour (mph)"
+      }
+    ],
+    "action": "Convert",
+    "expect": [
+      "0\\.621371",
+      "Miles per hour"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "input[type='number']",
+          "value": "36"
+        }
+      ],
+      "expect": [
+        "22\\.3693"
+      ],
+      "expectNot": "0\\.621371"
+    },
+    "reset": false,
+    "note": "input[type=number] blocks non-numeric text and Chrome sanitizes non-finite values to empty; invalid-input path is unreachable via UI. Reuse verified via second pass."
+  }
+]

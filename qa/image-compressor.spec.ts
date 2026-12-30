@@ -122,7 +122,7 @@ test.describe("Image Compressor", () => {
     await page.getByLabel("Output format").selectOption("jpeg");
     const out = await runAndDownload(page, "photo_compressed.jpg");
     expect(imgDims(out)).toEqual({ w: 200, h: 200 });
-    await expect(page.getByText(/→/)).toBeVisible();
+    await expect(page.locator("div.rounded-2xl").filter({ has: page.getByTestId("result-download") }).getByText(/→/)).toBeVisible();
   });
 
   test("larger output is reported honestly", async ({ page }) => {

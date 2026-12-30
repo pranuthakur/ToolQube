@@ -59,13 +59,13 @@ test("Roman numeral conversion rejects noncanonical forms and range overflow", (
   expect(() => convertRoman("4000", "integerToRoman")).toThrow(/3,999/);
 });
 
-test("CSV-to-SQL validates identifiers, escapes literals and emits explicit NULL", () => {
-  const sql = csvToSqlInsert("id,name,note\n1,O'Neil,\n2,Null,\"said \"\"yes\"\"\"", "public.people", true).text;
+test("CSV-to-SQL validates identifiers, escapes literals and emits explicit NULL", async () => {
+  const sql = (await csvToSqlInsert("id,name,note\n1,O'Neil,\n2,Null,\"said \"\"yes\"\"\"", "public.people", true)).text;
   expect(sql).toContain('INSERT INTO "public"."people" ("id", "name", "note")');
   expect(sql).toContain("'O''Neil', NULL");
   expect(sql).toContain("'said \"yes\"'");
-  expect(() => csvToSqlInsert("x); DROP TABLE users;--\n1", "users")).toThrow(/identifier/);
-  expect(() => csvToSqlInsert("a,a\n1,2", "t")).toThrow(/unique/);
+  await expect(csvToSqlInsert("x); DROP TABLE users;--\n1", "users")).rejects.toThrow(/identifier/);
+  await expect(csvToSqlInsert("a,a\n1,2", "t")).rejects.toThrow(/unique/);
 });
 
 test("XML-to-YAML preserves attributes, repeated elements and rejects mixed content/DTD", () => {

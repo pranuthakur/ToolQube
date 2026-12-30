@@ -61,7 +61,7 @@ test.describe("Image Converter", () => {
     const out = await convertAndDownload(page, "conv.png");
     expect(imgDims(out)).toEqual({ w: 300, h: 200 });
     expect(fs.readFileSync(out)[0]).toBe(0x89); // PNG magic
-    await expect(page.getByText(/→/)).toBeVisible();
+    await expect(page.locator("div.rounded-2xl").filter({ has: page.getByTestId("result-download") }).getByText(/→/)).toBeVisible();
   });
 
   test("PNG → WebP conversion produces WebP", async ({ page }) => {

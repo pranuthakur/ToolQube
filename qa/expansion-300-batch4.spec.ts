@@ -22,13 +22,13 @@ test.beforeAll(async () => {
   await fs.writeFile(FIXTURE, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
 });
 
-test("CSV to Markdown escapes literal pipes and emits selected alignment", () => {
-  const text = csvToMarkdownTable('name,note\nAda,"a | b"', "center").text;
+test("CSV to Markdown escapes literal pipes and emits selected alignment", async () => {
+  const text = (await csvToMarkdownTable('name,note\nAda,"a | b"', "center")).text;
   expect(text).toContain("| :---: | :---: |"); expect(text).toContain("a \\| b");
 });
 
-test("Markdown table to CSV handles escaped pipes and quotes", () => {
-  const result = markdownTableToCsv('| name | note |\n| :--- | ---: |\n| Ada | a \\| b |\n| Lin | "quoted" |');
+test("Markdown table to CSV handles escaped pipes and quotes", async () => {
+  const result = await markdownTableToCsv('| name | note |\n| :--- | ---: |\n| Ada | a \\| b |\n| Lin | "quoted" |');
   const rows = Papa.parse<string[]>(result.text, { quoteChar: '"', escapeChar: '"' });
   expect(rows.errors).toHaveLength(0); expect(rows.data).toEqual([["name", "note"], ["Ada", "a | b"], ["Lin", '"quoted"']]);
 });

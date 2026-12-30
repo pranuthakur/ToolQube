@@ -1,0 +1,812 @@
+{
+ "pdf-to-jpg": {
+  "section": "converter",
+  "name": "PdfToJpgTool",
+  "file": "pdf-edit"
+ },
+ "pdf-to-excel": {
+  "section": "converter",
+  "name": "PdfToExcelTool",
+  "file": "pdf-to-excel"
+ },
+ "jpg-to-pdf": {
+  "section": "converter",
+  "name": "JpgToPdfTool",
+  "file": "image-tools"
+ },
+ "image-to-pdf": {
+  "section": "converter",
+  "name": "ImageToPdfTool",
+  "file": "image-tools"
+ },
+ "word-counter": {
+  "section": "text",
+  "name": "WordCounterTool",
+  "file": "text-tools"
+ },
+ "character-counter": {
+  "section": "text",
+  "name": "CharacterCounterTool",
+  "file": "text-tools"
+ },
+ "case-converter": {
+  "section": "text",
+  "name": "CaseConverterTool",
+  "file": "text-tools"
+ },
+ "text-reverser": {
+  "section": "text",
+  "name": "TextReverserTool",
+  "file": "text-tools"
+ },
+ "markdown-editor": {
+  "section": "text",
+  "name": "MarkdownTool",
+  "file": "markdown-editor"
+ },
+ "docx-to-pdf": {
+  "section": "document",
+  "name": "DocxToPdfTool",
+  "file": "document-tools"
+ },
+ "docx-to-html": {
+  "section": "document",
+  "name": "DocxToHtmlTool",
+  "file": "document-tools"
+ },
+ "docx-to-text": {
+  "section": "document",
+  "name": "DocxToTextTool",
+  "file": "document-tools"
+ },
+ "txt-to-docx": {
+  "section": "document",
+  "name": "TxtToDocxTool",
+  "file": "document-tools"
+ },
+ "rtf-to-text": {
+  "section": "document",
+  "name": "RtfToTextTool",
+  "file": "document-tools"
+ },
+ "text-diff-checker": {
+  "section": "text",
+  "name": "TextDiffTool",
+  "file": "text-diff"
+ },
+ "csv-to-json": {
+  "section": "converter",
+  "name": "CsvToJsonTool",
+  "file": "csv-to-json"
+ },
+ "remove-duplicate-lines": {
+  "section": "text",
+  "name": "DedupLinesTool",
+  "file": "text-clean"
+ },
+ "json-to-csv": {
+  "section": "converter",
+  "name": "JsonToCsvTool",
+  "file": "json-to-csv"
+ },
+ "html-to-docx": {
+  "section": "document",
+  "name": "HtmlToDocxTool",
+  "file": "html-to-docx"
+ },
+ "url-slug-generator": {
+  "section": "text",
+  "name": "UrlSlugTool",
+  "file": "text-more"
+ },
+ "regex-tester": {
+  "section": "text",
+  "name": "RegexTesterTool",
+  "file": "text-more"
+ },
+ "text-line-sorter": {
+  "section": "text",
+  "name": "LineSorterTool",
+  "file": "text-more"
+ },
+ "text-find-replace": {
+  "section": "text",
+  "name": "TextFindReplaceTool",
+  "file": "text-more"
+ },
+ "xml-to-json": {
+  "section": "converter",
+  "name": "XmlToJsonTool",
+  "file": "convert-more"
+ },
+ "yaml-to-json": {
+  "section": "converter",
+  "name": "YamlToJsonTool",
+  "file": "convert-more"
+ },
+ "markdown-to-docx": {
+  "section": "document",
+  "name": "MarkdownToDocxTool",
+  "file": "docx-md"
+ },
+ "docx-to-markdown": {
+  "section": "document",
+  "name": "DocxToMarkdownTool",
+  "file": "docx-md"
+ },
+ "text-ngram-analyzer": {
+  "section": "text",
+  "name": "TextNgramAnalyzerTool",
+  "file": "text-expansion-b5"
+ },
+ "text-concordance": {
+  "section": "text",
+  "name": "TextConcordanceTool",
+  "file": "text-expansion-b5"
+ },
+ "text-readability": {
+  "section": "text",
+  "name": "TextReadabilityAnalyzerTool",
+  "file": "text-expansion-b6"
+ },
+ "text-unicode-inspector": {
+  "section": "text",
+  "name": "TextUnicodeInspectorTool",
+  "file": "text-expansion-b6"
+ },
+ "text-invisible-detector": {
+  "section": "text",
+  "name": "TextInvisibleDetectorTool",
+  "file": "text-expansion-b6"
+ },
+ "text-unicode-normalizer": {
+  "section": "text",
+  "name": "TextUnicodeNormalizerTool",
+  "file": "text-expansion-b6"
+ },
+ "text-column-extractor": {
+  "section": "text",
+  "name": "TextColumnExtractorTool",
+  "file": "text-expansion-b6"
+ },
+ "text-line-frequency": {
+  "section": "text",
+  "name": "TextLineFrequencyTool",
+  "file": "text-expansion-b6"
+ },
+ "json-to-xml": {
+  "section": "converter",
+  "name": "JsonToXmlTool",
+  "file": "converter-expansion-b6"
+ },
+ "toml-to-json": {
+  "section": "converter",
+  "name": "TomlToJsonTool",
+  "file": "converter-expansion-b6"
+ },
+ "unix-timestamp-converter": {
+  "section": "converter",
+  "name": "UnixTimestampConverterTool",
+  "file": "converter-expansion-b6"
+ },
+ "number-base-converter": {
+  "section": "converter",
+  "name": "NumberBaseConverterTool",
+  "file": "converter-expansion-b6"
+ },
+ "docx-inspector": {
+  "section": "document",
+  "name": "DocxInspectorTool",
+  "file": "office-expansion-b7"
+ },
+ "docx-image-extractor": {
+  "section": "document",
+  "name": "DocxImageExtractorTool",
+  "file": "office-expansion-b7"
+ },
+ "docx-metadata-cleaner": {
+  "section": "document",
+  "name": "DocxMetadataCleanerTool",
+  "file": "office-expansion-b7"
+ },
+ "docx-hyperlink-extractor": {
+  "section": "document",
+  "name": "DocxHyperlinkExtractorTool",
+  "file": "office-expansion-b7"
+ },
+ "docx-table-extractor": {
+  "section": "document",
+  "name": "DocxTableExtractorTool",
+  "file": "office-expansion-b7"
+ },
+ "xlsx-inspector": {
+  "section": "document",
+  "name": "XlsxInspectorTool",
+  "file": "office-expansion-b7"
+ },
+ "xlsx-duplicate-row-remover": {
+  "section": "document",
+  "name": "XlsxDuplicateRowRemoverTool",
+  "file": "office-expansion-b7"
+ },
+ "xlsx-sheet-splitter": {
+  "section": "document",
+  "name": "XlsxSheetSplitterTool",
+  "file": "office-expansion-b7"
+ },
+ "xlsx-sheet-merger": {
+  "section": "document",
+  "name": "XlsxSheetMergerTool",
+  "file": "office-expansion-b7"
+ },
+ "pptx-media-extractor": {
+  "section": "document",
+  "name": "PptxMediaExtractorTool",
+  "file": "office-expansion-b7"
+ },
+ "text-template-generator": {
+  "section": "text",
+  "name": "TextTemplateGeneratorTool",
+  "file": "final-expansion"
+ },
+ "text-anonymizer": {
+  "section": "text",
+  "name": "TextAnonymizerTool",
+  "file": "final-expansion"
+ },
+ "json-to-toml": {
+  "section": "converter",
+  "name": "JsonToTomlTool",
+  "file": "final-expansion"
+ },
+ "decimal-to-fraction": {
+  "section": "converter",
+  "name": "DecimalToFractionTool",
+  "file": "final-expansion"
+ },
+ "text-column-formatter": {
+  "section": "text",
+  "name": "TextColumnFormatterTool",
+  "file": "text-expansion-250-b3-a"
+ },
+ "text-outline-generator": {
+  "section": "text",
+  "name": "TextOutlineGeneratorTool",
+  "file": "text-expansion-250-b3-a"
+ },
+ "text-sentence-splitter": {
+  "section": "text",
+  "name": "TextSentenceSplitterTool",
+  "file": "text-expansion-250-b3-a"
+ },
+ "text-keyword-density": {
+  "section": "text",
+  "name": "TextKeywordDensityAnalyzerTool",
+  "file": "text-expansion-250-b3-a"
+ },
+ "text-placeholder-extractor": {
+  "section": "text",
+  "name": "TextPlaceholderExtractorTool",
+  "file": "text-expansion-250-b3-b"
+ },
+ "text-markdown-table-formatter": {
+  "section": "text",
+  "name": "TextMarkdownTableFormatterTool",
+  "file": "text-expansion-250-b3-b"
+ },
+ "text-list-comparator": {
+  "section": "text",
+  "name": "TextListComparatorTool",
+  "file": "text-expansion-250-b3-b"
+ },
+ "text-find-replace-batch": {
+  "section": "text",
+  "name": "TextFindReplaceBatchTool",
+  "file": "text-expansion-250-b3-b"
+ },
+ "jsonl-to-json-array": {
+  "section": "converter",
+  "name": "JsonLinesToArrayTool",
+  "file": "converter-expansion-250-b4"
+ },
+ "json-to-yaml": {
+  "section": "converter",
+  "name": "JsonToYamlTool",
+  "file": "converter-expansion-250-b4"
+ },
+ "json-array-to-jsonl": {
+  "section": "converter",
+  "name": "JsonArrayToLinesTool",
+  "file": "converter-expansion-250-b4"
+ },
+ "csv-to-xml": {
+  "section": "converter",
+  "name": "CsvToXmlTool",
+  "file": "converter-expansion-250-b4"
+ },
+ "xml-to-csv": {
+  "section": "converter",
+  "name": "XmlToCsvTool",
+  "file": "converter-expansion-250-b4"
+ },
+ "html-entities": {
+  "section": "converter",
+  "name": "HtmlEntitiesTool",
+  "file": "converter-expansion-250-b4"
+ },
+ "docx-text-replacer": {
+  "section": "document",
+  "name": "DocxTextReplacerTool",
+  "file": "office-expansion-250-b4"
+ },
+ "docx-comment-extractor": {
+  "section": "document",
+  "name": "DocxCommentExtractorTool",
+  "file": "office-expansion-250-b4"
+ },
+ "docx-comment-remover": {
+  "section": "document",
+  "name": "DocxCommentRemoverTool",
+  "file": "office-expansion-250-b4"
+ },
+ "docx-tracked-changes-inspector": {
+  "section": "document",
+  "name": "DocxTrackedChangesInspectorTool",
+  "file": "office-expansion-250-b4"
+ },
+ "docx-heading-extractor": {
+  "section": "document",
+  "name": "DocxHeadingExtractorTool",
+  "file": "office-expansion-250-b5"
+ },
+ "docx-section-break-inspector": {
+  "section": "document",
+  "name": "DocxSectionBreakInspectorTool",
+  "file": "office-expansion-250-b5"
+ },
+ "docx-style-inspector": {
+  "section": "document",
+  "name": "DocxStyleInspectorTool",
+  "file": "office-expansion-250-b5"
+ },
+ "xlsx-sheet-renamer": {
+  "section": "document",
+  "name": "XlsxSheetRenamerTool",
+  "file": "office-expansion-250-b5"
+ },
+ "xlsx-empty-row-column-cleaner": {
+  "section": "document",
+  "name": "XlsxEmptyRowColumnCleanerTool",
+  "file": "office-expansion-250-b5"
+ },
+ "xlsx-column-extractor": {
+  "section": "document",
+  "name": "XlsxColumnExtractorTool",
+  "file": "office-expansion-250-b5"
+ },
+ "xlsx-named-range-inspector": {
+  "section": "document",
+  "name": "XlsxNamedRangeInspectorTool",
+  "file": "office-expansion-250-b5"
+ },
+ "xlsx-formula-inspector": {
+  "section": "document",
+  "name": "XlsxFormulaInspectorTool",
+  "file": "office-expansion-250-b5"
+ },
+ "pptx-text-extractor": {
+  "section": "document",
+  "name": "PptxTextExtractorTool",
+  "file": "office-expansion-250-b5"
+ },
+ "pptx-presentation-inspector": {
+  "section": "document",
+  "name": "PptxPresentationInspectorTool",
+  "file": "office-expansion-250-b5"
+ },
+ "text-line-ending-converter": {
+  "section": "text",
+  "name": "TextLineEndingConverterTool",
+  "file": "text-expansion-300-b3"
+ },
+ "text-indentation-converter": {
+  "section": "text",
+  "name": "TextIndentationConverterTool",
+  "file": "text-expansion-300-b3"
+ },
+ "text-delimiter-transformer": {
+  "section": "text",
+  "name": "TextDelimiterTransformerTool",
+  "file": "text-expansion-300-b3"
+ },
+ "text-character-set-comparator": {
+  "section": "text",
+  "name": "TextCharacterSetComparatorTool",
+  "file": "text-expansion-300-b3"
+ },
+ "text-sentence-length-analyzer": {
+  "section": "text",
+  "name": "TextSentenceLengthAnalyzerTool",
+  "file": "text-expansion-300-b3"
+ },
+ "text-paragraph-organizer": {
+  "section": "text",
+  "name": "TextParagraphOrganizerTool",
+  "file": "text-expansion-300-b3"
+ },
+ "text-acronym-extractor": {
+  "section": "text",
+  "name": "TextAcronymExtractorTool",
+  "file": "text-expansion-300-b3"
+ },
+ "text-markdown-link-extractor": {
+  "section": "text",
+  "name": "TextMarkdownLinkExtractorTool",
+  "file": "text-expansion-300-b3"
+ },
+ "json-to-tsv": {
+  "section": "converter",
+  "name": "JsonToTsvTool",
+  "file": "text-expansion-300-b3"
+ },
+ "tsv-to-json": {
+  "section": "converter",
+  "name": "TsvToJsonTool",
+  "file": "text-expansion-300-b3"
+ },
+ "csv-to-markdown-table": {
+  "section": "converter",
+  "name": "CsvToMarkdownTableTool",
+  "file": "converter-expansion-300-b4"
+ },
+ "markdown-table-to-csv": {
+  "section": "converter",
+  "name": "MarkdownTableToCsvTool",
+  "file": "converter-expansion-300-b4"
+ },
+ "json-to-ini": {
+  "section": "converter",
+  "name": "JsonToIniTool",
+  "file": "converter-expansion-300-b4"
+ },
+ "ini-to-json": {
+  "section": "converter",
+  "name": "IniToJsonTool",
+  "file": "converter-expansion-300-b4"
+ },
+ "srt-to-webvtt": {
+  "section": "converter",
+  "name": "SrtToWebVttTool",
+  "file": "converter-expansion-300-b4"
+ },
+ "docx-header-footer-extractor": {
+  "section": "document",
+  "name": "DocxHeaderFooterExtractorTool",
+  "file": "office-expansion-300-b4"
+ },
+ "docx-header-footer-remover": {
+  "section": "document",
+  "name": "DocxHeaderFooterRemoverTool",
+  "file": "office-expansion-300-b4"
+ },
+ "docx-footnote-extractor": {
+  "section": "document",
+  "name": "DocxFootnoteExtractorTool",
+  "file": "office-expansion-300-b4"
+ },
+ "docx-endnote-extractor": {
+  "section": "document",
+  "name": "DocxEndnoteExtractorTool",
+  "file": "office-expansion-300-b4"
+ },
+ "docx-bookmark-inspector": {
+  "section": "document",
+  "name": "DocxBookmarkInspectorTool",
+  "file": "office-expansion-300-b4"
+ },
+ "docx-field-code-inspector": {
+  "section": "document",
+  "name": "DocxFieldCodeInspectorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "docx-toc-inspector": {
+  "section": "document",
+  "name": "DocxTocInspectorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "xlsx-hidden-sheet-inspector": {
+  "section": "document",
+  "name": "XlsxHiddenSheetInspectorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "xlsx-sheet-visibility-editor": {
+  "section": "document",
+  "name": "XlsxSheetVisibilityEditorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "xlsx-data-validation-inspector": {
+  "section": "document",
+  "name": "XlsxDataValidationInspectorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "xlsx-conditional-formatting-inspector": {
+  "section": "document",
+  "name": "XlsxConditionalFormattingInspectorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "xlsx-external-link-inspector": {
+  "section": "document",
+  "name": "XlsxExternalLinkInspectorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "xlsx-merged-cell-inspector": {
+  "section": "document",
+  "name": "XlsxMergedCellInspectorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "pptx-hyperlink-inspector": {
+  "section": "document",
+  "name": "PptxHyperlinkInspectorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "pptx-slide-visibility-editor": {
+  "section": "document",
+  "name": "PptxSlideVisibilityEditorTool",
+  "file": "office-expansion-300-b5"
+ },
+ "text-repeated-phrase-finder": {
+  "section": "text",
+  "name": "TextRepeatedPhraseFinderTool",
+  "file": "mission350-text-converter"
+ },
+ "text-longest-common-subsequence": {
+  "section": "text",
+  "name": "TextLongestCommonSubsequenceTool",
+  "file": "mission350-text-converter"
+ },
+ "text-levenshtein-distance-calculator": {
+  "section": "text",
+  "name": "TextLevenshteinDistanceCalculatorTool",
+  "file": "mission350-text-converter"
+ },
+ "text-punctuation-analyzer": {
+  "section": "text",
+  "name": "TextPunctuationAnalyzerTool",
+  "file": "mission350-text-converter"
+ },
+ "text-number-extractor": {
+  "section": "text",
+  "name": "TextNumberExtractorTool",
+  "file": "mission350-text-converter"
+ },
+ "text-email-extractor": {
+  "section": "text",
+  "name": "TextEmailExtractorTool",
+  "file": "mission350-text-converter"
+ },
+ "text-url-extractor": {
+  "section": "text",
+  "name": "TextUrlExtractorTool",
+  "file": "mission350-text-converter"
+ },
+ "text-markdown-heading-renumberer": {
+  "section": "text",
+  "name": "TextMarkdownHeadingRenumbererTool",
+  "file": "mission350-text-converter"
+ },
+ "webvtt-to-srt": {
+  "section": "converter",
+  "name": "WebvttToSrtTool",
+  "file": "mission350-text-converter"
+ },
+ "srt-to-plain-text": {
+  "section": "converter",
+  "name": "SrtToPlainTextTool",
+  "file": "mission350-text-converter"
+ },
+ "json-to-url-query-string": {
+  "section": "converter",
+  "name": "JsonToUrlQueryStringTool",
+  "file": "mission350-text-converter"
+ },
+ "url-query-string-to-json": {
+  "section": "converter",
+  "name": "UrlQueryStringToJsonTool",
+  "file": "mission350-text-converter"
+ },
+ "json-to-java-properties": {
+  "section": "converter",
+  "name": "JsonToJavaPropertiesTool",
+  "file": "mission350-text-converter"
+ },
+ "java-properties-to-json": {
+  "section": "converter",
+  "name": "JavaPropertiesToJsonTool",
+  "file": "mission350-text-converter"
+ },
+ "rgb-to-cmyk": {
+  "section": "converter",
+  "name": "RgbToCmykTool",
+  "file": "mission350-text-converter"
+ },
+ "docx-content-control-inspector": {
+  "section": "document",
+  "name": "DocxContentControlInspectorTool",
+  "file": "office-mission350"
+ },
+ "docx-hyperlink-remover": {
+  "section": "document",
+  "name": "DocxHyperlinkRemoverTool",
+  "file": "office-mission350"
+ },
+ "docx-image-inventory": {
+  "section": "document",
+  "name": "DocxImageInventoryTool",
+  "file": "office-mission350"
+ },
+ "docx-font-usage-inspector": {
+  "section": "document",
+  "name": "DocxFontUsageInspectorTool",
+  "file": "office-mission350"
+ },
+ "docx-language-inspector": {
+  "section": "document",
+  "name": "DocxLanguageInspectorTool",
+  "file": "office-mission350"
+ },
+ "docx-empty-paragraph-cleaner": {
+  "section": "document",
+  "name": "DocxEmptyParagraphCleanerTool",
+  "file": "office-mission350"
+ },
+ "docx-page-break-inspector": {
+  "section": "document",
+  "name": "DocxPageBreakInspectorTool",
+  "file": "office-mission350"
+ },
+ "xlsx-cell-comment-extractor": {
+  "section": "document",
+  "name": "XlsxCellCommentExtractorTool",
+  "file": "office-mission350"
+ },
+ "xlsx-cell-comment-remover": {
+  "section": "document",
+  "name": "XlsxCellCommentRemoverTool",
+  "file": "office-mission350"
+ },
+ "xlsx-hyperlink-inspector": {
+  "section": "document",
+  "name": "XlsxHyperlinkInspectorTool",
+  "file": "office-mission350"
+ },
+ "xlsx-formula-to-value": {
+  "section": "document",
+  "name": "XlsxFormulaToValueConverterTool",
+  "file": "office-mission350"
+ },
+ "xlsx-row-column-visibility-editor": {
+  "section": "document",
+  "name": "XlsxRowColumnVisibilityEditorTool",
+  "file": "office-mission350"
+ },
+ "xlsx-freeze-pane-editor": {
+  "section": "document",
+  "name": "XlsxFreezePaneEditorTool",
+  "file": "office-mission350"
+ },
+ "pptx-slide-layout-inspector": {
+  "section": "document",
+  "name": "PptxSlideLayoutInspectorTool",
+  "file": "office-mission350"
+ },
+ "pptx-alternative-text-inspector": {
+  "section": "document",
+  "name": "PptxAlternativeTextInspectorTool",
+  "file": "office-mission350"
+ },
+ "text-word-wrap-formatter": {
+  "section": "text",
+  "name": "TextWordWrapFormatterTool",
+  "file": "mission374-text"
+ },
+ "text-bracket-pair-validator": {
+  "section": "text",
+  "name": "TextBracketPairValidatorTool",
+  "file": "mission374-text"
+ },
+ "text-duplicate-paragraph-finder": {
+  "section": "text",
+  "name": "TextDuplicateParagraphFinderTool",
+  "file": "mission374-text"
+ },
+ "text-markdown-reference-validator": {
+  "section": "text",
+  "name": "TextMarkdownReferenceValidatorTool",
+  "file": "mission374-text"
+ },
+ "cmyk-to-rgb-converter": {
+  "section": "converter",
+  "name": "CmykToRgbConverterTool",
+  "file": "mission374-converters"
+ },
+ "fraction-to-decimal-converter": {
+  "section": "converter",
+  "name": "FractionToDecimalConverterTool",
+  "file": "mission374-converters"
+ },
+ "roman-numeral-converter": {
+  "section": "converter",
+  "name": "RomanNumeralConverterTool",
+  "file": "mission374-converters"
+ },
+ "csv-to-sql-insert": {
+  "section": "converter",
+  "name": "CsvToSqlInsertConverterTool",
+  "file": "mission374-converters"
+ },
+ "xml-to-yaml-converter": {
+  "section": "converter",
+  "name": "XmlToYamlConverterTool",
+  "file": "mission374-converters"
+ },
+ "docx-tracked-changes-acceptor": {
+  "section": "document",
+  "name": "DocxTrackedChangesAcceptorTool",
+  "file": "office-mission374"
+ },
+ "docx-tracked-changes-rejector": {
+  "section": "document",
+  "name": "DocxTrackedChangesRejectorTool",
+  "file": "office-mission374"
+ },
+ "docx-list-numbering-inspector": {
+  "section": "document",
+  "name": "DocxListNumberingInspectorTool",
+  "file": "office-mission374"
+ },
+ "xlsx-cell-format-inspector": {
+  "section": "document",
+  "name": "XlsxCellFormatInspectorTool",
+  "file": "office-mission374"
+ },
+ "xlsx-workbook-protection-inspector": {
+  "section": "document",
+  "name": "XlsxWorkbookProtectionInspectorTool",
+  "file": "office-mission374"
+ },
+ "pptx-slide-dimensions-editor": {
+  "section": "document",
+  "name": "PptxSlideDimensionsEditorTool",
+  "file": "office-mission374"
+ },
+ "pptx-theme-inspector": {
+  "section": "document",
+  "name": "PptxThemeInspectorTool",
+  "file": "office-mission374"
+ },
+ "length-unit-converter": {
+  "section": "converter",
+  "name": "LengthUnitConverter",
+  "file": "?"
+ },
+ "weight-unit-converter": {
+  "section": "converter",
+  "name": "WeightUnitConverter",
+  "file": "?"
+ },
+ "temperature-converter": {
+  "section": "converter",
+  "name": "TemperatureConverter",
+  "file": "?"
+ },
+ "digital-storage-converter": {
+  "section": "converter",
+  "name": "DigitalStorageConverter",
+  "file": "?"
+ },
+ "speed-unit-converter": {
+  "section": "converter",
+  "name": "SpeedUnitConverter",
+  "file": "?"
+ }
+}

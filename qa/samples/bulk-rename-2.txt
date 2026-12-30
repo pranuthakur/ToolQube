@@ -1,0 +1,3 @@
+bulk-rename-2.txt
+Original file two for bulk rename testing.
+Content should be preserved after rename.

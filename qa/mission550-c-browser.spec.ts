@@ -1,5 +1,6 @@
 ﻿import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { frameFromSample, samplePreview } from "./media-6b6";
 import { gotoTool } from "./readiness";
 
 const source = "qa/mission400-colors.webm";
@@ -15,20 +16,7 @@ async function startExport(page: Page, action: string) {
 
 async function frame(page: Page, name: string, time: number) {
   const video = page.getByLabel(name, { exact: true });
-  return video.evaluate(async (element, seconds) => {
-    const player = element as HTMLVideoElement;
-    if (player.readyState < 1) await new Promise((resolve) => player.addEventListener("loadedmetadata", resolve, { once: true }));
-    await new Promise((resolve) => {
-      player.addEventListener("seeked", resolve, { once: true });
-      player.currentTime = seconds;
-    });
-    const canvas = document.createElement("canvas");
-    canvas.width = player.videoWidth;
-    canvas.height = player.videoHeight;
-    const context = canvas.getContext("2d")!;
-    context.drawImage(player, 0, 0);
-    return Array.from(context.getImageData(0, 0, canvas.width, canvas.height).data);
-  }, time);
+  return Array.from(frameFromSample(await samplePreview(page, video, time)).rgba);
 }
 
 const meanBrightness = (pixels: number[]) => pixels.reduce((total, value, i) => i % 4 === 3 ? total : total + value, 0) / (pixels.length * .75);
@@ -77,7 +65,8 @@ test("pixelation transforms a patterned rectangular region in the recorded video
     const canvas = document.createElement("canvas");
     canvas.width = 160; canvas.height = 96;
     const context = canvas.getContext("2d")!;
-    const mimeType = "video/mp4;codecs=avc1.42001e";
+    const mp4 = "video/mp4;codecs=avc1.42001e";
+    const mimeType = MediaRecorder.isTypeSupported(mp4) ? mp4 : "video/webm;codecs=vp8";
     const stream = canvas.captureStream(30);
     const recorder = new MediaRecorder(stream, { mimeType });
     const bytes = new Promise<Blob>((resolve) => { recorder.ondataavailable = (event) => resolve(event.data); });
@@ -95,10 +84,12 @@ test("pixelation transforms a patterned rectangular region in the recorded video
     });
     recorder.stop();
     stream.getTracks().forEach((track) => track.stop());
-    return Array.from(new Uint8Array(await (await bytes).arrayBuffer()));
+    const webm = mimeType.startsWith("video/webm");
+    return { name: webm ? "stripes.webm" : "stripes.mp4", mimeType: webm ? "video/webm" : "video/mp4",
+      data: Array.from(new Uint8Array(await (await bytes).arrayBuffer())) };
   });
-  await page.locator('input[type="file"]').setInputFiles({ name: "stripes.mp4", mimeType: "video/mp4", buffer: Buffer.from(fixture) });
-  await expect(page.getByText("stripes.mp4", { exact: true })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({ name: fixture.name, mimeType: fixture.mimeType, buffer: Buffer.from(fixture.data) });
+  await expect(page.getByText(fixture.name, { exact: true })).toBeVisible();
   await page.getByLabel("Pixelation area").selectOption("Rectangle");
   await page.getByLabel("Block size (px)").fill("20");
   await startExport(page, "Export pixelated video");

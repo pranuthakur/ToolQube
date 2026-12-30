@@ -82,9 +82,6 @@ test.describe("Fix2 — dropzone keyboard activation", () => {
       const zones = page.locator(".dropzone[role=button]");
       const n = await zones.count();
       if (n === 0) {
-        // protect-pdf / unlock-pdf are "Coming soon" placeholders — no upload UI by design
-        const soon = await page.getByText("Coming soon").count();
-        if (soon > 0) { console.log(`${slug}: coming-soon page, skipped`); continue; }
         failures.push(`${slug}: no dropzone`); continue;
       }
       for (let i = 0; i < n; i++) {

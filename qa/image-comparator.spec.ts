@@ -18,6 +18,9 @@ test("Image Comparator synchronizes zoom/pan and exports a difference image", as
   await expect(a).toHaveAttribute("style", /scale\(2\)/);
   await expect(b).toHaveAttribute("style", /scale\(2\)/);
 
+  // Filling the zoom control can start smooth scrolling. Finish positioning
+  // the preview before sampling viewport coordinates for the pointer gesture.
+  await a.evaluate(image => image.scrollIntoView({ block: "center", behavior: "instant" }));
   const box = (await a.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();

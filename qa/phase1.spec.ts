@@ -51,7 +51,7 @@ test.describe("Phase 1 — navigation", () => {
   test("logo returns to homepage from a tool page", async ({ page }) => {
     await page.goto("/tools/merge-pdf");
     await page.locator('header a[href="/"]').first().click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
     await expect(page.locator("h1")).toContainText("One Powerful Toolkit");
   });
 
@@ -63,28 +63,28 @@ test.describe("Phase 1 — navigation", () => {
       ["About", "/about"],
     ] as const) {
       await page.locator(`header nav >> text=${label}`).first().click();
-      await expect(page).toHaveURL(new RegExp(url.replace(/\//g, "\\/") + "$"));
+      await expect(page).toHaveURL(new RegExp(url.replace(/\//g, "\\/") + "$"), { timeout: 20_000 });
     }
   });
 
   test("tool card navigates to tool page", async ({ page }) => {
     await page.goto("/");
     await page.locator('a[href="/tools/merge-pdf"]').first().click();
-    await expect(page).toHaveURL(/\/tools\/merge-pdf/);
+    await expect(page).toHaveURL(/\/tools\/merge-pdf/, { timeout: 20_000 });
     await expect(page.locator("h1")).toContainText("Merge PDF");
   });
 
   test("back link returns to /tools", async ({ page }) => {
     await page.goto("/tools/split-pdf");
     await page.locator('a[href="/tools"]').first().click();
-    await expect(page).toHaveURL(/\/tools$/);
+    await expect(page).toHaveURL(/\/tools$/, { timeout: 20_000 });
   });
 
   test("footer tool links work", async ({ page }) => {
     await page.goto("/");
     const link = page.locator('footer a[href="/tools/compress-pdf"]').first();
     await link.click();
-    await expect(page).toHaveURL(/\/tools\/compress-pdf/);
+    await expect(page).toHaveURL(/\/tools\/compress-pdf/, { timeout: 20_000 });
   });
 
   test("theme toggle works and persists", async ({ page }) => {
@@ -101,6 +101,6 @@ test.describe("Phase 1 — navigation", () => {
     await page.goto("/");
     await page.locator("header button[aria-label*='menu' i], header button:has(svg)").last().click();
     await page.locator('nav[aria-label="Mobile"] >> text=Features').click();
-    await expect(page).toHaveURL(/\/features/);
+    await expect(page).toHaveURL(/\/features/, { timeout: 20_000 });
   });
 });

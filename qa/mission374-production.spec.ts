@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { TOOLS } from "../src/lib/tools";
+import { getToolSeo } from "../src/lib/seo/tool-seo";
 import { gotoTool, waitForAppReady } from "./readiness";
 
 const liveTools = TOOLS.filter((tool) => tool.status === "live");
@@ -14,12 +15,13 @@ const mission374Slugs = [
 test("all live tool routes return canonical and Open Graph metadata", async ({ request }) => {
   test.setTimeout(600_000);
   expect(mission374Slugs).toHaveLength(24);
-  expect(liveTools).toHaveLength(550);
+  expect(liveTools).toHaveLength(552);
   for (const tool of liveTools) {
     const response = await request.get(`/tools/${tool.slug}`);
     expect(response.status(), tool.slug).toBe(200);
     const html = await response.text();
-    expect(html, `${tool.slug}: title`).toContain(`<title>${tool.title.replaceAll("&", "&amp;")}`);
+    const expectedTitle = (getToolSeo(tool.slug)?.seoTitle ?? tool.title).replaceAll("&", "&amp;");
+    expect(html, `${tool.slug}: title`).toContain(`<title>${expectedTitle}`);
     const canonical = html.match(/<link[^>]*rel="canonical"[^>]*href="([^"]+)"/);
     expect(canonical?.[1], `${tool.slug}: canonical URL`).toMatch(new RegExp(`/tools/${tool.slug}(?:["?]|$)`));
     expect(html, `${tool.slug}: Open Graph title`).toMatch(/<meta[^>]*property="og:title"[^>]*content="[^"]+"/);
@@ -49,7 +51,7 @@ test("homepage, directory, sitemap, search, filters and local workers are curren
   const sitemap = await request.get("/sitemap.xml");
   expect(sitemap.status()).toBe(200);
   const xml = await sitemap.text();
-  expect((xml.match(/<loc>[^<]*\/tools\//g) ?? [])).toHaveLength(550);
+  expect((xml.match(/<loc>[^<]*\/tools\//g) ?? [])).toHaveLength(552);
   for (const asset of ["/mission374-image-worker.js", "/mission350-image-worker.js", "/pdf.worker.min.mjs"]) expect((await request.get(asset)).status(), asset).toBe(200);
   await page.goto("/tools");
   await waitForAppReady(page);

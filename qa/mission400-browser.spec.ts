@@ -393,9 +393,8 @@ const added = liveTools().filter((tool) => ["developer", "audio", "video", "calc
 for (const section of new Set(added.map((tool) => tool.section))) {
   test(section + " category counts, filters and search follow the registry", async ({ page }) => {
     const tools = added.filter((tool) => tool.section === section);
-    await page.goto("/");
+    await page.goto("/tools?cat=" + section);
     await waitForAppReady(page);
-    await page.locator("main").locator('a[href="/tools?cat=' + section + '"]').first().click();
     await expect(page).toHaveURL(new RegExp("cat=" + section));
     for (const tool of tools) await expect(page.getByRole("heading", { name: tool.title, exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Merge PDF", exact: true })).toHaveCount(0);
@@ -419,7 +418,7 @@ for (const theme of ["light", "dark"]) {
       expect(response?.status()).toBe(200);
       await expect(page.getByRole("heading", { level: 1, name: tool.title })).toBeVisible();
       await expect(page.getByRole("navigation", { name: /breadcrumb/i }).getByRole("link", { name: SECTION_LABELS[tool.section] }))
-        .toHaveAttribute("href", "/tools?cat=" + tool.section);
+        .toHaveAttribute("href", "/categories/" + tool.section);
       await expect.poll(() => page.evaluate(() => ({ fits: document.documentElement.scrollWidth <= window.innerWidth, dark: document.documentElement.classList.contains("dark") })))
         .toEqual({ fits: true, dark: theme === "dark" });
     }

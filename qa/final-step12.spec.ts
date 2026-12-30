@@ -51,17 +51,12 @@ test("internal links all resolve; no placeholder/broken assets", async ({ page }
   expect(placeholder).toEqual([]);
 });
 
-test("Coming Soon marking on /tools", async ({ page }) => {
+test("Live PDF security tools on /tools", async ({ page }) => {
   await page.goto("/tools");
-  // protect + unlock cards should show Soon badge and not link to a live tool UI
-  const soonCards = page.locator("text=Soon");
-  const count = await soonCards.count();
-  console.log("Soon badges:", count);
-  expect(count).toBeGreaterThanOrEqual(2);
-  // their pages render coming-soon (no upload zone)
+  await expect(page.getByText("Soon", { exact: true })).toHaveCount(0);
   for (const slug of ["protect-pdf", "unlock-pdf"]) {
     await page.goto(`/tools/${slug}`);
-    await expect(page.getByText(/coming soon/i).first()).toBeVisible();
-    await expect(page.locator(".dropzone input[type=file]")).toHaveCount(0);
+    await expect(page.getByText(/coming soon/i).first()).not.toBeVisible();
+    await expect(page.locator(".dropzone input[type=file]")).toHaveCount(1);
   }
 });

@@ -1,3 +1,4 @@
+import { waitForToolReady } from "./readiness";
 import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
@@ -8,12 +9,19 @@ fs.mkdirSync(OUT, { recursive: true });
 
 async function gotoTool(page: Page) {
   await page.goto("/tools/json-to-csv");
-  await page.waitForTimeout(500); // hydration before typing
+  await waitForToolReady(page, "json-to-csv");
   await expect(page.locator("h1")).toContainText("JSON to CSV");
 }
 
 const jsonInput = (page: Page) => page.getByLabel("JSON input");
 const csvOut = (page: Page) => page.getByLabel("CSV output");
+
+// Row counts render before the lazy CSV serializer has populated the output.
+async function readCsv(page: Page) {
+  const output = csvOut(page);
+  await expect(output).toHaveValue(/\S/, { timeout: 10_000 });
+  return output.inputValue();
+}
 
 test.describe("JSON to CSV", () => {
   test("route loads with controls", async ({ page }) => {
@@ -27,7 +35,7 @@ test.describe("JSON to CSV", () => {
     await gotoTool(page);
     await jsonInput(page).fill('[{"a":1,"b":"x"},{"a":2,"c":"y"},{"b":"z","a":3}]');
     await expect(page.getByText(/3 rows × 3 columns/)).toBeVisible({ timeout: 10000 });
-    const csv = await csvOut(page).inputValue();
+    const csv = await readCsv(page);
     const lines = csv.trim().split("\n");
     expect(lines[0]).toBe("a,b,c");
     expect(lines[1]).toBe("1,x,");
@@ -38,7 +46,7 @@ test.describe("JSON to CSV", () => {
   test("missing values become empty cells; null too", async ({ page }) => {
     await gotoTool(page);
     await jsonInput(page).fill('[{"a":1},{"b":2}]');
-    const csv = await csvOut(page).inputValue();
+    const csv = await readCsv(page);
     expect(csv).toContain("1,");
     expect(csv).toContain(",2");
   });
@@ -47,7 +55,7 @@ test.describe("JSON to CSV", () => {
     await gotoTool(page);
     await jsonInput(page).fill('[{"name":"x","meta":{"role":"admin"},"ids":[1,2]}]');
     await expect(page.getByText(/1 rows × 3 columns/)).toBeVisible();
-    const csv = await csvOut(page).inputValue();
+    const csv = await readCsv(page);
     // nested values are compact JSON; PapaParse quotes/escapes them
     expect(csv).toContain('"{""role"":""admin""}"');
     expect(csv).toContain('"[1,2]"');
@@ -58,7 +66,7 @@ test.describe("JSON to CSV", () => {
     await jsonInput(page).fill(JSON.stringify([{ name: 'Say "hi"', city: "New York, NY" }]));
     await expect(jsonInput(page)).toHaveValue(/Say/); // guard against hydration race wiping the fill
     await expect(csvOut(page)).toBeVisible({ timeout: 10000 });
-    const csv = await csvOut(page).inputValue();
+    const csv = await readCsv(page);
     expect(csv).toContain('"Say ""hi"""');
     expect(csv).toContain('"New York, NY"');
   });
@@ -92,7 +100,7 @@ test.describe("JSON to CSV", () => {
     await gotoTool(page);
     await jsonInput(page).fill('["a","b",1,true,null]');
     await expect(page.getByText(/primitive array/)).toBeVisible();
-    const rows = (await csvOut(page).inputValue()).trim().split("\n");
+    const rows = (await readCsv(page)).trim().split("\n");
     expect(rows[0]).toBe("value");
     expect(rows).toContain("a");
     expect(rows).toContain("true");
@@ -107,7 +115,7 @@ test.describe("JSON to CSV", () => {
   test("unicode values preserved", async ({ page }) => {
     await gotoTool(page);
     await jsonInput(page).fill('[{"name":"Chloé","city":"Zürich"}]');
-    const csv = await csvOut(page).inputValue();
+    const csv = await readCsv(page);
     expect(csv).toContain("Chloé");
     expect(csv).toContain("Zürich");
   });
@@ -123,7 +131,7 @@ test.describe("JSON to CSV", () => {
     await gotoTool(page);
     await page.locator('input[type="file"]').setInputFiles(F("data.json"));
     await expect(page.getByText(/3 rows × 5 columns/)).toBeVisible({ timeout: 10000 });
-    const csv = await csvOut(page).inputValue();
+    const csv = await readCsv(page);
     expect(csv).toContain("Alice");
     expect(csv).toContain('"New York, NY"'); // comma inside quoted field stays safe
     expect(csv).toContain('""admin""'); // nested array serialized as JSON

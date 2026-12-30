@@ -76,7 +76,7 @@ test.describe("Image Watermark", () => {
     const dlBtn = page.getByRole("button", { name: "Download", exact: true }).first();
     await expect(dlBtn).toBeVisible({ timeout: 30000 });
     // size comparison meta
-    await expect(page.getByText(/→/)).toBeVisible();
+    await expect(page.locator("div.rounded-2xl").filter({ has: page.getByTestId("result-download") }).getByText(/→/)).toBeVisible();
     const [dl] = await Promise.all([
       page.waitForEvent("download", { timeout: 30000 }),
       dlBtn.click(),

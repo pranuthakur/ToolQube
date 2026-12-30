@@ -114,7 +114,7 @@ test.describe("Category architecture — legacy ?cat= compatibility", () => {
     await expect(card(page, "Merge PDF")).not.toBeVisible();
   });
 
-  test("?cat=security → security tools (soon) still listed", async ({ page }) => {
+  test("?cat=security → live security tools listed", async ({ page }) => {
     await page.goto("/tools?cat=security");
     await expect(card(page, "Protect PDF")).toBeVisible();
     await expect(card(page, "Unlock PDF")).toBeVisible();
@@ -153,10 +153,12 @@ test.describe("Category architecture — integrity", () => {
     } finally {
       await Promise.all(tabs.slice(1).map((tab) => tab.close()));
     }
-    // soon tools keep their routes too
+    // PDF security tools keep their routes too
     for (const slug of ["protect-pdf", "unlock-pdf"]) {
       const res = await page.goto(`/tools/${slug}`);
-      expect(res?.status(), `/tools/${slug} status`).toBe(200);
+      // A repeated (possibly cached) navigation may legitimately return 304.
+      expect([200, 304], `/tools/${slug} status`).toContain(res?.status());
+      await expect(page.locator("h1"), `/tools/${slug} heading`).toBeVisible();
     }
   });
 });

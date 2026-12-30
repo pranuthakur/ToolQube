@@ -281,7 +281,8 @@ test("video-cropper applies a dragged crop region", async ({ page }) => {
   await gotoTool(page, "video-cropper");
   await page.locator('input[type="file"]').setInputFiles(videoFixture);
   await expect(page.getByText(/160 × 90/)).toBeVisible();
-  const frame = page.locator("div.touch-none");
+  const frame = page.getByLabel("Source video", { exact: true });
+  await frame.scrollIntoViewIfNeeded();
   const box = await frame.boundingBox();
   expect(box).not.toBeNull();
   // Drag the central half of the frame.
@@ -289,6 +290,7 @@ test("video-cropper applies a dragged crop region", async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(box!.x + box!.width * 0.75, box!.y + box!.height * 0.75, { steps: 5 });
   await page.mouse.up();
+  await expect(page.locator("div.border-2.border-white")).toBeVisible();
   await click(page, "Crop video");
   await expect(page.getByText(/Exported \d+ × \d+/)).toBeVisible({ timeout: 30_000 });
   const dims = await page.locator('video[aria-label="Exported video"]').evaluate(async (node) => {

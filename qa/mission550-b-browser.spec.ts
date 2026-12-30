@@ -1,5 +1,6 @@
 ﻿import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { frameFromSample, px, samplePreview } from "./media-6b6";
 import { gotoTool } from "./readiness";
 import { encodeWavChannels } from "../src/lib/audio-450";
 
@@ -59,20 +60,10 @@ for (const [slug, action, filename] of audioCases) {
 }
 
 async function videoPixel(page: Page, index: number, time: number) {
-  return page.locator("video").nth(index).evaluate(async (node, second) => {
-    const video = node as HTMLVideoElement;
-    if (video.readyState < 1) await new Promise((resolve) => video.addEventListener("loadedmetadata", resolve, { once: true }));
-    await new Promise((resolve) => {
-      video.addEventListener("seeked", resolve, { once: true });
-      video.currentTime = second;
-    });
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-    const context = canvas.getContext("2d")!;
-    context.drawImage(video, 0, 0);
-    return { duration: video.duration, width: canvas.width, height: canvas.height,
-      rgb: Array.from(context.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data.slice(0, 3)) };
-  }, time);
+  const sample = await samplePreview(page, page.locator("video").nth(index), time);
+  const frame = frameFromSample(sample);
+  return { duration: sample.duration, width: frame.w, height: frame.h,
+    rgb: px(frame, Math.floor(frame.w / 2), Math.floor(frame.h / 2)) };
 }
 
 test("video splitter exports two playable one-second segments with matching source colors", async ({ page }) => {

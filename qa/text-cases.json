@@ -1,0 +1,1545 @@
+[
+  {
+    "slug": "word-counter",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea",
+        "value": "The quick brown fox jumps. Pack my box!"
+      }
+    ],
+    "expect": [
+      "Words\\s*8",
+      "Characters\\s*39",
+      "Sentences\\s*2",
+      "Paragraphs\\s*1"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "one two three"
+        }
+      ],
+      "expect": [
+        "Words\\s*3"
+      ]
+    },
+    "reset": "Clear",
+    "resetExpect": [
+      "Words\\s*0"
+    ]
+  },
+  {
+    "slug": "character-counter",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea",
+        "value": "héllo 😀 wörld"
+      },
+      {
+        "sel": "input[aria-label=\"Character limit\"]",
+        "value": "100"
+      }
+    ],
+    "expect": [
+      "Characters\\s*13",
+      "UTF-16 units\\s*14",
+      "Letters\\s*10",
+      "Without spaces\\s*11"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "ab cd"
+        },
+        {
+          "sel": "input[aria-label=\"Character limit\"]",
+          "value": "100"
+        }
+      ],
+      "expect": [
+        "Characters\\s*5",
+        "UTF-16 units\\s*5"
+      ]
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "abcd"
+        },
+        {
+          "sel": "input[aria-label=\"Character limit\"]",
+          "value": "3"
+        }
+      ],
+      "expectError": "over limit"
+    },
+    "reset": "Clear",
+    "resetExpect": [
+      "Characters\\s*0"
+    ]
+  },
+  {
+    "slug": "case-converter",
+    "live": true,
+    "valueSel": "textarea[aria-label=\"Converted output\"]",
+    "fills": [
+      {
+        "sel": "textarea",
+        "value": "hello world"
+      }
+    ],
+    "value": "^HELLO WORLD$",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "hello world"
+        }
+      ],
+      "clicks": [
+        "snake_case"
+      ],
+      "value": "^hello_world$"
+    },
+    "reset": "Clear",
+    "resetExpectNot": "HELLO"
+  },
+  {
+    "slug": "text-reverser",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea",
+        "value": "xyzzy"
+      }
+    ],
+    "expect": [
+      "yzzyx"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "hello world"
+        }
+      ],
+      "clicks": [
+        "Each word"
+      ],
+      "expect": [
+        "olleh dlrow"
+      ]
+    },
+    "reset": "Clear",
+    "resetExpectNot": "yzzyx"
+  },
+  {
+    "slug": "text-diff-checker",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Original\"]",
+        "value": "alpha beta gamma"
+      },
+      {
+        "sel": "textarea[aria-label=\"Modified\"]",
+        "value": "alpha beta delta"
+      }
+    ],
+    "expect": [
+      "1 added",
+      "1 removed"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Original\"]",
+          "value": "same text"
+        },
+        {
+          "sel": "textarea[aria-label=\"Modified\"]",
+          "value": "same text"
+        }
+      ],
+      "expect": [
+        "0 added",
+        "0 removed",
+        "100%"
+      ]
+    },
+    "reset": "Clear",
+    "resetExpectNot": "added"
+  },
+  {
+    "slug": "remove-duplicate-lines",
+    "live": true,
+    "valueSel": "textarea[aria-label=\"Deduplicated output\"]",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Text input\"]",
+        "value": "b\na\nb\n\nc\na"
+      }
+    ],
+    "value": "b\\na\\n\\nc",
+    "expect": [
+      "removed"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Text input\"]",
+          "value": "x\nx"
+        }
+      ],
+      "value": "^x$"
+    },
+    "download": true,
+    "downloadButton": ".txt",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "b"
+    ],
+    "reset": "Clear",
+    "resetExpectNot": "removed"
+  },
+  {
+    "slug": "url-slug-generator",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea",
+        "value": "Hello World! — Café"
+      }
+    ],
+    "expect": [
+      "hello-world-cafe"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "Foo Bar Baz"
+        },
+        {
+          "sel": "select[aria-label=\"Separator\"]",
+          "value": "_"
+        }
+      ],
+      "expect": [
+        "foo_bar_baz"
+      ]
+    },
+    "reset": "Clear",
+    "resetExpectNot": "hello-world"
+  },
+  {
+    "slug": "regex-tester",
+    "live": true,
+    "fills": [
+      {
+        "sel": "input[aria-label=\"Regex pattern\"]",
+        "value": "a"
+      },
+      {
+        "sel": "textarea",
+        "value": "banana"
+      }
+    ],
+    "expect": [
+      "3 matches"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "input[aria-label=\"Regex pattern\"]",
+          "value": "z"
+        },
+        {
+          "sel": "textarea",
+          "value": "banana"
+        }
+      ],
+      "expect": [
+        "No matches"
+      ]
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "input[aria-label=\"Regex pattern\"]",
+          "value": "("
+        },
+        {
+          "sel": "textarea",
+          "value": "banana"
+        }
+      ],
+      "expectError": "⚠|Invalid|invalid"
+    },
+    "reset": false,
+    "note": "no reset control; pattern/flags/text are user-editable state"
+  },
+  {
+    "slug": "text-line-sorter",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea",
+        "value": "banana\napple\ncherry"
+      }
+    ],
+    "expect": [
+      "Sorted output",
+      "apple\\nbanana\\ncherry"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "10\n9\n100"
+        },
+        {
+          "sel": "label:has-text(\"Numeric\") input",
+          "value": "true"
+        }
+      ],
+      "expect": [
+        "9\\n10\\n100"
+      ]
+    },
+    "reset": "Clear",
+    "resetExpectNot": "apple"
+  },
+  {
+    "slug": "text-find-replace",
+    "live": true,
+    "fills": [
+      {
+        "sel": "textarea",
+        "value": "foo bar foo"
+      },
+      {
+        "sel": "input[aria-label=\"Find\"]",
+        "value": "foo"
+      },
+      {
+        "sel": "input[aria-label=\"Replace with\"]",
+        "value": "baz"
+      }
+    ],
+    "expect": [
+      "2 replacements made",
+      "baz bar baz"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "x foo y"
+        },
+        {
+          "sel": "input[aria-label=\"Find\"]",
+          "value": "foo"
+        },
+        {
+          "sel": "input[aria-label=\"Replace with\"]",
+          "value": ""
+        }
+      ],
+      "expect": [
+        "1 replacement"
+      ]
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "foo bar"
+        },
+        {
+          "sel": "input[aria-label=\"Find\"]",
+          "value": "("
+        },
+        {
+          "sel": "input[aria-label=\"Replace with\"]",
+          "value": "x"
+        },
+        {
+          "sel": "label:has-text(\"Regular expression\") input",
+          "value": "true"
+        }
+      ],
+      "expectError": "⚠|regular expression|Invalid|invalid"
+    },
+    "reset": "Clear",
+    "resetExpectNot": "baz"
+  },
+  {
+    "slug": "text-ngram-analyzer",
+    "action": "Analyze n-grams",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "the cat sat on the mat and the cat ran"
+      }
+    ],
+    "expect": [
+      "the cat",
+      "Frequency"
+    ],
+    "download": true,
+    "downloadCheck": "csv",
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "blue sky blue sky blue sky"
+        }
+      ],
+      "expect": [
+        "blue sky"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-concordance",
+    "action": "Generate concordance",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "the cat sat. the dog ran. the cat slept."
+      },
+      {
+        "sel": "input[aria-label=\"Keyword or phrase\"]",
+        "value": "the cat"
+      }
+    ],
+    "expect": [
+      "matches",
+      "the cat"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "alpha beta alpha"
+        },
+        {
+          "sel": "input[aria-label=\"Keyword or phrase\"]",
+          "value": "alpha"
+        }
+      ],
+      "expect": [
+        "alpha"
+      ]
+    },
+    "reset": "Clear"
+  },
+  {
+    "slug": "text-readability",
+    "action": "Analyze readability",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "The quick brown fox jumps over the lazy dog. This is a simple sentence for testing readability scores."
+      }
+    ],
+    "expect": [
+      "Flesch"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "Easy words. We play. We run."
+        }
+      ],
+      "expect": [
+        "Flesch"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-unicode-inspector",
+    "action": "Inspect Unicode",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "Aé😀"
+      }
+    ],
+    "expect": [
+      "U\\+00E9|U\\+E9",
+      "1F600"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "ZΩ"
+        }
+      ],
+      "expect": [
+        "03A9|3A9"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-invisible-detector",
+    "action": "Find invisible characters",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "a​b­c"
+      }
+    ],
+    "expect": [
+      "zero-width space",
+      "soft hyphen"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "test​"
+        }
+      ],
+      "expect": [
+        "zero-width space"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-unicode-normalizer",
+    "action": "Normalize Unicode",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "é"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Normalized output\"]",
+    "value": "é",
+    "expect": [
+      "Normalized output"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "ä"
+        }
+      ],
+      "expect": [],
+      "value": "ä",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-column-extractor",
+    "action": "Extract columns",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "id,name,city\n1,Ada,London\n2,Lin,Paris"
+      },
+      {
+        "sel": "input[aria-label=\"Columns to extract\"]",
+        "value": "1,3"
+      }
+    ],
+    "expect": [
+      "Extracted columns",
+      "London"
+    ],
+    "download": true,
+    "downloadCheck": "csv",
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "id,name,city\n9,Jo,Rome"
+        }
+      ],
+      "expect": [
+        "Rome"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-line-frequency",
+    "action": "Count line frequency",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "apple\npear\napple\nplum"
+      }
+    ],
+    "expect": [
+      "apple",
+      "Frequency"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "solo\nsolo\nsolo"
+        }
+      ],
+      "expect": [
+        "solo"
+      ]
+    },
+    "download": true,
+    "reset": "Clear"
+  },
+  {
+    "slug": "text-template-generator",
+    "action": "Generate preview",
+    "fills": [
+      {
+        "sel": "textarea",
+        "nth": 0,
+        "value": "Hi {{name}}!"
+      },
+      {
+        "sel": "textarea",
+        "nth": 1,
+        "value": "[{\"name\":\"Ada\"},{\"name\":\"Lin\"}]"
+      }
+    ],
+    "valueSel": "textarea[readonly]",
+    "value": "Hi Ada",
+    "expect": [
+      "Generated output"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "nth": 0,
+          "value": "X {{name}}"
+        },
+        {
+          "sel": "textarea",
+          "nth": 1,
+          "value": "[{\"name\":\"Zed\"}]"
+        }
+      ],
+      "value": "X Zed"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "nth": 0,
+          "value": "Hi {{name}}"
+        },
+        {
+          "sel": "textarea",
+          "nth": 1,
+          "value": "not json"
+        }
+      ],
+      "expectToast": "JSON|json|Unexpected|valid"
+    },
+    "reset": false,
+    "note": "no reset control; output cleared by editing inputs"
+  },
+  {
+    "slug": "text-anonymizer",
+    "action": "Anonymize locally",
+    "fills": [
+      {
+        "sel": "textarea",
+        "value": "Mail a@b.com or call 1234567890"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Anonymized output\"]",
+    "value": "\\[REDACTED\\]",
+    "expect": [
+      "Email 1",
+      "Phone 1"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea",
+          "value": "No contacts here"
+        }
+      ],
+      "value": "No contacts here",
+      "expect": [
+        "Email 0",
+        "Phone 0"
+      ],
+      "expectNot": "Email 1"
+    },
+    "reset": false,
+    "note": "no reset control; 1 MB input bound is the only guard"
+  },
+  {
+    "slug": "text-column-formatter",
+    "action": "Format columns",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "Name|Role\nAda|Engineer"
+      }
+    ],
+    "expect": [
+      "Ada",
+      "Engineer",
+      "Aligned columns"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "Name|Role\nTim|Writer"
+        }
+      ],
+      "expect": [
+        "Writer"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-outline-generator",
+    "action": "Generate outline",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "# Guide\n## Setup\n### Details"
+      }
+    ],
+    "expect": [
+      "Guide",
+      "Setup",
+      "Details"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "# New\n## Topic"
+        }
+      ],
+      "expect": [
+        "Topic"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-sentence-splitter",
+    "action": "Split sentences",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "One sentence here. Another one follows!"
+      }
+    ],
+    "expect": [
+      "One sentence here",
+      "Another one follows"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "Ready now. Go home!"
+        }
+      ],
+      "expect": [
+        "Ready"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-keyword-density",
+    "action": "Analyze keyword density",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "the cat sat and the cat ran and the cat slept"
+      },
+      {
+        "sel": "textarea[aria-label=\"Stop words (one per line)\"]",
+        "value": "the\nand"
+      }
+    ],
+    "expect": [
+      "cat",
+      "Density"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "peach peach peach pear"
+        }
+      ],
+      "expect": [
+        "peach"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-placeholder-extractor",
+    "action": "Extract placeholders",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "Hello {{name}} and ${id} plus {field} and {{name}} again"
+      }
+    ],
+    "expect": [
+      "name",
+      "Occurrences"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "Hi {{city}}"
+        }
+      ],
+      "expect": [
+        "city"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-markdown-table-formatter",
+    "action": "Format Markdown table",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Markdown table\"]",
+        "value": "| Name | Age |\n| --- | --- |\n| Ada | 36 |"
+      }
+    ],
+    "expect": [
+      "Ada",
+      "Formatted table"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Markdown table\"]",
+          "value": "| Name | Age |\n| --- | --- |\n| Max | 40 |"
+        }
+      ],
+      "expect": [
+        "Max"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-list-comparator",
+    "action": "Compare lists",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"List A\"]",
+        "value": "apple\nbanana\ncherry"
+      },
+      {
+        "sel": "textarea[aria-label=\"List B\"]",
+        "value": "banana\ndate\nfig"
+      }
+    ],
+    "expect": [
+      "banana",
+      "Classification"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"List A\"]",
+          "value": "fig\nplum"
+        }
+      ],
+      "expect": [
+        "plum"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-find-replace-batch",
+    "action": "Apply ordered replacements",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "foo bar foo"
+      },
+      {
+        "sel": "input[aria-label=\"Rule 1 pattern\"]",
+        "value": "foo"
+      },
+      {
+        "sel": "input[aria-label=\"Rule 1 replacement\"]",
+        "value": "baz"
+      }
+    ],
+    "expect": [
+      "baz bar baz"
+    ],
+    "download": true,
+    "reset": "Clear",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "foo test foo"
+        }
+      ],
+      "expect": [
+        "baz test baz"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-line-ending-converter",
+    "action": "Process text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "a\r\nb\nc\rd"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Output preview\"]",
+    "value": "a\\nb\\nc\\nd",
+    "expect": [
+      "Output preview"
+    ],
+    "download": true,
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "x\ny"
+        },
+        {
+          "sel": "select[aria-label=\"Target line ending\"]",
+          "value": "CRLF"
+        }
+      ],
+      "value": "x\\ny",
+      "download": true,
+      "downloadCheck": "text",
+      "downloadExpect": [
+        "x\\r\\ny"
+      ],
+      "note": "textarea value API normalizes CRLF to LF; CRLF verified in downloaded bytes"
+    },
+    "reset": "Reset",
+    "resetExpect": [
+      "Input text"
+    ]
+  },
+  {
+    "slug": "text-indentation-converter",
+    "action": "Process text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "\tone\ttwo"
+      },
+      {
+        "sel": "input[aria-label=\"Tab width\"]",
+        "value": "4"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Output preview\"]",
+    "value": " {4}one",
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "\tgreen"
+        }
+      ],
+      "expect": [],
+      "value": " {4}green",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-delimiter-transformer",
+    "action": "Process text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "a,b\n1,\"x,y\""
+      }
+    ],
+    "clicks": [],
+    "valueSel": "textarea[aria-label=\"Output preview\"]",
+    "value": "a\\tb",
+    "download": true,
+    "reset": "Reset",
+    "note": "default delimiters comma->tab verified; select options covered by fills in second pass",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "c,d\n3,4"
+        }
+      ],
+      "expect": [],
+      "value": "c\td",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-character-set-comparator",
+    "action": "Process text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"First text\"]",
+        "value": "abc"
+      },
+      {
+        "sel": "textarea[aria-label=\"Second text\"]",
+        "value": "bcd"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Output preview\"]",
+    "value": "shared",
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"First text\"]",
+          "value": "xyz"
+        }
+      ],
+      "expect": [],
+      "value": "x",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-sentence-length-analyzer",
+    "action": "Process text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "Short one. This is a considerably longer sentence with many more words in it."
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Output preview\"]",
+    "value": "sentence",
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "We walk. We keep walking today."
+        }
+      ],
+      "expect": [],
+      "value": "sentence",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-paragraph-organizer",
+    "action": "Process text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "First.\n\nSecond.\n\nThird."
+      },
+      {
+        "sel": "input[aria-label=\"Paragraph order\"]",
+        "value": "3,1,2"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Output preview\"]",
+    "value": "Third\\.\\n\\nFirst\\.\\n\\nSecond",
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "Red.\n\nBlue.\n\nGreen."
+        }
+      ],
+      "expect": [],
+      "value": "Green\\.\\n\\nRed",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-acronym-extractor",
+    "action": "Process text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "Application Programming Interface (API) is an API."
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Output preview\"]",
+    "value": "API",
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "Central Processing Unit (CPU) and CPU"
+        }
+      ],
+      "expect": [],
+      "value": "CPU",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-markdown-link-extractor",
+    "action": "Process text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input text\"]",
+        "value": "See [docs](https://example.com/x) and [ref][a]\n\n[a]: https://a.b/c"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Output preview\"]",
+    "value": "https://example\\.com/x",
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input text\"]",
+          "value": "[home](https://sample.org/home)"
+        }
+      ],
+      "expect": [],
+      "value": "sample",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-repeated-phrase-finder",
+    "action": "Process",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input\"]",
+        "value": "ToolQube runs locally. ToolQube stays private."
+      }
+    ],
+    "expect": [
+      "ToolQube"
+    ],
+    "download": true,
+    "downloadCheck": "json",
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input\"]",
+          "value": "Fresh words today. Fresh words again."
+        }
+      ],
+      "expect": [
+        "Fresh"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-longest-common-subsequence",
+    "action": "Process",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"First input\"]",
+        "value": "abcde"
+      },
+      {
+        "sel": "textarea[aria-label=\"Second input\"]",
+        "value": "ace"
+      }
+    ],
+    "expect": [
+      "ace"
+    ],
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"First input\"]",
+          "value": "ac"
+        }
+      ],
+      "expect": [
+        "ac"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-levenshtein-distance-calculator",
+    "action": "Process",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"First input\"]",
+        "value": "kitten"
+      },
+      {
+        "sel": "textarea[aria-label=\"Second input\"]",
+        "value": "sitting"
+      }
+    ],
+    "expect": [
+      "distance|similarity|kitten"
+    ],
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"First input\"]",
+          "value": "sitting"
+        }
+      ],
+      "expect": [
+        "0"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-punctuation-analyzer",
+    "action": "Process",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input\"]",
+        "value": "Hello!!! Wait… really?"
+      }
+    ],
+    "expect": [
+      "!"
+    ],
+    "download": true,
+    "downloadCheck": "json",
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input\"]",
+          "value": "Why???"
+        }
+      ],
+      "expect": [
+        "[?]"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-number-extractor",
+    "action": "Process",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input\"]",
+        "value": "I have 42 apples, -3.5 kg and 1e3 watts."
+      }
+    ],
+    "expect": [
+      "42",
+      "3\\.5|1e3|1000"
+    ],
+    "download": true,
+    "downloadCheck": "json",
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input\"]",
+          "value": "Price 827"
+        }
+      ],
+      "expect": [
+        "827"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-email-extractor",
+    "action": "Process",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input\"]",
+        "value": "Contact a@b.com or c@d.org today."
+      }
+    ],
+    "expect": [
+      "a@b\\.com",
+      "c@d\\.org"
+    ],
+    "download": true,
+    "downloadCheck": "json",
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input\"]",
+          "value": "try test@site.org"
+        }
+      ],
+      "expect": [
+        "test@site"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-url-extractor",
+    "action": "Process",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input\"]",
+        "value": "See https://example.com/x and http://a.b/c for details."
+      }
+    ],
+    "expect": [
+      "example\\.com",
+      "a\\.b"
+    ],
+    "download": true,
+    "downloadCheck": "json",
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input\"]",
+          "value": "https://sample.org/test"
+        }
+      ],
+      "expect": [
+        "sample"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-markdown-heading-renumberer",
+    "action": "Process",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Input\"]",
+        "value": "# Alpha\n## Beta\n# Gamma"
+      }
+    ],
+    "expect": [
+      "1\\.",
+      "Alpha"
+    ],
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Input\"]",
+          "value": "# Delta\n## Omega"
+        }
+      ],
+      "expect": [
+        "Delta"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-word-wrap-formatter",
+    "action": "Wrap text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Text input\"]",
+        "value": "one two three four five six seven eight nine ten"
+      },
+      {
+        "sel": "input[aria-label=\"Maximum line width\"]",
+        "value": "10"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Result preview\"]",
+    "value": "one two\\nthree",
+    "download": true,
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Text input\"]",
+          "value": "red green blue yellow"
+        }
+      ],
+      "expect": [],
+      "value": "red green\\nblue",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-bracket-pair-validator",
+    "action": "Analyze text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Text input\"]",
+        "value": "([)] {ok}"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Result preview\"]",
+    "value": "balanced|unmatched|unexpected",
+    "download": true,
+    "downloadCheck": "json",
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Text input\"]",
+          "value": "{[()]}"
+        }
+      ],
+      "expect": [],
+      "value": "balanced",
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-duplicate-paragraph-finder",
+    "action": "Find duplicate paragraphs",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Text input\"]",
+        "value": "Alpha paragraph.\n\nBeta paragraph.\n\nAlpha paragraph."
+      }
+    ],
+    "expect": [
+      "repeated paragraph group|duplicates"
+    ],
+    "download": true,
+    "downloadCheck": "json",
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Text input\"]",
+          "value": "New words.\n\nNew words."
+        }
+      ],
+      "expect": [
+        "repeated paragraph group|duplicates"
+      ],
+      "download": true,
+      "changedBytes": true
+    }
+  },
+  {
+    "slug": "text-markdown-reference-validator",
+    "action": "Analyze text",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Text input\"]",
+        "value": "[label][missing]\n\n[unused]: https://example.com"
+      }
+    ],
+    "valueSel": "textarea[aria-label=\"Result preview\"]",
+    "value": "missingReferences|missing",
+    "download": true,
+    "downloadCheck": "json",
+    "reset": "Reset",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Text input\"]",
+          "value": "[doc][absent]"
+        }
+      ],
+      "expect": [],
+      "value": "absent",
+      "download": true,
+      "changedBytes": true
+    }
+  }
+]

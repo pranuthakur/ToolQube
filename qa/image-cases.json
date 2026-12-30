@@ -1,0 +1,664 @@
+[
+  {
+    "slug": "image-median-filter",
+    "title": "Image Median Filter",
+    "action": "Apply median filter",
+    "replace": true
+  },
+  {
+    "slug": "image-frequency-separation",
+    "title": "Image Frequency Separation",
+    "action": "Process image"
+  },
+  {
+    "slug": "image-guided-filter",
+    "title": "Image Guided Filter",
+    "action": "Process image"
+  },
+  {
+    "slug": "image-local-contrast-enhancer",
+    "title": "Image Local Contrast Enhancer",
+    "action": "Process image"
+  },
+  {
+    "slug": "image-gradient-magnitude-analyzer",
+    "title": "Image Gradient Magnitude Analyzer",
+    "action": "Process image"
+  },
+  {
+    "slug": "image-symmetry-analyzer",
+    "title": "Image Symmetry Analyzer",
+    "action": "Process image"
+  },
+  {
+    "slug": "image-noise-level-estimator",
+    "title": "Image Noise Level Estimator",
+    "action": "Process image"
+  },
+  {
+    "slug": "image-seam-detector",
+    "title": "Image Seam Detector",
+    "action": "Process image"
+  },
+  {
+    "slug": "image-color-temperature-estimator",
+    "title": "Image Color Temperature Estimator",
+    "action": "Process image"
+  },
+  {
+    "slug": "image-color-palette",
+    "title": "Image Color Palette",
+    "action": ""
+  },
+  {
+    "slug": "image-color-picker",
+    "title": "Image Color Picker",
+    "action": ""
+  },
+  {
+    "slug": "svg-to-png",
+    "title": "SVG to PNG Converter",
+    "action": "Convert to PNG"
+  },
+  {
+    "slug": "image-watermark",
+    "title": "Image Watermark",
+    "action": "Apply watermark"
+  },
+  {
+    "slug": "image-to-base64",
+    "title": "Image to Base64",
+    "action": "Download .txt"
+  },
+  {
+    "slug": "image-splitter",
+    "title": "Image Splitter",
+    "action": "Split into 4 tiles"
+  },
+  {
+    "slug": "image-dpi-changer",
+    "title": "Image DPI Changer",
+    "action": "Update DPI metadata"
+  },
+  {
+    "slug": "image-annotator",
+    "title": "Image Annotator",
+    "action": "Export annotated image"
+  },
+  {
+    "slug": "image-border-frame",
+    "title": "Image Border & Frame",
+    "action": "Export framed image"
+  },
+  {
+    "slug": "image-meme-generator",
+    "title": "Image Meme Generator",
+    "action": "Export meme"
+  },
+  {
+    "slug": "image-redaction",
+    "title": "Image Redaction",
+    "action": "Apply redactions and export"
+  },
+  {
+    "slug": "image-perspective-transform",
+    "title": "Image Perspective Transform",
+    "action": "Correct perspective"
+  },
+  {
+    "slug": "image-background-color",
+    "title": "Image Background Color Changer",
+    "action": "Export background image"
+  },
+  {
+    "slug": "image-shadow-generator",
+    "title": "Image Shadow Generator",
+    "action": "Export shadow image"
+  },
+  {
+    "slug": "image-upscaler",
+    "title": "Image Upscaler",
+    "action": "Create enlarged image"
+  },
+  {
+    "slug": "image-sharpen",
+    "title": "Image Sharpen",
+    "action": "Sharpen image"
+  },
+  {
+    "slug": "image-noise-reducer",
+    "title": "Image Noise Reducer",
+    "action": "Reduce noise"
+  },
+  {
+    "slug": "image-background-remover",
+    "title": "Image Background Remover",
+    "action": "Remove matching background"
+  },
+  {
+    "slug": "image-color-replacer",
+    "title": "Image Color Replacer",
+    "action": "Replace matching color"
+  },
+  {
+    "slug": "image-exif-remover",
+    "title": "Image EXIF Remover",
+    "action": "Remove supported metadata"
+  },
+  {
+    "slug": "gif-maker",
+    "title": "GIF Maker",
+    "action": "Build animated GIF"
+  },
+  {
+    "slug": "image-comparator",
+    "title": "Image Side-by-Side Comparator",
+    "action": "Difference view"
+  },
+  {
+    "slug": "image-brightness-contrast",
+    "title": "Image Brightness & Contrast",
+    "action": "Apply adjustments",
+    "replace": true
+  },
+  {
+    "slug": "image-hue-saturation",
+    "title": "Image Hue & Saturation",
+    "action": "Apply colors",
+    "replace": true
+  },
+  {
+    "slug": "image-gradient-overlay",
+    "title": "Image Gradient Overlay",
+    "action": "Apply overlay",
+    "replace": true
+  },
+  {
+    "slug": "image-rounded-corners",
+    "title": "Image Rounded Corners",
+    "action": "Round corners",
+    "replace": true
+  },
+  {
+    "slug": "favicon-generator",
+    "title": "Favicon Generator",
+    "action": "Generate favicons",
+    "replace": true
+  },
+  {
+    "slug": "svg-optimizer",
+    "title": "SVG Optimizer",
+    "action": "Optimize SVG"
+  },
+  {
+    "slug": "image-to-ascii",
+    "title": "Image to ASCII Art",
+    "action": "Generate ASCII art",
+    "replace": true
+  },
+  {
+    "slug": "image-tint",
+    "title": "Image Tint Generator",
+    "action": "Apply tint",
+    "replace": true
+  },
+  {
+    "slug": "image-threshold",
+    "title": "Image Threshold",
+    "action": "Apply threshold",
+    "replace": true
+  },
+  {
+    "slug": "image-posterize",
+    "title": "Image Posterize",
+    "action": "Posterize",
+    "replace": true
+  },
+  {
+    "slug": "image-halftone",
+    "title": "Image Halftone",
+    "action": "Generate halftone",
+    "replace": true
+  },
+  {
+    "slug": "image-vignette",
+    "title": "Image Vignette",
+    "action": "Add vignette",
+    "replace": true
+  },
+  {
+    "slug": "image-reflection",
+    "title": "Image Reflection",
+    "action": "Add reflection",
+    "replace": true
+  },
+  {
+    "slug": "image-padding",
+    "title": "Image Padding / Canvas",
+    "action": "Expand canvas",
+    "replace": true
+  },
+  {
+    "slug": "image-contact-sheet",
+    "title": "Image Contact Sheet",
+    "action": "Build contact sheet"
+  },
+  {
+    "slug": "image-to-ico",
+    "title": "Image to ICO",
+    "action": "Create .ico",
+    "replace": true
+  },
+  {
+    "slug": "image-channel-split",
+    "title": "Image Channel Splitter",
+    "action": "Split channels",
+    "replace": true
+  },
+  {
+    "slug": "image-channel-mixer",
+    "title": "Image Channel Mixer",
+    "action": "Mix channels",
+    "replace": true
+  },
+  {
+    "slug": "image-histogram",
+    "title": "Image Histogram Viewer",
+    "action": "Analyze histogram",
+    "replace": true
+  },
+  {
+    "slug": "image-histogram-equalize",
+    "title": "Histogram Equalizer",
+    "action": "Equalize histogram",
+    "replace": true
+  },
+  {
+    "slug": "image-color-space",
+    "title": "Image Color Space",
+    "action": "Convert",
+    "replace": true
+  },
+  {
+    "slug": "image-lut-filter",
+    "title": "Image LUT Filter",
+    "action": "Apply LUT",
+    "replace": true
+  },
+  {
+    "slug": "image-seamless-tile",
+    "title": "Seamless Image Tile",
+    "action": "Make seamless",
+    "replace": true
+  },
+  {
+    "slug": "image-circular-crop",
+    "title": "Circular Image Crop",
+    "action": "Crop circle",
+    "replace": true
+  },
+  {
+    "slug": "image-frame-mockup",
+    "title": "Image Frame Mockup",
+    "action": "Create mockup",
+    "replace": true
+  },
+  {
+    "slug": "image-palette-recolor",
+    "title": "Image Palette Recolor",
+    "action": "Recolor image",
+    "replace": true
+  },
+  {
+    "slug": "image-print-sheet",
+    "title": "Image Print Sheet",
+    "action": "Make print sheet",
+    "replace": true
+  },
+  {
+    "slug": "image-batch-convert",
+    "title": "Image Batch Converter",
+    "action": "Convert all"
+  },
+  {
+    "slug": "image-lens-distortion",
+    "title": "Image Lens Distortion Correction",
+    "action": "Apply effect",
+    "replace": true
+  },
+  {
+    "slug": "image-film-grain",
+    "title": "Image Film Grain Generator",
+    "action": "Apply effect",
+    "replace": true
+  },
+  {
+    "slug": "image-solarization",
+    "title": "Image Solarization",
+    "action": "Apply effect",
+    "replace": true
+  },
+  {
+    "slug": "image-emboss",
+    "title": "Image Emboss Effect",
+    "action": "Apply effect",
+    "replace": true
+  },
+  {
+    "slug": "image-edge-detection",
+    "title": "Image Edge Detection",
+    "action": "Apply effect",
+    "replace": true
+  },
+  {
+    "slug": "image-dithering",
+    "title": "Image Dithering",
+    "action": "Apply effect",
+    "replace": true
+  },
+  {
+    "slug": "image-white-balance",
+    "title": "Image White Balance Correction",
+    "action": "Apply effect",
+    "replace": true
+  },
+  {
+    "slug": "image-exposure-correction",
+    "title": "Image Exposure Correction",
+    "action": "Apply effect",
+    "replace": true
+  },
+  {
+    "slug": "image-levels-editor",
+    "title": "Image Levels Editor",
+    "action": "Apply effect",
+    "replace": true
+  },
+  {
+    "slug": "image-alpha-extractor",
+    "title": "Image Alpha Channel Extractor",
+    "action": "Extract alpha channel",
+    "replace": true
+  },
+  {
+    "slug": "image-selective-color",
+    "title": "Image Selective Color Editor",
+    "action": "Apply selective color",
+    "replace": true
+  },
+  {
+    "slug": "image-palette-quantizer",
+    "title": "Image Palette Quantizer",
+    "action": "Quantize palette",
+    "replace": true
+  },
+  {
+    "slug": "image-focus-peaking",
+    "title": "Image Focus Peaking Analyzer",
+    "action": "Create focus peaking preview",
+    "replace": true
+  },
+  {
+    "slug": "image-trim-transparent",
+    "title": "Image Transparent Margin Trimmer",
+    "action": "Trim transparent margins"
+  },
+  {
+    "slug": "image-color-blindness-simulator",
+    "title": "Image Color Blindness Simulator",
+    "action": "Simulate color vision",
+    "replace": true
+  },
+  {
+    "slug": "image-motion-blur",
+    "title": "Image Motion Blur Effect",
+    "action": "Apply motion blur",
+    "replace": true
+  },
+  {
+    "slug": "image-normal-map",
+    "title": "Image Normal Map Generator",
+    "action": "Generate normal map",
+    "replace": true
+  },
+  {
+    "slug": "image-palette-contrast",
+    "title": "Image Palette Contrast Analyzer",
+    "action": "Analyze palette contrast",
+    "replace": true
+  },
+  {
+    "slug": "image-luminance-mask",
+    "title": "Image Luminance Mask Generator",
+    "action": "Generate luminance mask",
+    "replace": true
+  },
+  {
+    "slug": "image-kernel-editor",
+    "title": "Image Convolution Kernel Editor",
+    "action": "Apply 3×3 kernel",
+    "replace": true
+  },
+  {
+    "slug": "image-sprite-sheet-slicer",
+    "title": "Image Sprite Sheet Slicer",
+    "action": "Slice sprites and download ZIP",
+    "replace": true
+  },
+  {
+    "slug": "image-pixel-outline",
+    "title": "Image Pixel-Art Outline Generator",
+    "action": "Generate outline",
+    "replace": true
+  },
+  {
+    "slug": "image-channel-clipping-analyzer",
+    "title": "Image Channel Clipping Analyzer",
+    "action": "Analyze channel clipping",
+    "replace": true
+  },
+  {
+    "slug": "image-print-size-calculator",
+    "title": "Image Print Size Calculator",
+    "action": "Calculate print dimensions",
+    "replace": true
+  },
+  {
+    "slug": "image-false-color",
+    "title": "Image False Color Generator",
+    "action": "Generate false color",
+    "replace": true
+  },
+  {
+    "slug": "image-gradient-map",
+    "title": "Image Gradient Map Editor",
+    "action": "Apply gradient map",
+    "replace": true
+  },
+  {
+    "slug": "image-exposure-bracketing",
+    "title": "Image Exposure Bracketing Generator",
+    "action": "Generate exposure bracket",
+    "replace": true
+  },
+  {
+    "slug": "image-morphology",
+    "title": "Image Morphology Editor",
+    "action": "Apply morphology",
+    "replace": true
+  },
+  {
+    "slug": "image-chroma-key",
+    "title": "Image Chroma Key",
+    "action": "Remove background color",
+    "replace": true
+  },
+  {
+    "slug": "image-aspect-ratio-analyzer",
+    "title": "Image Aspect Ratio Analyzer",
+    "action": "Analyze aspect ratios",
+    "replace": true
+  },
+  {
+    "slug": "image-watermark-tiler",
+    "title": "Image Watermark Tiler",
+    "action": "Apply tiled watermark",
+    "replace": true
+  },
+  {
+    "slug": "image-texture-analyzer",
+    "title": "Image Texture Analyzer",
+    "action": "Analyze image texture",
+    "replace": true
+  },
+  {
+    "slug": "image-color-cast-analyzer",
+    "title": "Image Color Cast Analyzer",
+    "action": "Analyze color cast",
+    "replace": true
+  },
+  {
+    "slug": "image-clahe",
+    "title": "Image CLAHE Enhancer",
+    "action": "Enhance local contrast",
+    "replace": true
+  },
+  {
+    "slug": "image-gamma-correction",
+    "title": "Image Gamma Correction",
+    "action": "Apply gamma correction",
+    "replace": true
+  },
+  {
+    "slug": "image-fourier-spectrum",
+    "title": "Image Fourier Spectrum Analyzer",
+    "action": "Analyze frequency spectrum",
+    "replace": true
+  },
+  {
+    "slug": "image-radial-blur",
+    "title": "Image Radial Blur",
+    "action": "Apply radial blur",
+    "replace": true
+  },
+  {
+    "slug": "image-lens-vignette-correction",
+    "title": "Image Lens Vignette Correction",
+    "action": "Correct dark corners",
+    "replace": true
+  },
+  {
+    "slug": "image-jpeg-artifact-analyzer",
+    "title": "Image JPEG Artifact Analyzer",
+    "action": "Generate artifact map",
+    "replace": true
+  },
+  {
+    "slug": "image-defocus-estimator",
+    "title": "Image Defocus Estimator",
+    "action": "Estimate sharpness",
+    "replace": true
+  },
+  {
+    "slug": "image-gradient-mask-generator",
+    "title": "Image Gradient Mask Generator",
+    "action": "Process images"
+  },
+  {
+    "slug": "image-alpha-premultiplication-converter",
+    "title": "Image Alpha Premultiplication Converter",
+    "action": "Process images"
+  },
+  {
+    "slug": "image-alignment-tool",
+    "title": "Image Alignment Tool",
+    "action": "Process images"
+  },
+  {
+    "slug": "image-resizer",
+    "title": "Image Resizer",
+    "action": "Resize image"
+  },
+  {
+    "slug": "image-compressor",
+    "title": "Image Compressor",
+    "action": "Compress image"
+  },
+  {
+    "slug": "image-cropper",
+    "title": "Image Cropper",
+    "action": "Crop image"
+  },
+  {
+    "slug": "image-rotator",
+    "title": "Image Rotator",
+    "action": "Rotate image"
+  },
+  {
+    "slug": "image-flipper",
+    "title": "Image Flipper",
+    "action": "Flip image"
+  },
+  {
+    "slug": "image-converter",
+    "title": "Image Converter",
+    "action": "Convert image"
+  },
+  {
+    "slug": "image-metadata-viewer",
+    "title": "Image Metadata Viewer",
+    "action": "Copy metadata"
+  },
+  {
+    "slug": "image-blur-pixelate",
+    "title": "Image Blur & Pixelate",
+    "action": "Apply blur"
+  },
+  {
+    "slug": "image-collage-maker",
+    "title": "Image Collage Maker",
+    "action": "Create collage"
+  },
+  {
+    "slug": "image-duotone",
+    "title": "Image Duotone Effect",
+    "action": "Export duotone"
+  },
+  {
+    "slug": "image-chromatic-aberration",
+    "title": "Image Chromatic Aberration Effect",
+    "action": "Apply RGB separation"
+  },
+  {
+    "slug": "image-curves-editor",
+    "title": "Image Curves Editor",
+    "action": "Apply tone curve"
+  },
+  {
+    "slug": "image-transparency-cleaner",
+    "title": "Image Transparency Cleaner",
+    "action": "Clean transparent pixels"
+  },
+  {
+    "slug": "image-safe-area-overlay",
+    "title": "Image Safe Area Overlay",
+    "action": "Export safe area guides"
+  },
+  {
+    "slug": "image-alpha-mask-applicator",
+    "title": "Image Alpha Mask Applicator",
+    "action": "Apply alpha mask"
+  },
+  {
+    "slug": "image-nine-slice-generator",
+    "title": "Image Nine-Slice Generator",
+    "action": "Generate nine slices",
+    "replace": true
+  },
+  {
+    "slug": "image-mipmap-generator",
+    "title": "Image Mipmap Generator",
+    "action": "Generate mipmaps",
+    "replace": true
+  }
+]

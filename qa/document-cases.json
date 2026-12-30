@@ -1,0 +1,1511 @@
+[
+  {
+    "slug": "docx-to-pdf",
+    "file": "sample.docx",
+    "action": "Convert to PDF",
+    "download": "\\.pdf$",
+    "downloadCheck": "pdf",
+    "second": {
+      "file": "document.docx",
+      "download": "\\.pdf$",
+      "downloadCheck": "pdf"
+    },
+    "invalid": {
+      "file": "corrupt.docx",
+      "expectToast": "⚠"
+    }
+  },
+  {
+    "slug": "docx-to-html",
+    "file": "sample.docx",
+    "action": "Convert to HTML",
+    "expect": "Quarterly Report",
+    "download": "\\.html$",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "<html",
+      "Quarterly Report"
+    ],
+    "second": {
+      "file": "unicode.docx",
+      "expect": "中文测试",
+      "download": "\\.html$",
+      "downloadCheck": "text"
+    },
+    "invalid": {
+      "file": "corrupt.docx",
+      "expectToast": "⚠"
+    }
+  },
+  {
+    "slug": "docx-to-text",
+    "file": "sample.docx",
+    "action": "Extract text",
+    "valueSel": "textarea[aria-label=\"Extracted text\"]",
+    "value": [
+      "Quarterly Report",
+      "café"
+    ],
+    "downloadButton": "Download .txt",
+    "download": "\\.txt$",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "Quarterly Report"
+    ],
+    "second": {
+      "file": "unicode.docx",
+      "value": [
+        "中文测试"
+      ],
+      "downloadButton": "Download .txt",
+      "download": "\\.txt$",
+      "downloadCheck": "text"
+    },
+    "invalid": {
+      "file": "corrupt.docx",
+      "expectToast": "⚠"
+    },
+    "reset": false
+  },
+  {
+    "slug": "txt-to-docx",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Document text\"]",
+        "value": "Hello café 世界\n\nSecond paragraph with emoji 😀."
+      },
+      {
+        "sel": "input[aria-label=\"Document title\"]",
+        "value": "My Report"
+      }
+    ],
+    "action": "Generate DOCX",
+    "download": "\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Document text\"]",
+          "value": "Different input entirely.\nLine two."
+        },
+        {
+          "sel": "input[aria-label=\"Document title\"]",
+          "value": "Other"
+        }
+      ],
+      "download": "\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "emptyDisabled": true
+  },
+  {
+    "slug": "rtf-to-text",
+    "file": "sample.rtf",
+    "action": "Extract text",
+    "valueSel": "textarea[aria-label=\"Extracted text\"]",
+    "value": [
+      "Hello",
+      "bold"
+    ],
+    "downloadButton": "Download .txt",
+    "download": "\\.txt$",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "Hello"
+    ],
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    },
+    "reset": "Choose different",
+    "second": {
+      "file": "../samples/reuse.rtf",
+      "value": "Second document",
+      "download": true,
+      "downloadExpect": [
+        "Second document"
+      ]
+    },
+    "out": "textarea[aria-label=\"Extracted text\"]",
+    "resetExpect": "Drop an RTF"
+  },
+  {
+    "slug": "html-to-docx",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"HTML input\"]",
+        "value": "<h1>Quarterly</h1><p>Hello <strong>café</strong> 世界</p><ul><li>One</li><li>Two</li></ul>"
+      },
+      {
+        "sel": "input[aria-label=\"Document filename\"]",
+        "value": "report"
+      }
+    ],
+    "action": "Convert to DOCX",
+    "expect": "Quarterly",
+    "download": "report\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"HTML input\"]",
+          "value": "<h2>Second</h2><p>Different <em>content</em></p>"
+        },
+        {
+          "sel": "input[aria-label=\"Document filename\"]",
+          "value": "second"
+        }
+      ],
+      "expect": "Second",
+      "download": "second\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "invalid": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"HTML input\"]",
+          "value": "<script>alert(1)</script>"
+        }
+      ],
+      "expectToast": "Add some HTML content"
+    }
+  },
+  {
+    "slug": "markdown-to-docx",
+    "fills": [
+      {
+        "sel": "textarea[aria-label=\"Markdown source\"]",
+        "value": "# Title\n\nHello **bold** 世界\n\n- one\n- two"
+      },
+      {
+        "sel": "input[aria-label=\"Document title\"]",
+        "value": "Doc"
+      }
+    ],
+    "action": "Convert to DOCX",
+    "expect": "Title",
+    "download": "\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "textarea[aria-label=\"Markdown source\"]",
+          "value": "## Other\n\nPlain paragraph."
+        }
+      ],
+      "expect": "Other",
+      "download": "\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "emptyDisabled": true
+  },
+  {
+    "slug": "docx-to-markdown",
+    "file": "sample.docx",
+    "action": "Convert to Markdown",
+    "valueSel": "textarea[aria-label=\"Markdown output\"]",
+    "value": [
+      "Quarterly Report",
+      "中文"
+    ],
+    "downloadButton": ".md",
+    "download": "\\.md$",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "Quarterly Report"
+    ],
+    "second": {
+      "file": "unicode.docx",
+      "value": [
+        "中文测试"
+      ],
+      "downloadButton": ".md",
+      "download": "\\.md$",
+      "downloadCheck": "text"
+    },
+    "invalid": {
+      "file": "corrupt.docx",
+      "expectToast": "⚠"
+    }
+  },
+  {
+    "slug": "docx-inspector",
+    "file": "batch7/sample.docx",
+    "action": "Inspect document",
+    "expect": "paragraphs",
+    "download": "-inspection\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"paragraphs\"",
+      "\"mediaCount\""
+    ],
+    "second": {
+      "file": "sample.docx",
+      "download": "-inspection\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "corrupt.docx",
+      "expectToast": "."
+    }
+  },
+  {
+    "slug": "docx-image-extractor",
+    "file": "batch7/sample.docx",
+    "action": "Extract images",
+    "download": "-images\\.zip$",
+    "downloadCheck": "zip",
+    "second": {
+      "file": "batch7/sample-metadata-cleaned.docx",
+      "download": "-images\\.zip$",
+      "downloadCheck": "zip"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-metadata-cleaner",
+    "file": "batch7/sample.docx",
+    "action": "Clean metadata",
+    "download": "-metadata-cleaned\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "file": "batch7/sample-metadata-cleaned.docx",
+      "download": "-metadata-cleaned\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "invalid": {
+      "file": "corrupt.docx",
+      "expectToast": "."
+    }
+  },
+  {
+    "slug": "docx-hyperlink-extractor",
+    "file": "sample.docx",
+    "action": "Extract hyperlinks",
+    "download": "-hyperlinks\\.csv$",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "http"
+    ],
+    "second": {
+      "file": "batch7/sample.docx",
+      "download": "-hyperlinks\\.csv$",
+      "downloadCheck": "csv"
+    },
+    "invalid": {
+      "file": "corrupt.docx",
+      "expectToast": "."
+    }
+  },
+  {
+    "slug": "docx-table-extractor",
+    "file": "sample.docx",
+    "action": "Extract tables",
+    "download": "-tables\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"table\"",
+      "Alpha",
+      "Beta"
+    ],
+    "second": {
+      "file": "document.docx",
+      "download": "-tables\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "corrupt.docx",
+      "expectToast": "."
+    }
+  },
+  {
+    "slug": "xlsx-inspector",
+    "file": "batch7/sample.xlsx",
+    "action": "Inspect workbook",
+    "expect": "sheetCount",
+    "download": "-inspection\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"sheetCount\"",
+      "\"populatedCells\""
+    ],
+    "second": {
+      "file": "expansion-250-batch5/workbook.xlsx",
+      "download": "-inspection\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-duplicate-row-remover",
+    "file": "batch7/sample.xlsx",
+    "action": "Remove duplicate rows",
+    "download": "-deduplicated\\.xlsx$",
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "file": "batch7/sample-deduplicated.xlsx",
+      "download": "-deduplicated\\.xlsx$",
+      "downloadCheck": "xlsx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-sheet-splitter",
+    "file": "batch7/sample.xlsx",
+    "action": "Split selected sheets",
+    "download": "-sheets\\.zip$",
+    "downloadCheck": "zip",
+    "second": {
+      "file": "expansion-250-batch5/workbook.xlsx",
+      "download": "-sheets\\.zip$",
+      "downloadCheck": "zip"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-sheet-merger",
+    "file": "batch7/sample.xlsx",
+    "action": "Merge selected sheets",
+    "download": "-merged\\.xlsx$",
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "file": "expansion-250-batch5/workbook.xlsx",
+      "download": "-merged\\.xlsx$",
+      "downloadCheck": "xlsx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "pptx-media-extractor",
+    "file": "batch7/sample.pptx",
+    "action": "Extract presentation media",
+    "download": "-media\\.zip$",
+    "downloadCheck": "zip",
+    "second": {
+      "file": "expansion-250-batch5/presentation.pptx",
+      "download": "-media\\.zip$",
+      "downloadCheck": "zip"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-text-replacer",
+    "file": "expansion-250-batch4/sample.docx",
+    "fills": [
+      {
+        "sel": "input[aria-label=\"Find text\"]",
+        "value": "hello"
+      },
+      {
+        "sel": "input[aria-label=\"Replacement text\"]",
+        "value": "greetings"
+      }
+    ],
+    "action": "Replace document text",
+    "download": "-replaced\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "input[aria-label=\"Find text\"]",
+          "value": "added"
+        },
+        {
+          "sel": "input[aria-label=\"Replacement text\"]",
+          "value": "inserted"
+        }
+      ],
+      "download": "-replaced\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-comment-extractor",
+    "file": "expansion-250-batch4/sample.docx",
+    "action": "Extract comments",
+    "download": "-comments\\.csv$",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "Review note"
+    ],
+    "second": {
+      "file": "expansion-250-batch4/sample.docx",
+      "download": "-comments\\.csv$",
+      "downloadCheck": "csv"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-comment-remover",
+    "file": "expansion-250-batch4/sample.docx",
+    "action": "Remove comments",
+    "download": "-comments-removed\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "file": "sample.docx",
+      "download": "-comments-removed\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-tracked-changes-inspector",
+    "file": "expansion-250-batch4/sample.docx",
+    "action": "Inspect tracked changes",
+    "download": "-tracked-changes\\.csv$",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "added|removed|moved"
+    ],
+    "second": {
+      "file": "revisions.docx",
+      "download": "-tracked-changes\\.csv$",
+      "downloadCheck": "csv"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-heading-extractor",
+    "file": "expansion-250-batch5/sections-styles.docx",
+    "action": "Extract headings",
+    "download": "-headings\\.md$",
+    "downloadCheck": "text",
+    "downloadExpect": [
+      "Guide",
+      "Setup"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "select[aria-label=\"Output format\"]",
+          "value": "json"
+        }
+      ],
+      "download": "-headings\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-section-break-inspector",
+    "file": "expansion-250-batch5/sections-styles.docx",
+    "action": "Inspect sections",
+    "download": "-sections\\.csv$",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "section"
+    ],
+    "second": {
+      "file": "sample.docx",
+      "download": "-sections\\.csv$",
+      "downloadCheck": "csv"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-style-inspector",
+    "file": "expansion-250-batch5/sections-styles.docx",
+    "action": "Inspect styles",
+    "download": "-styles\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "Heading1",
+      "\"name\""
+    ],
+    "second": {
+      "file": "sample.docx",
+      "download": "-styles\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-sheet-renamer",
+    "file": "expansion-250-batch5/roster.xlsx",
+    "fills": [
+      {
+        "sel": "input[aria-label=\"New worksheet name\"]",
+        "value": "Renamed"
+      }
+    ],
+    "action": "Rename worksheet",
+    "download": "-renamed\\.xlsx$",
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "input[aria-label=\"New worksheet name\"]",
+          "value": "SecondName"
+        }
+      ],
+      "download": "-renamed\\.xlsx$",
+      "downloadCheck": "xlsx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-empty-row-column-cleaner",
+    "file": "expansion-250-batch5/cleanup.xlsx",
+    "clicks": [
+      "Preview empty ranges"
+    ],
+    "action": "Remove empty ranges",
+    "download": "-cleaned\\.xlsx$",
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "file": "expansion-250-batch5/cleanup.xlsx",
+      "clicks": [
+        "Preview empty ranges"
+      ],
+      "download": "-cleaned\\.xlsx$",
+      "downloadCheck": "xlsx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-column-extractor",
+    "file": "expansion-250-batch5/roster.xlsx",
+    "fills": [
+      {
+        "sel": "input[aria-label=\"Columns (comma-separated letters)\"]",
+        "value": "A,C"
+      }
+    ],
+    "action": "Export selected columns",
+    "download": "-columns\\.csv$",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "Ada",
+      "London"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "input[aria-label=\"Columns (comma-separated letters)\"]",
+          "value": "B"
+        }
+      ],
+      "download": "-columns.csv$",
+      "downloadCheck": "csv",
+      "downloadExpect": [
+        "Age"
+      ]
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-named-range-inspector",
+    "file": "expansion-250-batch5/workbook.xlsx",
+    "action": "Inventory defined names",
+    "download": "-named-ranges\\.csv$",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "DataRange"
+    ],
+    "second": {
+      "file": "expansion-250-batch5/roster.xlsx",
+      "download": "-named-ranges\\.csv$",
+      "downloadCheck": "csv"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-formula-inspector",
+    "file": "expansion-250-batch5/workbook.xlsx",
+    "action": "Inventory formulas",
+    "download": "-formulas\\.csv$",
+    "downloadCheck": "csv",
+    "downloadExpect": [
+      "formula",
+      "B1"
+    ],
+    "second": {
+      "file": "batch7/sample.xlsx",
+      "download": "-formulas\\.csv$",
+      "downloadCheck": "csv"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "pptx-text-extractor",
+    "file": "expansion-250-batch5/presentation.pptx",
+    "action": "Extract presentation text",
+    "download": "-slide-text\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"slide\"",
+      "Second slide"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "select[aria-label=\"Output format\"]",
+          "value": "markdown"
+        }
+      ],
+      "download": "-slide-text\\.md$",
+      "downloadCheck": "text"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "pptx-presentation-inspector",
+    "file": "expansion-250-batch5/presentation.pptx",
+    "action": "Inspect presentation",
+    "download": "-presentation-inspection\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "slideCount",
+      "slideDimensions"
+    ],
+    "second": {
+      "file": "batch7/sample.pptx",
+      "download": "-presentation-inspection\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-header-footer-extractor",
+    "file": "expansion-300-batch4/mission.docx",
+    "action": "Extract header/footer text",
+    "download": "-headers-footers\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "Header content",
+      "Footer content"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "select[aria-label=\"Output format\"]",
+          "value": "text"
+        }
+      ],
+      "download": "-headers-footers\\.txt$",
+      "downloadCheck": "text",
+      "downloadExpect": [
+        "Header content"
+      ]
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-header-footer-remover",
+    "file": "expansion-300-batch4/mission.docx",
+    "action": "Remove selected parts",
+    "download": "-cleaned\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "input[aria-label=\"Remove footers\"]",
+          "value": "false"
+        }
+      ],
+      "download": "-cleaned\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-footnote-extractor",
+    "file": "expansion-300-batch4/mission.docx",
+    "action": "Extract footnotes",
+    "download": "-footnotes\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"notes\""
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "select[aria-label=\"Output format\"]",
+          "value": "text"
+        }
+      ],
+      "download": "-footnotes\\.txt$",
+      "downloadCheck": "text"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-endnote-extractor",
+    "file": "expansion-300-batch4/mission.docx",
+    "action": "Extract endnotes",
+    "download": "-endnotes\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"notes\""
+    ],
+    "second": {
+      "file": "sample.docx",
+      "download": "-endnotes\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-bookmark-inspector",
+    "file": "expansion-300-batch4/mission.docx",
+    "action": "Inspect bookmarks",
+    "download": "-bookmarks\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"bookmarks\""
+    ],
+    "second": {
+      "file": "sample.docx",
+      "download": "-bookmarks\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-field-code-inspector",
+    "file": "expansion-300-batch5/fields.docx",
+    "action": "Inspect field codes",
+    "download": "-field-codes\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"fields\""
+    ],
+    "second": {
+      "file": "sample.docx",
+      "download": "-field-codes\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-toc-inspector",
+    "file": "expansion-300-batch5/fields.docx",
+    "action": "Inspect table of contents",
+    "download": "-toc-inspection\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "tocFields|entries"
+    ],
+    "second": {
+      "file": "sample.docx",
+      "download": "-toc-inspection\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-hidden-sheet-inspector",
+    "file": "expansion-300-batch5/workbook.xlsx",
+    "action": "Inspect sheet visibility",
+    "download": "-sheet-visibility\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "veryHidden"
+    ],
+    "second": {
+      "file": "batch7/sample.xlsx",
+      "download": "-sheet-visibility\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-sheet-visibility-editor",
+    "file": "expansion-300-batch5/workbook.xlsx",
+    "fills": [
+      {
+        "sel": "input[aria-label=\"Worksheet name\"]",
+        "value": "Hidden"
+      },
+      {
+        "sel": "select[aria-label=\"Worksheet visibility\"]",
+        "value": "visible"
+      }
+    ],
+    "action": "Update worksheet visibility",
+    "download": "-visibility-updated\\.xlsx$",
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "input[aria-label=\"Worksheet name\"]",
+          "value": "Hidden"
+        },
+        {
+          "sel": "select[aria-label=\"Worksheet visibility\"]",
+          "value": "hidden"
+        }
+      ],
+      "download": "-visibility-updated\\.xlsx$",
+      "downloadCheck": "xlsx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-data-validation-inspector",
+    "file": "expansion-300-batch5/workbook.xlsx",
+    "action": "Inspect validation rules",
+    "download": "-data-validations\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"rules\"",
+      "greaterThan"
+    ],
+    "second": {
+      "file": "batch7/sample.xlsx",
+      "download": "-data-validations\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-conditional-formatting-inspector",
+    "file": "expansion-300-batch5/workbook.xlsx",
+    "action": "Inspect formatting rules",
+    "download": "-conditional-formatting\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"rules\""
+    ],
+    "second": {
+      "file": "batch7/sample.xlsx",
+      "download": "-conditional-formatting\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-external-link-inspector",
+    "file": "expansion-300-batch5/workbook.xlsx",
+    "action": "Inspect external references",
+    "download": "-external-links\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "Budget"
+    ],
+    "second": {
+      "file": "batch7/sample.xlsx",
+      "download": "-external-links\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-merged-cell-inspector",
+    "file": "expansion-300-batch5/workbook.xlsx",
+    "action": "Inspect merged ranges",
+    "download": "-merged-cells\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "B1:C2"
+    ],
+    "second": {
+      "file": "batch7/sample.xlsx",
+      "download": "-merged-cells\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "pptx-hyperlink-inspector",
+    "file": "expansion-300-batch5/slides.pptx",
+    "action": "Inspect slide hyperlinks",
+    "download": "-hyperlinks\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"links\"",
+      "hlinkClick"
+    ],
+    "second": {
+      "file": "batch7/sample.pptx",
+      "download": "-hyperlinks\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "pptx-slide-visibility-editor",
+    "file": "expansion-300-batch5/slides.pptx",
+    "fills": [
+      {
+        "sel": "input[aria-label=\"Slide number\"]",
+        "value": "2"
+      }
+    ],
+    "action": "Update slide visibility",
+    "download": "-visibility-updated\\.pptx$",
+    "downloadCheck": "zip-ct",
+    "second": {
+      "fills": [
+        {
+          "sel": "input[aria-label=\"Slide number\"]",
+          "value": "2"
+        },
+        {
+          "sel": "input[aria-label=\"Make slide visible\"]",
+          "value": "true"
+        }
+      ],
+      "download": "-visibility-updated\\.pptx$",
+      "downloadCheck": "zip-ct"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-content-control-inspector",
+    "file": "mission350-office/sample.docx",
+    "action": "Process file",
+    "download": "-content-controls\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"controls\""
+    ],
+    "second": {
+      "file": "sample.docx",
+      "download": "-content-controls\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-hyperlink-remover",
+    "file": "sample.docx",
+    "action": "Process file",
+    "download": "-unlinked\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "file": "batch7/sample.docx",
+      "download": "-unlinked\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-image-inventory",
+    "file": "batch7/sample.docx",
+    "action": "Process file",
+    "download": "-image-inventory\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"images\""
+    ],
+    "second": {
+      "file": "sample.docx",
+      "download": "-image-inventory\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-font-usage-inspector",
+    "file": "sample.docx",
+    "action": "Process file",
+    "download": "-font-usage\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "explicitRunFonts|documentDefaults"
+    ],
+    "second": {
+      "file": "unicode.docx",
+      "download": "-font-usage\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-language-inspector",
+    "file": "sample.docx",
+    "action": "Process file",
+    "download": "-languages\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "runLanguageOccurrences|defaultLanguage"
+    ],
+    "second": {
+      "file": "unicode.docx",
+      "download": "-languages\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-empty-paragraph-cleaner",
+    "file": "sample.docx",
+    "action": "Process file",
+    "download": "-cleaned\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "file": "document.docx",
+      "download": "-cleaned\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-page-break-inspector",
+    "file": "sample.docx",
+    "action": "Process file",
+    "download": "-page-breaks\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "explicitBreaks|pageBreakBefore"
+    ],
+    "second": {
+      "file": "sections-styles.docx",
+      "download": "-page-breaks\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-cell-comment-extractor",
+    "file": "mission350-office/sample.xlsx",
+    "action": "Process file",
+    "download": "-comments\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"comments\""
+    ],
+    "second": {
+      "file": "batch7/sample.xlsx",
+      "download": "-comments\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-cell-comment-remover",
+    "file": "mission350-office/sample.xlsx",
+    "action": "Process file",
+    "download": "-comments-removed\\.xlsx$",
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "file": "batch7/sample.xlsx",
+      "download": "-comments-removed\\.xlsx$",
+      "downloadCheck": "xlsx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-hyperlink-inspector",
+    "file": "mission350-office/sample.xlsx",
+    "action": "Process file",
+    "download": "-hyperlinks\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"hyperlinks\""
+    ],
+    "second": {
+      "file": "batch7/sample.xlsx",
+      "download": "-hyperlinks\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-formula-to-value",
+    "file": "batch7/sample.xlsx",
+    "action": "Process file",
+    "download": "-values\\.xlsx$",
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "input[placeholder=\"A1:C10\"]",
+          "value": "B2"
+        }
+      ],
+      "download": "-values\\.xlsx$",
+      "downloadCheck": "xlsx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-row-column-visibility-editor",
+    "file": "batch7/sample.xlsx",
+    "fills": [
+      {
+        "sel": "label:has-text(\"Row numbers\") input",
+        "value": "1"
+      },
+      {
+        "sel": "label:has-text(\"Column numbers\") input",
+        "value": "1"
+      }
+    ],
+    "action": "Process file",
+    "download": "-visibility\\.xlsx$",
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "label:has-text(\"Action\") select",
+          "value": "show"
+        },
+        {
+          "sel": "label:has-text(\"Row numbers\") input",
+          "value": "1"
+        }
+      ],
+      "download": "-visibility\\.xlsx$",
+      "downloadCheck": "xlsx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-freeze-pane-editor",
+    "file": "batch7/sample.xlsx",
+    "action": "Process file",
+    "download": "-freeze-panes\\.xlsx$",
+    "downloadCheck": "xlsx-parse",
+    "second": {
+      "fills": [
+        {
+          "sel": "label:has-text(\"Frozen rows\") input",
+          "value": "2"
+        },
+        {
+          "sel": "label:has-text(\"Frozen columns\") input",
+          "value": "1"
+        }
+      ],
+      "download": "-freeze-panes\\.xlsx$",
+      "downloadCheck": "xlsx-parse"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "pptx-slide-layout-inspector",
+    "file": "mission350-office/sample.pptx",
+    "action": "Process file",
+    "download": "-slide-layouts\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"slides\""
+    ],
+    "second": {
+      "file": "expansion-300-batch5/slides.pptx",
+      "download": "-slide-layouts\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "pptx-alternative-text-inspector",
+    "file": "mission350-office/sample.pptx",
+    "action": "Process file",
+    "download": "-alternative-text\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"shapes\"|missingDescriptions"
+    ],
+    "second": {
+      "file": "expansion-300-batch5/slides.pptx",
+      "download": "-alternative-text\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "docx-tracked-changes-acceptor",
+    "file": "revisions.docx",
+    "action": "Process file",
+    "download": "-accepted-revisions\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "file": "revisions.docx",
+      "download": "-accepted-revisions\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "invalid": {
+      "file": "expansion-250-batch4/sample.docx",
+      "expectToast": "Unsupported revision"
+    }
+  },
+  {
+    "slug": "docx-tracked-changes-rejector",
+    "file": "revisions.docx",
+    "action": "Process file",
+    "download": "-rejected-revisions\\.docx$",
+    "downloadCheck": "docx-parse",
+    "second": {
+      "file": "revisions.docx",
+      "download": "-rejected-revisions\\.docx$",
+      "downloadCheck": "docx-parse"
+    },
+    "invalid": {
+      "file": "expansion-250-batch4/sample.docx",
+      "expectToast": "Unsupported revision"
+    }
+  },
+  {
+    "slug": "docx-list-numbering-inspector",
+    "file": "sample.docx",
+    "action": "Process file",
+    "download": "-report\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "paragraphReferences|numberingDefinitions"
+    ],
+    "second": {
+      "file": "sections-styles.docx",
+      "download": "-report\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-cell-format-inspector",
+    "file": "batch7/sample.xlsx",
+    "fills": [
+      {
+        "sel": "label:has-text(\"Cell or range\") input",
+        "value": "A1:B2"
+      }
+    ],
+    "action": "Process file",
+    "download": "-report\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"cells\"",
+      "styleId"
+    ],
+    "second": {
+      "file": "expansion-250-batch5/workbook.xlsx",
+      "fills": [
+        {
+          "sel": "label:has-text(\"Cell or range\") input",
+          "value": "B1"
+        }
+      ],
+      "download": "-report\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "xlsx-workbook-protection-inspector",
+    "file": "batch7/sample.xlsx",
+    "action": "Process file",
+    "download": "-report\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "protectionElementPresent|worksheets"
+    ],
+    "second": {
+      "file": "expansion-300-batch5/workbook.xlsx",
+      "download": "-report\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  },
+  {
+    "slug": "pptx-slide-dimensions-editor",
+    "file": "expansion-250-batch5/presentation.pptx",
+    "action": "Inspect current dimensions",
+    "download": "-report\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "currentDimensions"
+    ],
+    "second": {
+      "fills": [
+        {
+          "sel": "label:has-text(\"Action\") select",
+          "value": "edit"
+        },
+        {
+          "sel": "label:has-text(\"Slide size\") select",
+          "value": "standard"
+        }
+      ],
+      "action": "Update slide dimensions",
+      "download": "-slide-size\\.pptx$",
+      "downloadCheck": "zip-ct"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    },
+    "repeat": false
+  },
+  {
+    "slug": "pptx-theme-inspector",
+    "file": "mission350-office/sample.pptx",
+    "action": "Process file",
+    "download": "-report\\.json$",
+    "downloadCheck": "json",
+    "downloadExpect": [
+      "\"themes\""
+    ],
+    "second": {
+      "file": "expansion-300-batch5/slides.pptx",
+      "download": "-report\\.json$",
+      "downloadCheck": "json"
+    },
+    "invalid": {
+      "file": "sample.txt",
+      "expectToast": "unsupported file type"
+    }
+  }
+]

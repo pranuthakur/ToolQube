@@ -25,9 +25,9 @@ test("indentation converter respects tab stops and leading-only scope", () => {
   expect(convertIndentation("a\tb", "tabs-to-spaces", 4, false).text).toBe("a   b");
 });
 
-test("delimiter transformation preserves quoted separators, quotes and embedded newlines", () => {
+test("delimiter transformation preserves quoted separators, quotes and embedded newlines", async () => {
   const input = 'name,note\r\nAda,"hello, ""world"""\r\nLin,"line 1\nline 2"';
-  const transformed = transformDelimiters(input, ",", "\t");
+  const transformed = await transformDelimiters(input, ",", "\t");
   const parsed = Papa.parse<string[]>(transformed.text, { delimiter: "\t", quoteChar: '"', escapeChar: '"' });
   expect(parsed.errors).toHaveLength(0);
   expect(parsed.data).toEqual([["name", "note"], ["Ada", 'hello, "world"'], ["Lin", "line 1\nline 2"]]);
@@ -65,18 +65,18 @@ test("Markdown link extraction handles references and masks code spans with spac
   expect(rows).toEqual([["real", "https://real.test", "inline"], ["reference", "https://ref.test", "reference"]]);
 });
 
-test("JSON to TSV flattens nested fields and round-trips tabs, newlines and quotes", () => {
-  const output = jsonToTsv(JSON.stringify([{ name: "Ada", profile: { city: "Paris" }, note: 'tab\tline\nquote "ok"' }]), "", true);
+test("JSON to TSV flattens nested fields and round-trips tabs, newlines and quotes", async () => {
+  const output = await jsonToTsv(JSON.stringify([{ name: "Ada", profile: { city: "Paris" }, note: 'tab\tline\nquote "ok"' }]), "", true);
   const parsed = Papa.parse<Record<string, string>>(output.text, { delimiter: "\t", header: true, quoteChar: '"', escapeChar: '"' });
   expect(parsed.errors).toHaveLength(0);
   expect(parsed.data[0]).toMatchObject({ name: "Ada", "profile.city": "Paris", note: 'tab\tline\nquote "ok"' });
-  expect(() => jsonToTsv('{"__proto__":{"polluted":true}}', "", true)).toThrow(/prototype-sensitive|unsafe/i);
+  await expect(jsonToTsv('{"__proto__":{"polluted":true}}', "", true)).rejects.toThrow(/prototype-sensitive|unsafe/i);
 });
 
-test("TSV to JSON parses quoted cells, infers safe scalars and rejects unsafe headers", () => {
-  const output = JSON.parse(tsvToJson('name\tcount\tactive\nAda\t36\ttrue\nLin\t"has\ttab"\tfalse', true, true).text);
+test("TSV to JSON parses quoted cells, infers safe scalars and rejects unsafe headers", async () => {
+  const output = JSON.parse((await tsvToJson('name\tcount\tactive\nAda\t36\ttrue\nLin\t"has\ttab"\tfalse', true, true)).text);
   expect(output).toEqual([{ name: "Ada", count: 36, active: true }, { name: "Lin", count: "has\ttab", active: false }]);
-  expect(() => tsvToJson("__proto__\nvalue", true, false)).toThrow(/prototype-sensitive/i);
+  await expect(tsvToJson("__proto__\nvalue", true, false)).rejects.toThrow(/prototype-sensitive/i);
 });
 
 test("line-ending tool route hydrates and returns a real downloadable result", async ({ page }) => {

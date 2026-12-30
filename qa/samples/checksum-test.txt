@@ -1,0 +1,5 @@
+ToolQube checksum test fixture
+This file has known content for SHA-256 verification.
+Line 1: deterministic test data
+Line 2: more deterministic content
+End of fixture.
