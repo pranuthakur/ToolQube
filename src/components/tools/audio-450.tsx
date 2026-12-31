@@ -148,7 +148,10 @@ function AudioTool({ mode }: { mode: Mode }) {
           <button type="button" className="btn btn-soft px-2 py-1 text-xs" onClick={() => {
             const next = files.filter((_, i) => i !== index);
             setFiles(next);
-            void decodeAll(next);
+            // Decoded buffers are already aligned with `files`; dropping one
+            // entry needs no re-decode. Only a still-running decode must restart.
+            if (decoded.length === files.length) setDecoded(decoded.filter((_, j) => j !== index));
+            else void decodeAll(next);
           }}>Remove</button>
         </li>)}
       </ul>}

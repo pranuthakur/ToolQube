@@ -1427,8 +1427,8 @@ export const PDF_SEO: Record<string, ToolSeoContent> = {
     supportedFormats: "PDF input; analysis report.",
     limitations: "It measures selectable text only — it does not perform OCR or judge content quality; image-only pages appear empty.",
     faqs: [
-      { q: "Does it detect scanned pages?", a: "It identifies pages with little or no selectable text — likely scanned — but does not OCR them." },
-      { q: "What does it measure?", a: "Characters and words per page as a density estimate." },
+      { q: "Does it flag scanned pages?", a: "It identifies pages with little or no selectable text — likely scanned — but does not OCR them." },
+      { q: "How is text density measured?", a: "Characters and words per page are counted as a density estimate." },
       { q: "Is my file uploaded?", a: "No — analysis is local." },
     ],
   },
@@ -1745,8 +1745,8 @@ export const PDF_SEO: Record<string, ToolSeoContent> = {
     supportedFormats: "PDF input; analysis report.",
     limitations: "It measures existing text only — it does not perform OCR or claim recognition results.",
     faqs: [
-      { q: "Does it detect scanned pages?", a: "It flags image-only or text-less candidates — it does not OCR them." },
-      { q: "What does it measure?", a: "Selectable characters and word-like tokens per page." },
+      { q: "Does it flag image-only pages?", a: "It flags image-only or text-less candidates — it does not OCR them." },
+      { q: "What text-layer data is reported?", a: "Selectable characters and word-like tokens per page." },
       { q: "Is my file uploaded?", a: "No — inspection is local." },
     ],
   },

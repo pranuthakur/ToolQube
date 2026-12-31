@@ -12,12 +12,12 @@ import { HeroArt } from "@/components/hero-art";
 import { Reveal, RevealGroup } from "@/components/reveal";
 
 const FAQS = [
-  { q: "Are my files uploaded to a server?", a: "No. Every tool runs entirely in your browser using client-side libraries. Your files are read, processed and saved locally — they never touch the network after the page loads." },
-  { q: "Is ToolQube really free?", a: "Yes — completely free, with no accounts, watermarks, file-size limits, or premium tiers." },
+  { q: "Are my files uploaded to a server?", a: "No. Every tool runs entirely in your browser using client-side libraries. Your files are read and processed locally — they never touch the network after the page loads. Eligible PDFs and processed results may remain in your browser's local storage; you can view and delete them through Saved Files." },
+  { q: "Is ToolQube really free?", a: "Yes — completely free, with no accounts, watermarks, or premium tiers." },
   { q: "Why did my file size not shrink when compressing?", a: "Compression works best on PDFs with large embedded images. If your file is mostly vector text it's likely already efficient — we always show exact before/after sizes." },
   { q: "Which image formats can I convert to PDF?", a: "JPG, JPEG, PNG and WebP are supported. You can mix formats, reorder images, rotate them, and control page size, orientation, margins and quality." },
   { q: "Can I use ToolQube on my phone?", a: "Absolutely. The site is fully responsive and touch-friendly on phones, tablets and desktops." },
-  { q: "What happens to my files when I close the tab?", a: "They're gone. Nothing is uploaded or stored, so closing the tab removes every trace of your session." },
+  { q: "What happens to my files when I close the tab?", a: "Closing the tab does not clear local browser storage. Eligible PDFs and processed results may remain on your device until you delete them through Saved Files." },
 ];
 
 export default function HomePage() {
@@ -169,11 +169,11 @@ export default function HomePage() {
             {[
               { n: "01", t: "Drop your file", d: "Drag a PDF or image into any tool — no upload, no account, no waiting room." },
               { n: "02", t: "Tune & transform", d: "Choose pages, order, size and settings with a clean, visual interface." },
-              { n: "03", t: "Download instantly", d: "Get your finished file immediately. Everything stays on your device." },
+              { n: "03", t: "Download instantly", d: "Get your finished file immediately. Processed results may be saved to local browser storage — manage them in Saved Files." },
             ].map((s, i) => (
               <Reveal key={s.n} delay={i * 0.1}>
                 <div className="card h-full p-6">
-                  <span className="font-sans text-3xl font-bold text-[var(--secondary)]">{s.n}</span>
+                  <span className="font-sans text-3xl font-bold text-[var(--primary-strong)]">{s.n}</span>
                   <h3 className="mt-3 text-lg font-semibold">{s.t}</h3>
                   <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--desc)]">{s.d}</p>
                 </div>
@@ -191,9 +191,9 @@ export default function HomePage() {
         </Reveal>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: ShieldCheck, t: "Private by default", d: "Files are processed locally in your browser. Nothing is uploaded, stored, or tracked." },
+            { icon: ShieldCheck, t: "Private by default", d: "Files are processed locally in your browser. Nothing is uploaded or tracked — eligible PDFs and results may remain in local browser storage and can be managed through Saved Files." },
             { icon: Zap, t: "Instant results", d: "No queues and no waiting rooms. Drop a file and get your result in seconds." },
-            { icon: InfinityIcon, t: "Free forever", d: "No accounts, watermarks, file limits, or premium tiers hiding features." },
+            { icon: InfinityIcon, t: "Free forever", d: "No accounts, watermarks, or premium tiers hiding features." },
             { icon: MonitorSmartphone, t: "Works everywhere", d: "Fully responsive — the same polished experience on any device." },
           ].map((f, i) => (
             <Reveal key={f.t} delay={i * 0.07}>
@@ -219,12 +219,13 @@ export default function HomePage() {
                 <p className="label-mono !text-[var(--secondary)]">Privacy &amp; security</p>
                 <h2 className="mt-4 font-sans text-2xl font-bold tracking-tight md:text-3xl">Your documents stay yours.</h2>
                 <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[#eef1f6]/75">
-                  ToolQube is built on a simple promise: your files never leave your device. All processing
+                  ToolQube is built on local processing: your files never leave your device. All processing
                   happens inside your browser using open-source libraries — there is no server receiving,
-                  storing, or even seeing your files. Close the tab and every trace is gone.
+                  storing, or even seeing your files. Eligible PDFs and processed results may remain in
+                  your browser's local storage; manage and delete them through Saved Files.
                 </p>
                 <ul className="mt-6 grid gap-2.5 text-sm text-[#eef1f6]/85">
-                  {["No file uploads to any server", "No accounts or personal data collected", "No tracking on your documents", "Works offline after first load"].map((x) => (
+                  {["No file uploads to any server", "No accounts or personal data collected", "No tracking on your documents", "Some already-loaded tools may work offline; loading additional tools or assets can require an internet connection"].map((x) => (
                     <li key={x} className="flex items-center gap-2.5"><span className="font-bold text-[var(--secondary)]">✓</span>{x}</li>
                   ))}
                 </ul>

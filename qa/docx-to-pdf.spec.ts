@@ -77,6 +77,44 @@ test.describe("DOCX to PDF", () => {
     await expect(page.getByRole("button", { name: "Download", exact: true })).toHaveCount(0);
   });
 
+  // Delays the lazy engine chunk fetches so docxToPdf stays inside its await
+  // phase while the file is swapped — a deterministic stale-async window.
+  async function slowFirstConvert(page: Page) {
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      await new Promise((r) => setTimeout(r, 2000));
+      await route.continue();
+    });
+  }
+
+  test("file replaced mid-conversion does not show the old document's result", async ({ page }) => {
+    await slowFirstConvert(page);
+    await upload(page, "sample.docx");
+    await page.getByRole("button", { name: "Convert to PDF" }).click();
+    await page.getByRole("button", { name: "Choose different" }).click();
+    await page.locator('input[type="file"]').setInputFiles(F("empty.docx"));
+    await expect(page.getByText("empty.docx")).toBeVisible({ timeout: 10000 });
+    // Wait for the in-flight conversion to settle (button leaves "Processing…").
+    await expect(page.getByRole("button", { name: "Convert to PDF" })).toBeVisible({ timeout: 60000 });
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("button", { name: "Download", exact: true })).toHaveCount(0);
+    await expect(page.getByText("sample.pdf")).toHaveCount(0);
+    // The newly selected file still converts normally afterwards.
+    await page.getByRole("button", { name: "Convert to PDF" }).click();
+    await expect(page.getByText(/empty\.pdf/)).toBeVisible({ timeout: 30000 });
+  });
+
+  test("file removed mid-conversion does not restore a result", async ({ page }) => {
+    await slowFirstConvert(page);
+    await upload(page, "sample.docx");
+    await page.getByRole("button", { name: "Convert to PDF" }).click();
+    await page.getByRole("button", { name: "Remove sample.docx" }).click();
+    await expect(page.locator('input[type="file"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("button", { name: "Convert to PDF" })).toBeVisible({ timeout: 60000 });
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("button", { name: "Download", exact: true })).toHaveCount(0);
+    await expect(page.getByText("sample.pdf")).toHaveCount(0);
+  });
+
   test("non-docx file is rejected", async ({ page }) => {
     await gotoTool(page, "docx-to-pdf");
     await page.locator('input[type="file"]').setInputFiles(F("notes.txt"));

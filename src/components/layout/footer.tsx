@@ -20,7 +20,7 @@ export function Footer() {
           </p>
         </div>
         <div>
-          <h3 className="label-mono mb-4">Popular tools</h3>
+          <h2 className="label-mono mb-4">Popular tools</h2>
           <ul className="space-y-2.5 text-sm">
             {live.slice(0, 6).map((t) => (
               <li key={t.slug}>
@@ -32,7 +32,7 @@ export function Footer() {
           </ul>
         </div>
         <div>
-          <h3 className="label-mono mb-4">Company</h3>
+          <h2 className="label-mono mb-4">Company</h2>
           <ul className="space-y-2.5 text-sm">
             <li><Link href="/" className="text-[var(--muted)] transition-colors hover:text-[var(--primary)]">Home</Link></li>
             <li><Link href="/tools" className="text-[var(--muted)] transition-colors hover:text-[var(--primary)]">All tools</Link></li>
@@ -41,7 +41,7 @@ export function Footer() {
           </ul>
         </div>
         <div>
-          <h3 className="label-mono mb-4">Categories</h3>
+          <h2 className="label-mono mb-4">Categories</h2>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
             {liveSections.map((s) => (
               <li key={s}>

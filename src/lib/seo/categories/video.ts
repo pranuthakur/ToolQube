@@ -18,7 +18,7 @@ export const VIDEO_SEO: Record<string, ToolSeoContent> = {
     ],
     faqs: [
       { q: "Can I choose the exact moment?", a: "Yes — select any timestamp to capture that frame." },
-      { q: "What format is the frame?", a: "The frame exports as an image file." },
+      { q: "What format is the frame?", a: "Frames export as PNG or JPEG, chosen in the tool — browser decoding support determines which video codecs can be opened." },
       { q: "Is my video uploaded?", a: "No — extraction happens locally." },
     ],
   },

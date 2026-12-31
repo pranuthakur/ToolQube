@@ -110,7 +110,7 @@ function PdfSecurity({ protect }: { protect: boolean }) {
       {error && <p role="alert" className="text-red-700 dark:text-red-400">{error}</p>}
     </div>}
     action={{ label: protect ? "Protect PDF" : "Unlock PDF", disabled: !file, busy: !!pct, onClick: run }}
-    progress={pct ? {pct, msg: pct < 50 ? "Checking PDF…" : protect ? "Encrypting…" : "Decrypting…"} : null}
+    progress={pct ? {pct, msg: pct < 35 ? "Loading security engine…" : pct < 55 ? "Checking PDF…" : protect ? "Encrypting…" : "Decrypting…"} : null}
     result={result} previewResult={false} onReset={reset}
   />;
 }

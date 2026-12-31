@@ -145,7 +145,7 @@ body {
   @apply grid h-11 w-11 shrink-0 place-items-center rounded-xl;
 }
 .tool-card > div { @apply min-w-0 flex-1; }
-.tool-card h3 { @apply text-base font-semibold leading-snug; }
+.tool-card h2 { @apply text-base font-semibold leading-snug; }
 .tool-card p { @apply mt-1.5 line-clamp-2 text-[15px] leading-relaxed text-[var(--desc)]; }
 /* Only the directory defines the shared SVG masks. Keep the tile background
    separate from the glyph so its category color and shape remain intact. */
@@ -178,7 +178,7 @@ body {
 .feature-grid > .card {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 8.75rem;
-  @apply flex h-full flex-col p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg;
+  @apply flex h-full min-w-0 flex-col p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg;
 }
 /* Estimate the content box only until a card has been laid out once. */
 .category-grid > .tool-card {
@@ -188,7 +188,7 @@ body {
 @media (min-width: 64rem) {
   .category-grid > .tool-card { contain-intrinsic-block-size: auto 6rem; }
 }
-.feature-grid > .card > h3 {
+.feature-grid > .card > h2 {
   @apply font-sans text-base font-semibold;
 }
 @media (hover: hover) {
@@ -246,12 +246,12 @@ body {
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .btn-primary {
-  background: var(--primary);
+  background: var(--primary-strong);
   color: #fff;
   box-shadow: 0 1px 2px rgba(var(--primary-rgb), 0.25);
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--primary-strong);
+  background: var(--primary);
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(var(--primary-rgb), 0.3);
 }
@@ -265,7 +265,7 @@ body {
 
 .btn-soft {
   background: rgba(var(--primary-rgb), 0.1);
-  color: var(--primary);
+  color: var(--primary-strong);
 }
 .btn-soft:hover { background: rgba(var(--primary-rgb), 0.18); }
 
@@ -369,6 +369,9 @@ select.input { cursor: pointer; }
   overflow: hidden;
   cursor: pointer;
   position: relative;
+  /* Keeps the box measurable before its lazy thumbnail renders so the
+     IntersectionObserver can see it and scroll position stays stable. */
+  min-height: 6rem;
   transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .page-thumb:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(var(--ink-rgb), 0.12); }
@@ -377,9 +380,9 @@ select.input { cursor: pointer; }
 }
 
 /* dark theme: filled primary buttons use the deeper terracotta so white label
-   text stays ≥4.5:1; --primary itself stays light for text accents */
-.dark .btn-primary { background: #bc5636; }
-.dark .btn-primary:hover:not(:disabled) { background: #a94b30; }
+    text stays ≥4.5:1; --primary itself stays light for text accents */
+.dark .btn-primary { background: #a94b30; }
+.dark .btn-primary:hover:not(:disabled) { background: #bc5636; }
 
 /* above-the-fold entrance: pure CSS so content paints before hydration and
    stays visible with JS disabled; covered by the reduced-motion block below */

@@ -19,7 +19,7 @@ export function RelatedTools({ tool }: { tool: Tool }) {
         <h2 className="text-xl font-semibold" id="related-tools">Related tools</h2>
         <Link
           href={`/categories/${tool.section}`}
-          className="inline-flex items-center gap-1 text-sm font-medium text-[var(--primary)] transition-colors hover:underline"
+          className="inline-flex items-center gap-1 text-sm font-medium text-[var(--primary-strong)] transition-colors hover:underline"
         >
           Explore more {SECTION_LABELS[tool.section]}
           <ArrowRight size={14} aria-hidden />
@@ -43,7 +43,7 @@ export function RelatedTools({ tool }: { tool: Tool }) {
               <ArrowRight
                 size={15}
                 aria-hidden
-                className="mt-1 shrink-0 text-[var(--muted)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--primary)]"
+                className="mt-1 shrink-0 text-[var(--muted)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--primary-strong)]"
               />
             </div>
             <p className="line-clamp-2 text-sm leading-relaxed text-[var(--desc)]">{candidate.short}</p>

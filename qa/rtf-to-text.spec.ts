@@ -83,6 +83,26 @@ test.describe("RTF to Text", () => {
     await expect(page.getByLabel("Extracted text")).toBeVisible({ timeout: 15000 });
   });
 
+  test("rapid replace, repeated conversion and removal stay consistent", async ({ page }) => {
+    await extract(page);
+    const ta = page.getByLabel("Extracted text");
+    await expect(ta).toHaveValue(/Hello bold and italic world!/);
+    // Replace the file, then extract the new one.
+    await page.getByRole("button", { name: "Choose different" }).click();
+    await page.locator('input[type="file"]').setInputFiles(F("reuse.rtf"));
+    await expect(page.getByText("reuse.rtf")).toBeVisible({ timeout: 10000 });
+    await page.getByRole("button", { name: "Extract text" }).click();
+    await expect(ta).toHaveValue(/Second document/, { timeout: 15000 });
+    const first = await ta.inputValue();
+    // Repeated conversion is idempotent.
+    await page.getByRole("button", { name: "Extract text" }).click();
+    await expect(ta).toHaveValue(first);
+    // Removal clears file and output.
+    await page.getByRole("button", { name: "Remove reuse.rtf" }).click();
+    await expect(page.locator('input[type="file"]')).toBeVisible({ timeout: 10000 });
+    await expect(ta).toHaveCount(0);
+  });
+
   test("non-rtf file is rejected", async ({ page }) => {
     await gotoTool(page, "rtf-to-text");
     await page.locator('input[type="file"]').setInputFiles(F("sample.docx"));

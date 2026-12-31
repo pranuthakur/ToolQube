@@ -56,69 +56,70 @@ export function CompressTool() {
 /* ============================================================
    PDF TO JPG
    ============================================================ */
-interface JpgPage { name: string; blob: Blob; url: string }
+interface JpgPage { name: string; url: string }
 
 export function PdfToJpgTool() {
   const [file, setFile] = useState<PdfFile | null>(null);
   const [scale, setScale] = useState("1.5");
-  const [pages, setPages] = useState<JpgPage[] | null>(null);
-  const [count, setCount] = useState(0);
+  const [gallery, setGallery] = useState<{ pages: JpgPage[]; zip: Blob; name: string } | null>(null);
+  const pages = gallery?.pages;
   const [rendering, setRendering] = useState(false);
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const { progress, busy, run } = useProcessor();
 
   const addFile = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
-    setPages((p) => { p?.forEach((x) => URL.revokeObjectURL(x.url)); return null; });
-    setResult(null);
+    setGallery(null);
     setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
-  }, [setResult]);
+  }, []);
 
   useEffect(() => () => { pages?.forEach((p) => URL.revokeObjectURL(p.url)); }, [pages]);
 
   const process = () => run(async (setP) => {
+    // A previous gallery must not offer stale downloads during re-conversion.
+    setGallery(null);
     setRendering(true);
     try {
       const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
       setP(8, "Opening PDF…");
       const pdf = await loadPdfDocument(new Uint8Array(file!.buf.slice(0)));
-      try {
-      setCount(pdf.numPages);
+      const canvas = document.createElement("canvas");
       const sc = parseFloat(scale);
       const base = baseName(file!.name);
-      const out: JpgPage[] = [];
-      for (let i = 1; i <= pdf.numPages; i++) {
-        setP(8 + (i / pdf.numPages) * 85, `Rendering page ${i}/${pdf.numPages}…`);
-        const page = await pdf.getPage(i);
-        const vp = page.getViewport({ scale: sc });
-        const c = document.createElement("canvas");
-        c.width = vp.width; c.height = vp.height;
-        await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
-        const blob: Blob = await new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error("render failed")), "image/jpeg", 0.92));
-        out.push({ name: `${base}_page-${String(i).padStart(3, "0")}.jpg`, blob, url: URL.createObjectURL(blob) });
-        page.cleanup();
-        await tick();
+      const out: { name: string; blob: Blob }[] = [];
+      try {
+        for (let i = 1; i <= pdf.numPages; i++) {
+          setP(8 + (i / pdf.numPages) * 85, `Rendering page ${i}/${pdf.numPages}…`);
+          const page = await pdf.getPage(i);
+          try {
+            const vp = page.getViewport({ scale: sc });
+            if (canvas.width !== Math.trunc(vp.width)) canvas.width = vp.width;
+            if (canvas.height !== Math.trunc(vp.height)) canvas.height = vp.height;
+            await page.render({ canvasContext: canvas.getContext("2d")!, viewport: vp }).promise;
+            // Async encoding yields to the browser before the next page reuses the canvas.
+            const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+              (b) => b ? resolve(b) : reject(new Error("render failed")), "image/jpeg", 0.92
+            ));
+            out.push({ name: `${base}_page-${String(i).padStart(3, "0")}.jpg`, blob });
+          } finally { page.cleanup(); }
+        }
+      } finally {
+        canvas.width = canvas.height = 0;
+        await pdf.destroy();
       }
       setP(96, "Packaging…");
       const { default: JSZip } = await loadJSZip();
       const zip = new JSZip();
       out.forEach((p) => zip.file(p.name, p.blob));
       const zipBlob = await zip.generateAsync({ type: "blob" });
-      setPages(out);
-      setResult({ blob: zipBlob, name: `${base}_jpg.zip`, meta: `${out.length} JPG images` });
-      } finally { await pdf.destroy(); }
+      setGallery({
+        pages: out.map(({ name, blob }) => ({ name, url: URL.createObjectURL(blob) })),
+        zip: zipBlob,
+        name: `${base}_jpg.zip`,
+      });
     } finally { setRendering(false); }
   });
-
-  const downloadAll = async () => {
-    if (!pages?.length) return;
-    const { default: JSZip } = await loadJSZip();
-    const zip = new JSZip();
-    pages.forEach((p) => zip.file(p.name, p.blob));
-    const blob = await zip.generateAsync({ type: "blob" });
-    downloadBlob(blob, `${baseName(file!.name)}_jpg.zip`);
-  };
 
   return (
     <Shell
@@ -133,11 +134,11 @@ export function PdfToJpgTool() {
           </div>
         </div>
       )}
-      preview={pages && pages.length > 0 && (
+      preview={gallery && pages && pages.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <SectionLabel>{pages.length} images rendered</SectionLabel>
-            <button className="btn btn-soft px-4 py-2 text-xs" onClick={downloadAll}>Download all as ZIP</button>
+            <button data-testid="result-download" className="btn btn-soft px-4 py-2 text-xs" onClick={() => downloadBlob(gallery.zip, gallery.name)}>Download all as ZIP</button>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {pages.map((p, i) => (
@@ -151,8 +152,8 @@ export function PdfToJpgTool() {
       )}
       action={{ label: rendering ? "Rendering…" : "Convert to JPG", disabled: !file || rendering, busy, onClick: process }}
       progress={progress}
-      result={result && !pages ? result : null}
-      onReset={() => { setResult(null); setPages(null); }}
+      result={null}
+      onReset={() => setGallery(null)}
     />
   );
 }

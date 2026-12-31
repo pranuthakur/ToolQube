@@ -14,7 +14,7 @@ export const ToolCard = memo(function ToolCard({ tool, iconMask, linkProps }: {
 }) {
   const accent = `cat-${SECTION_ACCENT[tool.section]}`;
   const className = "card tool-card";
-  const title = <h3>{tool.title}</h3>;
+  const title = <h2>{tool.title}</h2>;
   const inner = (
     <>
       <span className={accent} style={iconMask ? { "--tool-icon": iconMask } as React.CSSProperties : undefined}>

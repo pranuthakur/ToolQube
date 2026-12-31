@@ -6,6 +6,7 @@ import { UploadCloud } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { clsx } from "clsx";
 import { autoSaveUpload, peekPendingFile, clearPendingFile, storedFileToFile } from "@/lib/local-files";
+import { drainPreReadyDrops } from "@/lib/pre-ready-drops";
 
 interface Props {
   accept: Accept;
@@ -54,6 +55,21 @@ export function UploadZone({ accept, multiple = true, onFiles, inputLabel, title
       const exts = mimes.flatMap((m) => acc[m] ?? []);
       return mimes.includes(type) || exts.some((e) => name.toLowerCase().endsWith(e.toLowerCase()));
     };
+    // Files dropped before this zone's handlers existed were stashed by the
+    // pre-hydration guard script; claim the ones this zone accepts. Single-file
+    // zones claim at most one file so sibling zones can take the rest.
+    const early = drainPreReadyDrops(matchesAccept, multiple ? Number.POSITIVE_INFINITY : 1);
+    if (early.length) {
+      onFilesRef.current(early);
+      if (autoSavePdf) {
+        early.forEach((f) => {
+          autoSaveUpload(f).catch((e) =>
+            toast("⚠ " + (e instanceof Error ? e.message : "Could not save file locally"))
+          );
+        });
+      }
+      toast(`📂 Recovered ${early.length} dropped file${early.length > 1 ? "s" : ""} from before the tool finished loading.`);
+    }
     peekPendingFile()
       .then((rec) => {
         if (!live || !rec) return;
@@ -102,11 +118,17 @@ export function UploadZone({ accept, multiple = true, onFiles, inputLabel, title
       role="button"
       aria-label="Upload files"
       tabIndex={0}
+      data-upload-ready={handlersReady ? "true" : "false"}
     >
       <input {...getInputProps()} aria-label={inputLabel} data-upload-ready={handlersReady ? "true" : "false"} />
       <div className={clsx("mx-auto mb-4 grid place-items-center rounded-2xl bg-[var(--elevated)] text-[var(--primary)] ring-1 ring-[var(--line)]", compact ? "h-12 w-12" : "h-14 w-14")}>
         <UploadCloud size={compact ? 22 : 26} />
-      </div>
+      {autoSavePdf && (
+        <p className={clsx("mt-2 text-[var(--muted)]", compact ? "text-[11px]" : "text-[13px]")}>
+          Eligible PDFs are automatically saved to your browser's local storage. Manage or delete them in Saved Files.
+        </p>
+      )}
+    </div>
       <p className={clsx("font-semibold", compact ? "text-base" : "text-xl")}>
         {isDragActive ? "Drop it right here" : title ?? "Drag & drop your files here"}
       </p>

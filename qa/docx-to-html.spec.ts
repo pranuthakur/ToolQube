@@ -82,6 +82,51 @@ test.describe("DOCX to HTML", () => {
     expect(html).toContain("&lt;script&gt;");
   });
 
+  // Delays the lazy jszip chunk fetches so parseDocx stays inside its await
+  // phase while the file is swapped — a deterministic stale-async window.
+  async function slowFirstParse(page: Page) {
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      await new Promise((r) => setTimeout(r, 2000));
+      await route.continue();
+    });
+  }
+
+  test("file replaced mid-conversion does not show the old document's HTML or result", async ({ page }) => {
+    await gotoTool(page, "docx-to-html");
+    await page.locator('input[type="file"]').setInputFiles(F("sample.docx"));
+    await expect(page.getByText("sample.docx")).toBeVisible({ timeout: 10000 });
+    await slowFirstParse(page);
+    await page.getByRole("button", { name: "Convert to HTML" }).click();
+    // Replace the file while parseDocx is still awaiting the engine chunk.
+    await page.getByRole("button", { name: "Choose different" }).click();
+    await page.locator('input[type="file"]').setInputFiles(F("empty.docx"));
+    await expect(page.getByText("empty.docx")).toBeVisible({ timeout: 10000 });
+    // Let the in-flight conversion settle, then verify nothing stale appeared.
+    await expect(page.getByRole("button", { name: "Convert to HTML" })).toBeVisible({ timeout: 60000 });
+    await page.waitForTimeout(500);
+    await expect(page.locator(".md-body")).toHaveCount(0);
+    await expect(page.getByText("Quarterly Report")).toHaveCount(0);
+    // The newly selected file still converts normally afterwards.
+    await page.getByRole("button", { name: "Convert to HTML" }).click();
+    await page.waitForTimeout(500);
+    await expect(page.locator(".md-body")).toHaveCount(0);
+  });
+
+  test("file removed mid-conversion does not restore output", async ({ page }) => {
+    await gotoTool(page, "docx-to-html");
+    await page.locator('input[type="file"]').setInputFiles(F("sample.docx"));
+    await expect(page.getByText("sample.docx")).toBeVisible({ timeout: 10000 });
+    await slowFirstParse(page);
+    await page.getByRole("button", { name: "Convert to HTML" }).click();
+    await page.getByRole("button", { name: "Remove sample.docx" }).click();
+    await expect(page.locator('input[type="file"]')).toBeVisible({ timeout: 10000 });
+    // Wait until the in-flight conversion finishes (button leaves "Converting…").
+    await expect(page.getByRole("button", { name: "Convert to HTML" })).toBeVisible({ timeout: 60000 });
+    await page.waitForTimeout(500);
+    await expect(page.locator(".md-body")).toHaveCount(0);
+    await expect(page.getByText("Quarterly Report")).toHaveCount(0);
+  });
+
   test("corrupt docx shows error toast", async ({ page }) => {
     await gotoTool(page, "docx-to-html");
     await page.locator('input[type="file"]').setInputFiles(F("corrupt.docx"));

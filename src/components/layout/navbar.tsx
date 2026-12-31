@@ -42,20 +42,21 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center gap-5 px-5 py-3">
+      <div className="mx-auto flex max-w-6xl flex-wrap justify-between items-center gap-5 px-5 py-3">
         <Link prefetch={false} href="/" className="flex items-center gap-2.5">
           <Logo />
         </Link>
 
-        <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
           {LINKS.map((l) => (
             <Link prefetch={false}
               key={l.href}
               href={l.href}
+              aria-current={pathname === l.href ? "page" : undefined}
               className={clsx(
                 "rounded-full px-4 py-2 text-[15px] font-medium transition-colors",
                 pathname === l.href
-                  ? "bg-[rgba(var(--primary-rgb),0.12)] text-[var(--primary)]"
+                  ? "bg-[rgba(var(--primary-rgb),0.12)] text-[var(--primary-strong)]"
                   : "text-[var(--muted)] hover:bg-[rgba(var(--ink-rgb),0.06)] hover:text-[var(--ink)]"
               )}
             >
@@ -64,7 +65,7 @@ export function Navbar() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-3 md:ml-0">
+        <div className="flex items-center gap-3 md:ml-0">
           <Link prefetch={false}
             href="/tools"
             aria-label="Search tools"
@@ -99,7 +100,7 @@ export function Navbar() {
               onClick={() => closeMenu(true)}
               className={clsx(
                 "block rounded-lg px-3 py-3 text-sm font-medium",
-                pathname === l.href ? "text-[var(--primary)]" : "text-[var(--ink)]"
+                pathname === l.href ? "text-[var(--primary-strong)]" : "text-[var(--ink)]"
               )}
             >
               {l.label}

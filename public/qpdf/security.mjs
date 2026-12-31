@@ -21,6 +21,8 @@ async function processPdf({file, password, protect}) {
         damaged ||= !!line.trim();
       }
     });
+    // Report engine readiness so first-run WASM fetch/instantiate shows progress.
+    self.postMessage({ progress: job ? 70 : 35 });
     mod.FS.writeFile("input.pdf", bytes);
     if (job) mod.FS.writeFile("options.json", JSON.stringify(job));
     let code;

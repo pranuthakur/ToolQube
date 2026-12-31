@@ -78,7 +78,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   pdf: {
     seoTitle: "Free Online PDF Tools",
     description: "98 free online PDF tools: merge, split, compress, convert, sign, redact, OCR and inspect PDFs — private, in-browser processing, no uploads.",
-    intro: `${PRIVACY} From everyday organization to deep document inspection, the PDF toolkit covers the full workflow.`,
+    intro: `From everyday organization to deep document inspection, the PDF toolkit covers the full workflow — merge, split, compress, convert, secure and audit PDFs, all processed locally in your browser.`,
     overview: [
       "The PDF category is the largest part of ToolQube, covering the complete PDF lifecycle: combining and splitting files, reordering and rotating pages, compressing and optimizing for size, converting to and from other formats, adding security like passwords and redaction, and signing documents.",
       "Beyond everyday tasks, a large set of inspector and analyzer tools expose what is inside a PDF — fonts, images, links, annotations, form fields, metadata and page structure — without changing the file. This makes the category useful both for quick fixes and for auditing documents before sharing them.",
@@ -103,7 +103,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   image: {
     seoTitle: "Free Online Image Tools",
     description: "119 free online image tools: resize, compress, convert, crop, filter, remove backgrounds and inspect images — private, in-browser processing.",
-    intro: `${PRIVACY} Resize, convert, retouch and analyze images with a toolkit that covers everyday edits and deep pixel-level work.`,
+    intro: `Resize, convert, retouch and analyze images with a toolkit that covers everyday edits and deep pixel-level work — all processed locally in your browser.`,
     overview: [
       "The image category spans the full range of photo and graphic work: resizing, cropping, rotating and flipping; compressing and converting between JPG, PNG, WebP and more; applying filters, effects and color adjustments; and generating assets like favicons, sprites and collages.",
       "A large inspection and analysis layer — histograms, channel splitters, EXIF viewers, color-space and noise analyzers — lets you understand an image before or after editing it. Background removal, watermarking, redaction and batch conversion round out the production workflow.",
@@ -128,7 +128,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   text: {
     seoTitle: "Free Online Text Tools",
     description: "49 free online text tools: word and character counters, case conversion, diff checking, regex testing, extraction and readability analysis.",
-    intro: `${PRIVACY} Count, clean, compare and analyze text with utilities built for writers, developers and researchers.`,
+    intro: `Count, clean, compare and analyze text with utilities built for writers, developers and researchers — processing happens entirely in your browser.`,
     overview: [
       "The text category covers the everyday utilities — word and character counting, case conversion, find and replace, sorting and deduplication — plus deeper analysis tools like readability scoring, keyword density, n-gram analysis and readability metrics.",
       "Extraction tools pull structured data out of plain text: emails, URLs, numbers, Markdown links and placeholders, while comparison tools like diff checkers, Levenshtein distance and longest-common-subsequence find exactly what changed between two texts.",
@@ -152,7 +152,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   converter: {
     seoTitle: "Free Online File & Data Converters",
     description: "44 free online converters: PDF to images/Excel, CSV/JSON/XML/YAML/TOML conversion, unit conversion, timestamps, subtitles and color spaces.",
-    intro: `${PRIVACY} Convert files and data between formats — documents, structured data, units, subtitles and color models — entirely in your browser.`,
+    intro: `Convert files and data between formats — documents, structured data, units, subtitles and color models — entirely in your browser, no uploads required.`,
     overview: [
       "The converter category handles format translation in both directions: PDFs to JPG, Excel and back; images to PDF; and structured data formats like CSV, JSON, XML, YAML, TOML, INI and JSON Lines converted between each other.",
       "It also covers everyday conversions developers and creators need: Unix timestamps, number bases, fractions and decimals, Roman numerals, RGB/CMYK color values, HTML entities, URL query strings, SRT/WebVTT subtitles, Markdown tables and SQL INSERT statements — plus unit converters for length, weight, temperature, digital storage and speed.",
@@ -176,7 +176,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   document: {
     seoTitle: "Free Online Document Tools",
     description: "69 free online document tools for DOCX, XLSX and PPTX: convert, extract, inspect, clean and edit Word, Excel and PowerPoint files locally.",
-    intro: `${PRIVACY} Deep toolkit for Word, Excel and PowerPoint files — conversion, extraction, inspection and cleanup without uploading a single document.`,
+    intro: `Deep toolkit for Word, Excel and PowerPoint files — conversion, extraction, inspection and cleanup, all processed locally without uploading a single document.`,
     overview: [
       "The document category focuses on the Microsoft Office formats: DOCX, XLSX and PPTX. Tools convert between formats (DOCX to PDF, HTML, Text, Markdown and back), extract content like images, tables, comments, footnotes and headers, and inspect document internals such as styles, fonts, tracked changes and metadata.",
       "A large set of cleanup tools removes or fixes common problems — empty paragraphs, duplicate rows, hidden sheets, broken links and leftover metadata — which makes the category useful before sharing or archiving documents.",
@@ -201,7 +201,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   developer: {
     seoTitle: "Free Online Developer Tools",
     description: "48 free online developer tools: JSON formatter/validator, code beautifiers & minifiers, Base64, JWT, hashes, cron, HTTP and SQL utilities.",
-    intro: `${PRIVACY} Format, validate, encode and inspect the data and protocols you work with — JSON, code, tokens, hashes and HTTP.`,
+    intro: `Format, validate, encode and inspect the data and protocols you work with — JSON, code, tokens, hashes and HTTP — all running locally in your browser.`,
     overview: [
       "The developer category is a workbench for everyday engineering tasks: JSON formatting and validation, code beautifiers and minifiers for JavaScript, CSS, HTML, XML, YAML and SQL, plus encoders and decoders for Base64, URL, HTML entities and Unix timestamps.",
       "Inspection and generation tools cover JWT decode/verify/generate, hash and HMAC generation, UUIDs, cron expressions, HTTP headers and status codes, subnet and permission calculators, CSS specificity, robots.txt and CSP builders, .env validation and SQL helpers — all running locally.",
@@ -225,7 +225,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   audio: {
     seoTitle: "Free Online Audio Tools",
     description: "29 free online audio tools: trim, merge, fade, normalize, adjust volume and EQ, convert formats, remove silence and analyze audio locally.",
-    intro: `${PRIVACY} Edit and analyze audio files in your browser — trim, merge, fade, normalize and inspect without uploading a thing.`,
+    intro: `Edit and analyze audio files in your browser — trim, merge, fade, normalize and inspect, all processed locally without uploading a thing.`,
     overview: [
       "The audio category covers the core editing workflow: trimming, splitting, merging, looping and reversing tracks; adjusting volume, speed, pitch-related properties, fades and channel layout (stereo to mono and back); and applying EQ, compression and normalization.",
       "Analysis tools visualize waveforms and frequency spectra, estimate BPM, detect silence and noise, and measure properties like DC offset — useful for cleaning up recordings before publishing or further editing.",
@@ -249,7 +249,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   video: {
     seoTitle: "Free Online Video Tools",
     description: "32 free online video tools: trim, crop, resize, convert to GIF, extract frames and audio, merge, split and inspect videos locally.",
-    intro: `${PRIVACY} Trim, convert, inspect and extract from video files — processing happens on your device, never on a server.`,
+    intro: `Trim, convert, inspect and extract from video files — processing happens on your device, never on a server.`,
     overview: [
       "The video category covers practical editing tasks: trimming, cropping, resizing, rotating and flipping; changing speed; converting to GIF or extracting audio; merging and splitting clips; and applying adjustments like brightness, saturation, blur and color temperature.",
       "Analysis tools inspect video without modifying it — metadata, black-frame and scene-change detection, luminance and safe-area overlays, thumbnails and contact sheets — so you can evaluate footage before editing or publishing.",
@@ -274,7 +274,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   calculator: {
     seoTitle: "Free Online Calculators",
     description: "28 free online calculators: EMI, mortgage, SIP, GST, percentage, scientific, BMI, salary, loan and everyday math — instant results.",
-    intro: `${PRIVACY} Instant calculations for finance, health, dates and everyday math — no sign-up, no uploads, results on the spot.`,
+    intro: `Instant calculations for finance, health, dates and everyday math — press Calculate for each result, no sign-up, all computed in your browser.`,
     overview: [
       "The calculator category covers personal finance — EMI, home loan, mortgage, SIP, compound and simple interest, inflation, salary, GST, discount and loan affordability — alongside everyday tools like percentage, scientific, average and ratio calculators.",
       "Health and planning calculators include BMI, body fat, calorie and pace calculators, while date and time tools handle age, date differences, time duration and business days. All results are computed instantly in your browser.",
@@ -298,7 +298,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   utility: {
     seoTitle: "Free Online Utility Tools",
     description: "20 free online utilities: password and QR generators, timers, checksums, random pickers, file renaming and signature inspection — all local.",
-    intro: `${PRIVACY} Everyday helpers that generate, measure and inspect — passwords, QR codes, timers, checksums and file utilities.`,
+    intro: `Everyday helpers that generate, measure and inspect — passwords, QR codes, timers, checksums and file utilities — all processed locally.`,
     overview: [
       "The utility category gathers small but essential tools: password and passphrase generators with strength checking, QR code generation and reading (including Wi-Fi and vCard codes), timers and stopwatches, random number and name pickers, and a decision wheel.",
       "File utilities include checksum verification, file signature inspection, bulk file renaming and calendar event file generation — practical helpers for security, organization and scheduling.",
@@ -322,7 +322,7 @@ export const CATEGORY_CONTENT: Partial<Record<ToolSection, CategoryContent>> = {
   color: {
     seoTitle: "Free Online Color & Design Tools",
     description: "14 free online color and design tools: palette generation, contrast checking, color conversion and CSS generators for gradients, shadows and layouts.",
-    intro: `${PRIVACY} Build palettes, check contrast and generate production-ready CSS — color tools and design utilities in one place.`,
+    intro: `Build palettes, check contrast and generate production-ready CSS — color tools and design utilities in one place, all processed locally.`,
     overview: [
       "The color & design category starts with color fundamentals: palette generation, color code conversion between hex, RGB, HSL and other models, and contrast checking including accessible color pairs for WCAG-conscious design.",
       "The CSS generator suite produces copy-paste-ready styles: gradients, box shadows, border radius, glassmorphism, text shadows, transforms, animations, filters, flexbox and grid layouts — bridging color choices to working CSS.",

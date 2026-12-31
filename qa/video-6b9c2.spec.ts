@@ -27,6 +27,11 @@ test.afterEach(async ({ page }, info) => {
 async function output(page: Page, action: string) {
   await expect(result(page)).toHaveCount(0);
   await click(page, action);
+  // Failed visibility assertions take full-page accessibility snapshots.
+  // Wait through real-time recording before downloadBytes asserts visibility.
+  if (action === "Merge clips" && page.context().browser()?.browserType().name() === "firefox") {
+    await result(page).waitFor({ state: "visible", timeout: 30000 });
+  }
   const file = await downloadBytes(page);
   await test.info().attach(file.name, { body: file.bytes, contentType: file.name.endsWith(".wav") ? "audio/wav" : file.name.endsWith(".csv") ? "text/csv" : typeOf(file.name) });
   log({ download: file.name, bytes: file.bytes.length });
@@ -323,7 +328,14 @@ test("video-merger reverses distinct clips and the corresponding audio at the sp
   for (const reverse of [false,true]) {
     if (reverse) await click(page,"Move blackmix-corrected.webm up");
     await expect(page.locator("form ol li").first()).toContainText(reverse?"blackmix-corrected.webm":"marker-audio-6b9c2.webm");
-    const data = await timeline(page,await output(page,"Merge clips"),true);
+    const merged = await output(page,"Merge clips");
+    const data = await timeline(page, merged, true, true);
+    // A held opening frame can pass all the point samples, especially on black.
+    // Check the actual WebM packet spacing, independent of playback callbacks.
+    if (merged.name.endsWith(".webm")) {
+      const gaps = data.frames.slice(1).map((frame, i) => Math.round((frame.t - data.frames[i].t) * 1000));
+      expect(Math.max(...gaps)).toBeLessThan(200);
+    }
     expect(Math.abs(data.duration-8)).toBeLessThan(.45);
     for (const [i,marker] of [!reverse,reverse].entries()) {
       const start = i*4;

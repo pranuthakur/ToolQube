@@ -32,8 +32,10 @@ test.describe("Step1 — PDF to JPG buffer safety", () => {
     await page.locator(".dropzone input[type=file]").first().setInputFiles(PDF6);
     await page.waitForTimeout(500);
 
-    const presets: [string, number][] = [["Standard", 612], ["High", 918], ["Ultra", 1224]];
-    for (const [label] of presets) {
+    // The first page of split6.pdf is 200 pt square. Page count alone
+    // cannot distinguish a fresh conversion from the previous gallery.
+    const presets: [string, number][] = [["Standard", 200], ["High", 300], ["Ultra", 400]];
+    for (const [label, size] of presets) {
       await page.getByRole("button", { name: label, exact: true }).click();
       await page.getByRole("button", { name: "Convert to JPG" }).click();
       await expect(page.getByText("6 images rendered")).toBeVisible({ timeout: 60000 });
@@ -50,15 +52,14 @@ test.describe("Step1 — PDF to JPG buffer safety", () => {
       expect(buf[2]).toBe(0xff);
       const info = jpegInfo(buf);
       expect(info).not.toBeNull();
-      expect(info!.width).toBeGreaterThan(100);
-      expect(info!.height).toBeGreaterThan(100);
+      expect(info).toEqual({ width: size, height: size });
       console.log(`${label}: ${dl.suggestedFilename()} ${buf.length}B ${info!.width}x${info!.height}`);
     }
 
     // ZIP download
     const [zipDl] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Download all as ZIP" }).click(),
+      page.getByTestId("result-download").click(),
     ]);
     const zp = path.join(OUT, zipDl.suggestedFilename());
     await zipDl.saveAs(zp);

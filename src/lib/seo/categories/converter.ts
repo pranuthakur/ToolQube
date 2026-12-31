@@ -3,11 +3,10 @@ import type { ToolSeoContent } from "../tool-seo-types";
 export const CONVERTER_SEO: Record<string, ToolSeoContent> = {
   "pdf-to-jpg": {
     seoTitle: "PDF to JPG — Convert Pages to Images",
-    metaDescription: "Render PDF pages as high-quality JPG images — pick pages, choose resolution, download individually or as a ZIP. Fully local.",
-    introduction: "PDF to JPG renders your PDF pages as JPG images — select pages and resolution, then download images individually or bundled in a ZIP.",
+    metaDescription: "Render every PDF page as a high-quality JPG image — choose resolution, download individually or as a ZIP. Fully local.",
+    introduction: "PDF to JPG renders every page of your PDF as JPG images — choose the output resolution, then download images individually or bundled in a ZIP.",
     howToUse: [
       "Add the PDF you want to convert.",
-      "Select the pages to render.",
       "Choose the output resolution.",
       "Download JPGs individually or as a ZIP.",
     ],
@@ -18,7 +17,7 @@ export const CONVERTER_SEO: Record<string, ToolSeoContent> = {
     ],
     supportedFormats: "PDF input; JPG output at configurable resolution.",
     faqs: [
-      { q: "Can I convert only some pages?", a: "Yes — select specific pages rather than the whole document." },
+      { q: "How many pages does it convert?", a: "Every page in the PDF is rendered — all pages become JPG images." },
       { q: "Can I choose image quality?", a: "Yes — output resolution is configurable." },
       { q: "Is my file uploaded?", a: "No — rendering is local." },
     ],

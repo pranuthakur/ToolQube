@@ -148,7 +148,6 @@ export const REL_PAIRS: [string, string][] = [
   ["txt-to-docx", "docx-to-pdf"], ["html-to-docx", "docx-to-pdf"],
   ["xlsx-column-extractor", "csv-to-json"],
   ["docx-table-extractor", "csv-to-json"],
-  ["pptx-media-extractor", "video-trimmer"],
   ["url-encoder-decoder", "url-parser-builder"],
   ["markdown-table-to-csv", "text-markdown-table-formatter"],
   ["csv-to-markdown-table", "text-markdown-table-formatter"],

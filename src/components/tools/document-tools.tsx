@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Copy, Check, Eraser, Download, FileText, FileCode, FileType,
   FileInput, FileOutput, Replace, Braces, AlertTriangle,
@@ -139,17 +139,31 @@ function TextStats({ text }: { text: string }) {
 export function DocxToPdfTool() {
   const { file, setFile, onFiles } = useDocFile();
   const { progress, result, setResult, busy, run, reset } = useProcessor();
+  // Conversion is async; if the file is replaced or removed while it runs, the
+  // result must not be shown for the new selection.
+  const fileRef = useRef(file);
+  useEffect(() => { fileRef.current = file; }, [file]);
 
   const process = () => {
     if (!file) return;
+    const buf = file.buf;
+    const name = file.name;
+    const size = file.size;
     void run(async (setP) => {
-      setP(5, "Reading DOCX…");
-      const pdf = await docxToPdf(file.buf, (pct) => setP(pct, "Converting to PDF…"));
-      setResult({
-        blob: new Blob([pdf as BlobPart], { type: "application/pdf" }),
-        name: `${baseName(file.name)}.pdf`,
-        meta: `${fmtSize(file.size)} DOCX → PDF · text-based conversion`,
-      });
+      const stale = () => fileRef.current?.buf !== buf;
+      try {
+        setP(5, "Reading DOCX…");
+        const pdf = await docxToPdf(buf, (pct) => { if (!stale()) setP(pct, "Converting to PDF…"); });
+        if (stale()) return;
+        setResult({
+          blob: new Blob([pdf as BlobPart], { type: "application/pdf" }),
+          name: `${baseName(name)}.pdf`,
+          meta: `${fmtSize(size)} DOCX → PDF · text-based conversion`,
+        });
+      } catch (e) {
+        if (stale()) return;
+        throw e;
+      }
     });
   };
 
@@ -190,25 +204,39 @@ export function DocxToHtmlTool() {
   const { file, setFile, onFiles } = useDocFile();
   const { progress, result, setResult, busy, run, reset } = useProcessor();
   const [html, setHtml] = useState("");
+  // Conversion is async; if the file is replaced or removed while it runs, the
+  // result must not be shown for the new selection.
+  const fileRef = useRef(file);
+  useEffect(() => { fileRef.current = file; }, [file]);
 
   const pick = async (fs: File[]) => { await onFiles(fs); setHtml(""); };
   const clearAll = () => { setFile(null); setHtml(""); reset(); };
 
   const process = () => {
     if (!file) return;
+    const buf = file.buf;
+    const name = file.name;
+    const size = file.size;
     void run(async (setP) => {
-      setP(30, "Parsing document…");
-      const blocks = await parseDocx(file.buf);
-      setP(80, "Building HTML…");
-      const frag = docxToHtml(blocks);
-      setHtml(frag);
-      const full = htmlDocument(baseName(file.name), frag);
-      setResult({
-        blob: new Blob([full], { type: "text/html" }),
-        name: `${baseName(file.name)}.html`,
-        meta: `${fmtSize(file.size)} DOCX → sanitized HTML`,
-      });
-      setP(100);
+      const stale = () => fileRef.current?.buf !== buf;
+      try {
+        setP(30, "Parsing document…");
+        const blocks = await parseDocx(buf);
+        if (stale()) return;
+        setP(80, "Building HTML…");
+        const frag = docxToHtml(blocks);
+        setHtml(frag);
+        const full = htmlDocument(baseName(name), frag);
+        setResult({
+          blob: new Blob([full], { type: "text/html" }),
+          name: `${baseName(name)}.html`,
+          meta: `${fmtSize(size)} DOCX → sanitized HTML`,
+        });
+        setP(100);
+      } catch (e) {
+        if (stale()) return;
+        throw e;
+      }
     });
   };
 
@@ -257,15 +285,21 @@ export function DocxToTextTool() {
   const { file, setFile, onFiles } = useDocFile();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  // Conversion is async; if the file is replaced or removed while it runs, the
+  // result must not be shown for the new selection.
+  const fileRef = useRef(file);
+  useEffect(() => { fileRef.current = file; }, [file]);
 
   const pick = async (fs: File[]) => { await onFiles(fs); setText(""); };
   const clearAll = () => { setFile(null); setText(""); };
 
   const convert = async () => {
     if (!file) return;
+    const buf = file.buf;
     setBusy(true);
     try {
-      const blocks = await parseDocx(file.buf);
+      const blocks = await parseDocx(buf);
+      if (fileRef.current?.buf !== buf) return;
       setText(docxToText(blocks));
       toast("✅ Text extracted — edit it below before copying or downloading.");
     } catch (e) {

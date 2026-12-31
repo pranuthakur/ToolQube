@@ -164,7 +164,7 @@ export function SplitTool() {
           {count > 0 && (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
               {Array.from({ length: count }, (_, i) => (
-                <button key={i} onClick={() => toggle(i)} className={`page-thumb ${selected.has(i) ? "selected" : ""}`}>
+                <button key={i} ref={(el) => thumbs.observe(i, el)} onClick={() => toggle(i)} className={`page-thumb ${selected.has(i) ? "selected" : ""}`}>
                   {thumbs.thumbs[i] && <img src={thumbs.thumbs[i]} alt={`Page ${i + 1}`} className="w-full" />}
                   <span className="absolute left-1.5 top-1.5 rounded-full bg-[rgba(var(--ink-rgb),0.8)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--bg)]">{i + 1}</span>
                 </button>
@@ -251,7 +251,7 @@ export function RotateTool() {
           {mode === "pick" && count > 0 && (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
               {Array.from({ length: count }, (_, i) => (
-                <button key={i} onClick={() => setPicked((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} className={`page-thumb ${picked.has(i) ? "selected" : ""}`}>
+                <button key={i} ref={(el) => thumbs.observe(i, el)} onClick={() => setPicked((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} className={`page-thumb ${picked.has(i) ? "selected" : ""}`}>
                   {thumbs.thumbs[i] && <img src={thumbs.thumbs[i]} alt={`Page ${i + 1}`} className="w-full" />}
                   <span className="absolute left-1.5 top-1.5 rounded-full bg-[rgba(var(--ink-rgb),0.8)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--bg)]">{i + 1}</span>
                 </button>
@@ -338,7 +338,7 @@ export function ExtractTool() {
           {count > 0 && (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
               {Array.from({ length: count }, (_, i) => (
-                <button key={i} onClick={() => setSelected((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} className={`page-thumb ${selected.has(i) ? "selected" : ""}`}>
+                <button key={i} ref={(el) => thumbs.observe(i, el)} onClick={() => setSelected((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} className={`page-thumb ${selected.has(i) ? "selected" : ""}`}>
                   {thumbs.thumbs[i] && <img src={thumbs.thumbs[i]} alt={`Page ${i + 1}`} className="w-full" />}
                   <span className="absolute left-1.5 top-1.5 rounded-full bg-[rgba(var(--ink-rgb),0.8)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--bg)]">{i + 1}</span>
                 </button>
@@ -427,6 +427,7 @@ export function OrganizeTool() {
               return (
                 <div
                   key={pageIdx}
+                  ref={(el) => thumbs.observe(pageIdx, el)}
                   draggable
                   onDragStart={() => setDragIdx(pos)}
                   onDragOver={(e) => e.preventDefault()}

@@ -20,7 +20,7 @@ export function SeoInline({ text }: { text: string }): ReactNode {
       <Link
         key={key++}
         href={`/tools/${m[2]}`}
-        className="seo-link font-medium text-[var(--primary)] underline decoration-[var(--primary)]/40 underline-offset-2 transition-colors hover:decoration-[var(--primary)]"
+        className="seo-link font-medium text-[var(--primary-strong)] underline decoration-[var(--primary-strong)]/40 underline-offset-2 transition-colors hover:decoration-[var(--primary-strong)]"
       >
         {m[1]}
       </Link>,

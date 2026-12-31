@@ -81,7 +81,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <div className="card p-5">
-            <h3 className="text-[15px] font-semibold">Common uses</h3>
+            <h2 className="text-[15px] font-semibold">Common uses</h2>
             <ul className="mt-3 space-y-2 text-[15px] leading-relaxed text-[var(--desc)]">
               {content.useCases.map((u) => (
                 <li key={u} className="flex gap-2.5">
@@ -92,7 +92,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             </ul>
           </div>
           <div className="card p-5">
-            <h3 className="text-[15px] font-semibold">Formats &amp; limits</h3>
+            <h2 className="text-[15px] font-semibold">Formats &amp; limits</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-[var(--desc)]">{content.formats}</p>
             <p className="mt-3 text-[15px] leading-relaxed text-[var(--muted)]">{content.limitations}</p>
           </div>

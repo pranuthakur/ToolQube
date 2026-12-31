@@ -3,12 +3,12 @@ import type { ToolSeoContent } from "../tool-seo-types";
 export const CALCULATOR_SEO: Record<string, ToolSeoContent> = {
   "percentage-calculator": {
     seoTitle: "Percentage Calculator — Percent of, Change & Reverse",
-    metaDescription: "Calculate percentages, percentage change, difference and reverse percentages — quick percent math online.",
-    introduction: "Percentage Calculator handles the common percent calculations — percent of a number, percentage increase or decrease, percentage difference and reverse percentages — all instantly in your browser.",
+    metaDescription: "Calculate percentages, percentage change, difference and reverse percentages — press Calculate to get results.",
+    introduction: "Percentage Calculator handles the common percent calculations — percent of a number, percentage increase or decrease, percentage difference and reverse percentages — press Calculate to compute each result.",
     howToUse: [
       "Choose the calculation type you need.",
       "Enter the required values.",
-      "Read the result instantly.",
+      "Press Calculate to compute the result.",
     ],
     useCases: [
       "Find what percent one number is of another",
@@ -17,7 +17,7 @@ export const CALCULATOR_SEO: Record<string, ToolSeoContent> = {
     ],
     faqs: [
       { q: "What calculations are supported?", a: "Percent of a number, percentage change, percentage difference and reverse percentages." },
-      { q: "Is it instant?", a: "Yes — results update as you type." },
+      { q: "How do I get a result?", a: "Enter both values and press Calculate — results are computed on demand, not updated as you type." },
     ],
   },
   "scientific-calculator": {

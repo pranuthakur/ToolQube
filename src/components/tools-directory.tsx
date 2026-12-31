@@ -206,6 +206,7 @@ export default function ToolsPage() {
       >
         <button
           onClick={() => selectSection("all")}
+          aria-pressed={filter.section === "all"}
           className={clsx(
             "btn shrink-0 px-4 py-2 text-sm",
             filter.section === "all" ? "btn-primary" : "btn-soft"
@@ -242,9 +243,9 @@ export default function ToolsPage() {
 
       {subcats.length > 1 && (
         <div className="-mx-5 mb-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-          <button onClick={() => selectCategory("all")} className={clsx("btn shrink-0 px-3.5 py-1.5 text-xs", filter.category === "all" ? "btn-primary" : "btn-soft")}>All</button>
+          <button onClick={() => selectCategory("all")} aria-pressed={filter.category === "all"} className={clsx("btn shrink-0 px-3.5 py-1.5 text-xs", filter.category === "all" ? "btn-primary" : "btn-soft")}>All</button>
           {subcats.map((c) => (
-            <button key={c} onClick={() => selectCategory(c)} className={clsx("btn shrink-0 px-3.5 py-1.5 text-xs", filter.category === c ? "btn-primary" : "btn-soft")}>
+            <button key={c} onClick={() => selectCategory(c)} aria-pressed={filter.category === c} className={clsx("btn shrink-0 px-3.5 py-1.5 text-xs", filter.category === c ? "btn-primary" : "btn-soft")}>
               {SUBCATEGORY_LABELS[c]}
             </button>
           ))}
