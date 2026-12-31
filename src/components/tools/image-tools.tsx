@@ -193,7 +193,7 @@ export function JpgToPdfTool() {
       options={
         <div className="space-y-2">
           <SectionLabel>Page margin</SectionLabel>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {([["0", "None"], ["18", "Small"], ["36", "Medium"], ["72", "Large"]] as const).map(([v, l]) => (
               <button key={v} onClick={() => setMargin(v)} className={`btn px-4 py-2 text-sm ${margin === v ? "btn-primary" : "btn-soft"}`}>{l}</button>
             ))}

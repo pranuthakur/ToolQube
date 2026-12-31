@@ -123,12 +123,7 @@ export function UploadZone({ accept, multiple = true, onFiles, inputLabel, title
       <input {...getInputProps()} aria-label={inputLabel} data-upload-ready={handlersReady ? "true" : "false"} />
       <div className={clsx("mx-auto mb-4 grid place-items-center rounded-2xl bg-[var(--elevated)] text-[var(--primary)] ring-1 ring-[var(--line)]", compact ? "h-12 w-12" : "h-14 w-14")}>
         <UploadCloud size={compact ? 22 : 26} />
-      {autoSavePdf && (
-        <p className={clsx("mt-2 text-[var(--muted)]", compact ? "text-[11px]" : "text-[13px]")}>
-          Eligible PDFs are automatically saved to your browser's local storage. Manage or delete them in Saved Files.
-        </p>
-      )}
-    </div>
+      </div>
       <p className={clsx("font-semibold", compact ? "text-base" : "text-xl")}>
         {isDragActive ? "Drop it right here" : title ?? "Drag & drop your files here"}
       </p>
@@ -141,6 +136,11 @@ export function UploadZone({ accept, multiple = true, onFiles, inputLabel, title
       {formats && (
         <p className={clsx("mt-3 text-[var(--muted)]", compact ? "text-[11px]" : "text-[13px]")}>
           Supported: {formats} · Files stay on your device
+        </p>
+      )}
+      {autoSavePdf && (
+        <p className="mt-4 w-full text-[13px] leading-5 text-[var(--muted)]">
+          Eligible PDFs are automatically saved to your browser's local storage. Manage or delete them in Saved Files.
         </p>
       )}
     </div>
