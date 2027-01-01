@@ -43,7 +43,8 @@ async function stampPdf(input: PdfInput, selected: number[], slots: TextSlots, s
   if (!Number.isFinite(margin) || margin < 0 || margin > 500) throw new Error("Margin must be between 0 and 500 points.");
   const { PDFDocument, StandardFonts, rgb } = await import("@/lib/pdf-doc");
   const doc = await PDFDocument.load(input.bytes.slice(), { ignoreEncryption: true });
-  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const { labelWriter } = await import("@/lib/pdf-label");
+  const writer = await labelWriter(doc, StandardFonts.Helvetica);
   const [r, g, b] = [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16) / 255);
   const ink = rgb(r, g, b), pages = doc.getPages();
   for (const number of selected) {
@@ -57,13 +58,15 @@ async function stampPdf(input: PdfInput, selected: number[], slots: TextSlots, s
         const key = (region + align) as keyof TextSlots, template = slots[key].trim();
         if (!template) continue;
         const text = template.replaceAll("{{page}}", String(number)).replaceAll("{{pages}}", String(pages.length));
-        const textWidth = font.widthOfTextAtSize(text, size);
+        const line = await writer.layout(text, size);
+        const textWidth = line.width;
         if (textWidth > width - margin * 2) throw new Error("The " + region + " " + align.toLowerCase() + " text is too wide for page " + number + ".");
         const x = align === "Left" ? margin : align === "Center" ? (width - textWidth) / 2 : width - margin - textWidth;
-        page.drawText(text, { x, y, size, font, color: ink, maxWidth: width - margin * 2 });
+        line.draw(page, x, y, ink);
       }
     }
   }
+  writer.embed();
   return doc.save();
 }
 

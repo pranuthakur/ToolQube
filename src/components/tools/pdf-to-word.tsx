@@ -21,6 +21,21 @@ const ITALIC_RE = /italic|oblique/i;
 /** Group a page's text items into styled lines (paragraphs). */
 function pageToLines(items: RawItem[]): DocRun[][] {
   if (!items.length) return [];
+  // PDF.js has already arranged shaped runs in logical order. Sorting mark
+  // offsets by x or guessing spaces from their advances splits conjuncts.
+  if (items.some(it => /[\u0900-\u097f]/u.test(it.str))) {
+    const lines: DocRun[][] = [[]];
+    for (const item of items) {
+      const line = lines[lines.length - 1];
+      const last = line[line.length - 1];
+      if (last && !!last.bold === item.bold && !!last.italic === item.italic) last.text += item.str;
+      else if (item.str) line.push({text:item.str, bold:item.bold, italic:item.italic});
+      if (item.eol) lines.push([]);
+    }
+    return lines.filter(line => line.some(r => r.text.trim()));
+  }
+  items = items.filter(it => it.str.trim());
+  if (!items.length) return [];
   // PDF user space: y grows upward → sort top-to-bottom, then left-to-right
   const sorted = [...items].sort((a, b) => (Math.abs(b.y - a.y) > 2 ? b.y - a.y : a.x - b.x));
   const lines: RawItem[][] = [];
@@ -94,10 +109,11 @@ export function PdfToWordTool() {
       let lineCount = 0, charCount = 0;
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
-        const tc = await page.getTextContent();
+        const { selectableItems } = await import("@/lib/pdf-selectable");
+        const tc = await selectableItems(page);
         const items: RawItem[] = [];
-        for (const it of tc.items) {
-          if (!("str" in it) || !it.str.trim()) continue;
+        for (const it of tc.runs) {
+          if (!it.str && !it.hasEOL) continue;
           const t = it.transform as number[];
           const fam = (tc.styles?.[it.fontName]?.fontFamily ?? it.fontName ?? "") as string;
           items.push({

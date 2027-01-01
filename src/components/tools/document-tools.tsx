@@ -158,7 +158,7 @@ export function DocxToPdfTool() {
         setResult({
           blob: new Blob([pdf as BlobPart], { type: "application/pdf" }),
           name: `${baseName(name)}.pdf`,
-          meta: `${fmtSize(size)} DOCX → PDF · text-based conversion`,
+          meta: `${fmtSize(size)} DOCX → PDF · embedded Unicode fonts`,
         });
       } catch (e) {
         if (stale()) return;
@@ -184,9 +184,9 @@ export function DocxToPdfTool() {
         <div className="card flex items-start gap-3 p-4 text-sm text-[var(--muted)]">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[var(--primary)]" />
           <p>
-            Conversion rebuilds the document as formatted text — headings, paragraphs, lists and
-            tables are preserved, but complex Word layout (columns, text boxes, images, exact
-            fonts) is simplified. Non-Latin characters may be replaced in the PDF.
+            Hindi and English use embedded Noto fonts. Check page breaks, table styles,
+            list numbering and floating images before sharing. For exact Word layout
+            or complex fields, export from Word or LibreOffice.
           </p>
         </div>
       }
@@ -221,7 +221,7 @@ export function DocxToHtmlTool() {
       const stale = () => fileRef.current?.buf !== buf;
       try {
         setP(30, "Parsing document…");
-        const blocks = await parseDocx(buf);
+        const blocks = await parseDocx(buf, { htmlImages: true });
         if (stale()) return;
         setP(80, "Building HTML…");
         const frag = docxToHtml(blocks);

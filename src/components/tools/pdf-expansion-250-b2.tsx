@@ -54,10 +54,20 @@ export function PdfTextSearchLocatorTool() {
       const found: SearchMatch[] = [];
       const rows: unknown[][] = [["page", "match", "context", "xPt", "yPt", "note"]];
       const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const matcher = wholeWord ? new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, caseSensitive ? "gu" : "giu") : new RegExp(escaped, caseSensitive ? "gu" : "giu");
+      const matcher = wholeWord ? new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${escaped}(?![\\p{L}\\p{M}\\p{N}_])`, caseSensitive ? "gu" : "giu") : new RegExp(escaped, caseSensitive ? "gu" : "giu");
       for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
-        const page = await pdf.getPage(pageNo), viewport = page.getViewport({ scale: 1 }), content = await page.getTextContent();
-        for (const item of content.items) {
+        const page = await pdf.getPage(pageNo), viewport = page.getViewport({ scale: 1 });
+        const { selectableItems } = await import("@/lib/pdf-selectable");
+        const { runs } = await selectableItems(page);
+        const searchable: typeof runs = [];
+        for (const item of runs) {
+          const prev = searchable[searchable.length - 1];
+          if (prev && !prev.hasEOL && /[\u0900-\u097f]$/u.test(prev.str) && /^[\u0900-\u097f]/u.test(item.str)) {
+            prev.str += item.str;
+            prev.hasEOL = item.hasEOL;
+          } else if (item.str || item.hasEOL) searchable.push({ ...item });
+        }
+        for (const item of searchable) {
           if (!("str" in item) || !item.str) continue;
           matcher.lastIndex = 0;
           let match: RegExpExecArray | null;

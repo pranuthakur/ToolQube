@@ -133,7 +133,7 @@ export function PdfTocGeneratorTool() {
         const splitAt = line.lastIndexOf("|");
         if (splitAt < 1) return null;
         const title = line.slice(0, splitAt).trim(), page = Number(line.slice(splitAt + 1).trim());
-        return title && Number.isInteger(page) && page >= 1 && page <= sourceDoc.getPageCount() ? { title: title.slice(0, 180), page } : null;
+        return title && Number.isInteger(page) && page >= 1 && page <= sourceDoc.getPageCount() ? { title, page } : null;
       }).filter((entry): entry is TocEntry => !!entry);
     } else {
       const pdf = await openPdf(file.buf);
@@ -149,7 +149,7 @@ export function PdfTocGeneratorTool() {
               const dest = typeof node.dest === "string" ? await pdf.getDestination(node.dest) : node.dest;
               if (Array.isArray(dest) && dest[0]) page = (await pdf.getPageIndex(dest[0])) + 1;
             } catch { /* unresolved bookmark is shown as page 0 then skipped */ }
-            flattened.push({ title: `${"  ".repeat(Math.min(depth, 4))}${String(node.title ?? "").slice(0, 180)}`, page });
+            flattened.push({ title: `${"  ".repeat(Math.min(depth, 4))}${String(node.title ?? "")}`, page });
             if (Array.isArray(node.items)) await visit(node.items, depth + 1);
           }
         };
@@ -161,19 +161,31 @@ export function PdfTocGeneratorTool() {
     const out = await PDFDocument.create(), originalPages = await out.copyPages(sourceDoc, sourceDoc.getPageIndices());
     originalPages.forEach((page) => out.addPage(page));
     const font = await out.embedFont(StandardFonts.Helvetica), fontBold = await out.embedFont(StandardFonts.HelveticaBold);
-    const pageSize = sourceDoc.getPage(0).getSize(), tocPages = Math.max(1, Math.ceil(entries.length / 42));
+    const { labelWriter } = await import("@/lib/pdf-label");
+    const writer = await labelWriter(out, StandardFonts.Helvetica);
+    const pageSize = sourceDoc.getPage(0).getSize();
+    const perPage = Math.min(42, Math.floor((pageSize.height - 96) / 16) + 1);
+    if (perPage < 1 || pageSize.width < 210) throw Error("Choose a larger page for the contents list.");
+    const tocPages = Math.ceil(entries.length / perPage);
     const tocPageObjects = Array.from({ length: tocPages }, (_, index) => out.insertPage(index, [pageSize.width, pageSize.height]));
     for (let pageIndex = 0; pageIndex < tocPages; pageIndex++) {
-      const toc = tocPageObjects[pageIndex], start = pageIndex * 42, batch = entries.slice(start, start + 42);
-      toc.drawText(pageIndex === 0 ? "Table of Contents" : "Table of Contents (continued)", { x: 42, y: pageSize.height - 52, size: 20, font: fontBold, color: rgb(0.12, 0.15, 0.2) });
-      batch.forEach((entry, offset) => {
-        const y = pageSize.height - 86 - offset * 16, title = entry.title.trim().slice(0, 95), pageText = String(entry.page);
-        toc.drawText(title, { x: 46, y, size: 10, font, color: rgb(0.12, 0.2, 0.36) });
+      const toc = tocPageObjects[pageIndex], start = pageIndex * perPage, batch = entries.slice(start, start + perPage);
+      const heading = pageIndex === 0 ? "Table of Contents" : "Table of Contents (continued)";
+      const headingSize = Math.min(20, (pageSize.width - 84) / fontBold.widthOfTextAtSize(heading, 1));
+      toc.drawText(heading, { x: 42, y: pageSize.height - 52, size: headingSize, font: fontBold, color: rgb(0.12, 0.15, 0.2) });
+      for (const [offset, entry] of batch.entries()) {
+        const y = pageSize.height - 86 - offset * 16, title = entry.title.trim(), pageText = String(entry.page);
+        let line = await writer.layout(title, 10);
+        const fit = 10 * (pageSize.width - 112) / line.width;
+        if (fit < 7) throw Error("A contents title is too long. Shorten the title for page " + entry.page + ".");
+        if (fit < 10) line = await writer.layout(title, fit);
+        line.draw(toc, 46, y, rgb(0.12, 0.2, 0.36));
         toc.drawText(pageText, { x: pageSize.width - 54, y, size: 10, font, color: rgb(0.12, 0.2, 0.36) });
         const link = out.context.obj({ Type: "Annot", Subtype: "Link", Rect: [40, y - 2, pageSize.width - 38, y + 12], Border: [0, 0, 0], Dest: [originalPages[entry.page - 1].ref, PDFName.of("Fit")] });
         toc.node.addAnnot(out.context.register(link));
-      });
+      }
     }
+    writer.embed();
     const bytes = await out.save();
     setResult({ blob: new Blob([bytesToArrayBuffer(bytes)], { type: "application/pdf" }), name: `${baseName(file.name)}-with-contents.pdf`, meta: `Inserted ${entries.length} linked entries on ${tocPages} page${tocPages === 1 ? "" : "s"}; original content remains vector` }); setP(100);
   });
@@ -248,9 +260,10 @@ export function PdfPageTextDensityTool() {
     try {
       const pages = rangeForPages(pdf.numPages), rows: unknown[][] = [["page", "characters", "words", "textAvailable", "densityCharactersPer1000Points"]];
       for (let i = 0; i < pages.length; i++) {
-        const page = await pdf.getPage(pages[i]), size = page.getViewport({ scale: 1 }), text = await page.getTextContent();
-        const content = text.items.filter((item) => "str" in item).map((item) => (item as { str: string }).str).join(" ").trim();
-        const chars = [...content].length, words = content.match(/[\p{L}\p{N}]+/gu)?.length ?? 0, area = size.width * size.height;
+        const page = await pdf.getPage(pages[i]), size = page.getViewport({ scale: 1 });
+        const { selectableItems, linesOfText } = await import("@/lib/pdf-selectable");
+        const content = linesOfText((await selectableItems(page)).runs);
+        const chars = [...content].length, words = content.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200c\u200d]*/gu)?.length ?? 0, area = size.width * size.height;
         rows.push([pages[i], chars, words, chars > 0 ? "yes" : "no", area ? (chars * 1000 / area).toFixed(3) : "0"]);
         page.cleanup(); setP(Math.round((i + 1) / pages.length * 90), `Analyzing page ${pages[i]}/${pages.length}`); await pause();
       }

@@ -117,7 +117,7 @@ function CsvTool({ mode }: { mode: PdfMode }) {
             const uri = act?.get(PDFName.of("URI"));
             const url = uri instanceof PDFHexString || uri instanceof PDFString ? uri.decodeText() : uri?.toString() ?? "";
             const dest = annot.get(PDFName.of("Dest"));
-            const stringValue = (key: string) => { const v = annot.get(PDFName.of(key)); return v instanceof PDFHexString || v instanceof PDFString ? v.decodeText() : v?.toString() ?? ""; };
+            const stringValue = (key: string) => { const v = annot.lookup(PDFName.of(key)); return v instanceof PDFHexString || v instanceof PDFString ? v.decodeText() : v?.toString() ?? ""; };
             output.push({ page: i, subtype, title: stringValue("T"), contents: stringValue("Contents"), url, destination: dest?.toString() ?? "", fieldName: stringValue("T") });
           }
         }

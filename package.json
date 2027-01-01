@@ -19,6 +19,7 @@
     "clsx": "^2.1.1",
     "css-tree": "^3.2.1",
     "fast-xml-parser": "^5.12.1",
+    "harfbuzzjs": "^1.6.4",
     "jsbarcode": "^3.12.3",
     "jsqr": "^1.4.0",
     "jszip": "^3.10.1",

@@ -2,6 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
 import { gotoTool } from "./readiness";
+import JSZip from "jszip";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const F = (n: string) => path.join(__dirname, "fixtures", n);
 const OUT = path.join(__dirname, "results");
@@ -21,6 +23,43 @@ async function convert(page: Page) {
 }
 
 test.describe("DOCX to PDF", () => {
+  async function uploadText(page: Page, text: string) {
+    const zip = await JSZip.loadAsync(fs.readFileSync(F("sample.docx")));
+    const xml = await zip.file("word/document.xml")!.async("string");
+    zip.file("word/document.xml", xml.replace("Quarterly Report", text));
+    await gotoTool(page, "docx-to-pdf");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "unicode.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: await zip.generateAsync({ type: "nodebuffer" }),
+    });
+  }
+
+  test("mixed Hindi and English survive PDF text extraction", async ({ page }) => {
+    const title = "Report हिन्दी शिक्षा क्षेत्र कि की";
+    await uploadText(page, title);
+    const button = await convert(page);
+    const pending = page.waitForEvent("download");
+    await button.click();
+    const data = new Uint8Array(fs.readFileSync(await (await pending).path()));
+    const doc = await getDocument({ data }).promise;
+    try {
+      const content = await (await doc.getPage(1)).getTextContent();
+      const text = content.items.map(item => "str" in item ? item.str : "").join("");
+      expect(text.replace(/\s/g, "")).toContain(title.replace(/\s/g, ""));
+      expect(text).not.toMatch(/[?\uFFFD]/);
+    } finally {
+      await doc.destroy();
+    }
+  });
+
+  test("missing glyph blocks export", async ({ page }) => {
+    await uploadText(page, "\uE000");
+    await page.getByRole("button", { name: "Convert to PDF" }).click();
+    await expect(page.locator(".toast")).toContainText("no local glyph", { timeout: 15000 });
+    await expect(page.getByRole("button", { name: "Download", exact: true })).toHaveCount(0);
+  });
+
   test("route loads; card appears in Document Tools and homepage", async ({ page }) => {
     const res = await page.goto("/tools/docx-to-pdf");
     expect(res?.status()).toBe(200);

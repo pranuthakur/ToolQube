@@ -201,29 +201,24 @@ export function WatermarkTool() {
 
   const process = () => run(async (setP) => {
     if (!text.trim()) throw new Error("Enter watermark text");
-    const { StandardFonts, rgb, degrees } = await import("@/lib/pdf-doc");
+    const { StandardFonts, rgb } = await import("@/lib/pdf-doc");
     setP(15, "Loading document…");
     const doc = await takePdf(file!.buf);
-    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    const { labelWriter } = await import("@/lib/pdf-label");
+    const writer = await labelWriter(doc, StandardFonts.HelveticaBold);
+    const label = await writer.layout(text.trim(), +size);
     const [fx, fy] = WM_POSITIONS[pos];
     const pages = doc.getPages();
     for (let i = 0; i < pages.length; i++) {
       setP(15 + (i / pages.length) * 75, `Stamping page ${i + 1}/${pages.length}…`);
       const { width, height } = pages[i].getSize();
-      const t = text.trim();
-      const w = font.widthOfTextAtSize(t, +size);
-      pages[i].drawText(t, {
-        x: fx * width - (fx === 0.5 ? w / 2 : fx === 0.08 ? 0 : w),
-        y: fy * height - +size / 3,
-        size: +size,
-        font,
-        color: rgb(0.36, 0.29, 0.23),
-        opacity,
-        rotate: degrees(rot),
-      });
+      const w = label.width;
+      const x = fx * width - (fx === 0.5 ? w / 2 : fx === 0.08 ? 0 : w);
+      label.draw(pages[i], x, fy * height - +size / 3, rgb(0.36, 0.29, 0.23), rot, opacity);
       await tick();
     }
     setP(95, "Saving…");
+    writer.embed();
     const bytes = await doc.save();
     setResult({ blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), name: `${baseName(file!.name)}_watermarked.pdf`, meta: `${pages.length} pages stamped` });
   });

@@ -10,7 +10,7 @@ import type { PDFObject, PDFName as PDFNameType } from "pdf-lib";
 import { UploadZone } from "@/components/upload-zone";
 import { Shell } from "./shell";
 import { useProcessor, SectionLabel, type PdfFile } from "./shared";
-import { loadTesseract } from "@/lib/lazy-deps";
+import { OcrLanguages, useOcrLanguages } from "./ocr-languages";
 import { PDF_ACCEPT, baseName, fmtSize } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 
@@ -31,20 +31,22 @@ function usePdfFile() {
 }
 
 /* ============================================================
-   1 · PDF OCR  (tesseract.js — bundled local worker + language data)
+   1 · PDF OCR  (local worker and on-demand language models)
    ============================================================ */
 export function PdfOcrTool() {
   const { file, addFile } = usePdfFile();
   const info = usePdfInfo(file?.buf, "view");
   const [pages, setPages] = useState("");
   const rangeError = pageList(pages, info.total, true).error;
-  const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const languages = useOcrLanguages();
+  const [output, setOutput] = useState("");
+  const { progress, result, setResult, busy, run, reset, error } = useProcessor();
 
   const process = () =>
     run(async (setP) => {
       if (!file) return;
-      const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
-      const { createWorker } = await loadTesseract();
+      const { ensurePdfWorker } = await import("@/lib/pdf-view");
+      const { startOcr } = await import("@/lib/ocr");
       ensurePdfWorker();
       setP(3, "Opening PDF…");
       const pdf = await takeView(file.buf);
@@ -61,37 +63,32 @@ export function PdfOcrTool() {
         } else {
           range = Array.from({ length: n }, (_, i) => i + 1);
         }
-        setP(6, "Starting OCR engine…");
-        const worker = await createWorker("eng", 1, {
-          workerPath: "/tesseract/worker.min.js",
-          corePath: "/tesseract-core",
-          langPath: "/tessdata",
-          gzip: true,
-        });
+        const worker = await startOcr(languages.selected, setP);
         try {
           const parts: string[] = [];
           let confSum = 0, confN = 0;
           for (let i = 0; i < range.length; i++) {
             const pno = range[i];
-            setP(10 + (i / range.length) * 40, `Rendering page ${pno}/${n}…`);
+            setP(45 + (i / range.length) * 50, `Rendering page ${pno}/${n}…`);
             const page = await pdf.getPage(pno);
             const vp = page.getViewport({ scale: 2 });
             const c = document.createElement("canvas");
             c.width = vp.width; c.height = vp.height;
             await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
             page.cleanup();
-            setP(50 + (i / range.length) * 42, `OCR page ${pno}…`);
+            setP(45 + ((i + 0.2) / range.length) * 50, `OCR page ${pno}…`);
             const { data } = await worker.recognize(c);
             confSum += data.confidence || 0; confN++;
             parts.push(`—— Page ${pno} ——\n${data.text.trim()}\n`);
             await tick();
           }
           const text = parts.join("\n");
+          setOutput(text);
           setP(95, "Saving…");
           setResult({
-            blob: new Blob([text], { type: "text/plain" }),
+            blob: new Blob([text], { type: "text/plain;charset=utf-8" }),
             name: `${baseName(file.name)}_ocr.txt`,
-            meta: `${range.length} page${range.length > 1 ? "s" : ""} · avg confidence ${confN ? Math.round(confSum / confN) : 0}% · eng`,
+            meta: `${range.length} page${range.length > 1 ? "s" : ""} · avg confidence ${confN ? Math.round(confSum / confN) : 0}% · ${languages.codes.join("+")}`,
           });
           setP(100);
         } finally {
@@ -103,18 +100,30 @@ export function PdfOcrTool() {
     });
 
   return (
+    <div className="space-y-4">
     <Shell
-      upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a scanned PDF" subtitle="Renders each page and runs real OCR — engine and language data are bundled locally" />}
+      upload={!busy && <UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={files => { reset(); return addFile(files); }} title="Drop a scanned PDF" subtitle="Recognition runs on your device" />}
       preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span> · {fmtSize(file.size)}</p>}
       options={file && (
-        <div className="card space-y-2 p-4">
-          <PdfSummary info={info} /><SectionLabel>Pages (optional)</SectionLabel><InputGuidance>Choose a short range first to reduce OCR time and memory use.</InputGuidance>
+        <fieldset disabled={busy} className="card min-w-0 space-y-2 p-4">
+          <PdfSummary info={info} /><SectionLabel>Pages (optional)</SectionLabel><InputGuidance>Blur, skew, handwriting and complex layouts can cause errors. Review the text before using it. Choose a short range first to reduce OCR time and memory use.</InputGuidance>
           <GuidedInput optional error={rangeError} className="input max-w-xs" placeholder="e.g. 1-5 — blank = all pages" value={pages} onChange={(e) => setPages(e.target.value)} aria-label="Page range" />
-        </div>
+          <OcrLanguages {...languages} />
+        </fieldset>
       )}
-      action={{ label: "Run OCR", disabled: !file || !!rangeError || (!info.total && !info.error), busy, onClick: process }}
+      action={{ label: "Run OCR", disabled: !languages.codes.length || !file || !!rangeError || (!info.total && !info.error), busy, onClick: process }}
       progress={progress} result={result} onReset={reset}
     />
+    {error && <p role="alert" className="text-sm">{error}</p>}
+    {result && <div className="space-y-2">
+      <textarea aria-label="Recognized text" readOnly dir="auto" style={{ unicodeBidi: "plaintext" }}
+        className="input min-h-60 w-full" value={output} />
+      <button className="btn btn-soft px-4 py-2" onClick={async () => {
+        try { await navigator.clipboard.writeText(output); toast("Text copied."); }
+        catch { toast("Select and copy the recognized text manually."); }
+      }}>Copy text</button>
+    </div>}
+    </div>
   );
 }
 
@@ -285,7 +294,8 @@ export function PdfBatesTool() {
       const { PDFDocument, StandardFonts, rgb } = await import("@/lib/pdf-doc");
       setP(15, "Loading document…");
       const doc = await takePdf(file.buf);
-      const font = await doc.embedFont(StandardFonts.Courier);
+      const { labelWriter } = await import("@/lib/pdf-label");
+      const writer = await labelWriter(doc, StandardFonts.Courier);
       const [fx, fy, align] = BATES_POSITIONS[pos];
       const pages = doc.getPages();
       for (let i = 0; i < pages.length; i++) {
@@ -293,12 +303,14 @@ export function PdfBatesTool() {
         const { width, height } = pages[i].getSize();
         const num = String(start + i).padStart(Math.max(1, digits), "0");
         const label = prefix.trim() ? `${prefix.trim()}-${num}` : num;
-        const w = font.widthOfTextAtSize(label, size);
+        const line = await writer.layout(label, size);
+        const w = line.width;
         const x = align === "center" ? fx * width - w / 2 : align === "right" ? fx * width - w : fx * width;
-        pages[i].drawText(label, { x, y: fy * height, size, font, color: rgb(0.2, 0.2, 0.2) });
+        line.draw(pages[i], x, fy * height, rgb(0.2, 0.2, 0.2));
         await tick();
       }
       setP(95, "Saving…");
+      writer.embed();
       const bytes = await doc.save();
       setResult({
         blob: new Blob([bytes as BlobPart], { type: "application/pdf" }),

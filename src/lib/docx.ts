@@ -3,7 +3,7 @@
  *
  * DOCX is a ZIP package; we parse `word/document.xml` with jszip + DOMParser
  * (no new dependencies) into a small block model, then render that model to
- * plain text, sanitized HTML, or a pdf-lib document.
+ * plain text or sanitized HTML. PDF layout uses the original OOXML instead.
  *
  * TXT → DOCX builds a minimal valid .docx package with jszip.
  * RTF → text is a real tokenizer/parser (groups, control words, \'hh hex,
@@ -12,7 +12,6 @@
 
 import type JSZip from "jszip";
 import { loadJSZip } from "@/lib/lazy-deps";
-import type { PDFDocument } from "@/lib/pdf-doc";
 import { esc, safeUrl } from "@/lib/markdown";
 import { loadSafeOfficeZip, type OfficeReadOptions } from "@/lib/office-zip";
 import { loadCheckedOfficeZip } from "@/lib/office-secure";
@@ -25,9 +24,11 @@ export interface DocRun {
   bold?: boolean;
   italic?: boolean;
   link?: string;
+  image?: { src: string; width?: number; height?: number };
 }
 
 export interface DocPara {
+  colspan?: number;
   runs: DocRun[];
 }
 
@@ -100,19 +101,20 @@ function descendants(el: Element, name: string, stopAtTable = false): Element[] 
 }
 
 /** Parse the runs inside a w:p / w:hyperlink / w:sdtContent, preserving order. */
-function parseInline(el: Element, links: Map<string, string>, link?: string): DocRun[] {
+type InlineContext = { links: Map<string, string>; images?: Map<Element, NonNullable<DocRun["image"]>> };
+
+function parseInline(el: Element, context: InlineContext, link?: string): DocRun[] {
   const runs: DocRun[] = [];
   const visit = (e: Element, curLink?: string) => {
     for (const c of Array.from(e.children)) {
       if (c.localName === "r") {
-        const run = parseRun(c, curLink);
-        if (run.text) runs.push(run);
+        runs.push(...parseRun(c, context, curLink));
       } else if (c.localName === "hyperlink") {
         const rid = attr(c, REL, "id");
-        const url = rid ? links.get(rid) : undefined;
+        const url = rid ? context.links.get(rid) : undefined;
         visit(c, url ?? curLink);
       } else if (
-        c.localName === "sdtContent" || c.localName === "smartTag" ||
+        c.localName === "sdt" || c.localName === "sdtContent" || c.localName === "smartTag" ||
         c.localName === "customXml" || c.localName === "fldSimple" ||
         c.localName === "ins" || c.localName === "moveTo"
       ) {
@@ -125,24 +127,29 @@ function parseInline(el: Element, links: Map<string, string>, link?: string): Do
   return runs;
 }
 
-function parseRun(r: Element, link?: string): DocRun {
+function parseRun(r: Element, context: InlineContext, link?: string): DocRun[] {
   const rPr = first(r, "rPr");
   const bold = rPr ? isOn(first(rPr, "b")) : false;
   const italic = rPr ? isOn(first(rPr, "i")) : false;
+  const runs: DocRun[] = [];
   const text: string[] = [];
+  const flush = () => {
+    if (text.length) runs.push({ text: text.join(""), bold, italic, link });
+    text.length = 0;
+  };
   for (const c of Array.from(r.children)) {
     if (c.localName === "t") text.push(c.textContent ?? "");
     else if (c.localName === "tab") text.push("\t");
     else if (c.localName === "br" || c.localName === "cr") text.push("\n");
     else if (c.localName === "noBreakHyphen") text.push("‑");
     else if (c.localName === "softHyphen") { /* invisible */ }
-    // drawing/pict/sym/instrText/delText ignored
+    else if (c.localName === "drawing" && context.images?.has(c)) {
+      flush();
+      runs.push({ text: "", image: context.images.get(c), link });
+    }
   }
-  const run: DocRun = { text: text.join("") };
-  if (bold) run.bold = true;
-  if (italic) run.italic = true;
-  if (link) run.link = link;
-  return run;
+  flush();
+  return runs;
 }
 
 /** Heading level from pStyle ("Heading2", "Title") or w:outlineLvl. */
@@ -163,7 +170,7 @@ function headingLevel(p: Element): number | null {
   return null;
 }
 
-function parseParagraph(p: Element, links: Map<string, string>): { runs: DocRun[]; heading: number | null; numId: string | null; ilvl: number } {
+function parseParagraph(p: Element, context: InlineContext): { runs: DocRun[]; heading: number | null; numId: string | null; ilvl: number } {
   const pPr = first(p, "pPr");
   let numId: string | null = null;
   let ilvl = 0;
@@ -176,10 +183,10 @@ function parseParagraph(p: Element, links: Map<string, string>): { runs: DocRun[
       ilvl = parseInt(il?.getAttribute("w:val") ?? il?.getAttributeNS(W, "val") ?? "0", 10) || 0;
     }
   }
-  return { runs: parseInline(p, links), heading: headingLevel(p), numId, ilvl };
+  return { runs: parseInline(p, context), heading: headingLevel(p), numId, ilvl };
 }
 
-function parseTable(tbl: Element, links: Map<string, string>): DocPara[][] {
+function parseTable(tbl: Element, context: InlineContext): DocPara[][] {
   const rows: DocPara[][] = [];
   for (const tr of descendants(tbl, "tr")) {
     // only rows belonging to THIS table (not nested ones)
@@ -189,14 +196,11 @@ function parseTable(tbl: Element, links: Map<string, string>): DocPara[][] {
     const cells: DocPara[] = [];
     for (const tc of kids(tr, "tc")) {
       const paras: DocRun[][] = [];
-      for (const cp of descendants(tc, "p", true)) {
-        // skip paragraphs inside nested tables
-        let a = cp.parentElement;
-        let nested = false;
-        while (a && a !== tc) { if (a.localName === "tbl") { nested = true; break; } a = a.parentElement; }
-        if (!nested) paras.push(parseInline(cp, links));
-      }
-      cells.push({ runs: paras.flatMap((rs, i) => (i ? [{ text: "\n", } as DocRun, ...rs] : rs)) });
+      // Flatten nested cell paragraphs in source order for text consumers.
+      for (const cp of descendants(tc, "p")) paras.push(parseInline(cp, context));
+      const span = Number(kids(kids(tc, "tcPr")[0] ?? tc, "gridSpan")[0]?.getAttributeNS(W, "val"));
+      const colspan = Number.isInteger(span) && span > 1 && span <= 1000 ? span : undefined;
+      cells.push({ colspan, runs: paras.flatMap((rs, i) => i ? [{ text: "\n" }, ...rs] : rs) });
     }
     rows.push(cells);
   }
@@ -239,7 +243,36 @@ function parseRelationships(xml: string | null): Map<string, string> {
   return map;
 }
 
-export async function parseDocx(buf: ArrayBuffer, options?: OfficeReadOptions): Promise<DocBlock[]> {
+// Never insert a relationship target or supplied MIME string into the HTML.
+async function htmlPictures(zip: JSZip, body: Element, rels: string | null) {
+  const images = new Map<Element, NonNullable<DocRun["image"]>>();
+  const targets = new Map<string, string>();
+  const relationships = rels && parseSafeOfficeXml(rels, "relationships");
+  if (relationships) for (const rel of Array.from(relationships.getElementsByTagNameNS("*", "Relationship"))) {
+    const path = rel.getAttribute("Target") ?? "";
+    if (rel.getAttribute("TargetMode") !== "External" && /^(?:\/word\/)?media\/[^/\\]+$/.test(path))
+      targets.set(rel.getAttribute("Id") ?? "", path.startsWith("/") ? path.slice(1) : "word/" + path);
+  }
+  let bytes = 0;
+  for (const drawing of Array.from(body.getElementsByTagNameNS(W, "drawing"))) {
+    const blip = drawing.getElementsByTagNameNS("*", "blip")[0];
+    const id = blip?.getAttributeNS(REL, "embed");
+    const entry = id && zip.file(targets.get(id) ?? "");
+    if (!entry) throw Error("A drawing is linked or unsupported. Embed it as a PNG or JPEG before exporting HTML.");
+    const data = await entry.async("uint8array");
+    bytes += data.length;
+    if (bytes > 25 * 1024 * 1024) throw Error("Reduce the embedded pictures to 25 MB before exporting HTML.");
+    const mime = data[0] === 137 && data[1] === 80 && data[2] === 78 && data[3] === 71 ? "image/png"
+      : data[0] === 255 && data[1] === 216 && data[2] === 255 ? "image/jpeg" : null;
+    if (!mime) throw Error("Convert embedded pictures to PNG or JPEG first.");
+    const extent = drawing.getElementsByTagNameNS("*", "extent")[0];
+    const dimension = (axis: string) => Math.min(8192, Math.max(0, Math.round(Number(extent?.getAttribute(axis)) / 9525))) || undefined;
+    images.set(drawing, { src: "data:" + mime + ";base64," + await entry.async("base64"), width: dimension("cx"), height: dimension("cy") });
+  }
+  return images;
+}
+
+export async function parseDocx(buf: ArrayBuffer, options?: OfficeReadOptions & { htmlImages?: boolean }): Promise<DocBlock[]> {
   let zip: JSZip;
   try {
     const packageInput = options ? await loadCheckedOfficeZip(buf, options) : await loadSafeOfficeZip(buf);
@@ -263,6 +296,7 @@ export async function parseDocx(buf: ArrayBuffer, options?: OfficeReadOptions): 
   const body = doc.getElementsByTagNameNS(W, "body")[0];
   if (!body) throw new Error("The DOCX has no document body.");
 
+  const context: InlineContext = { links, images: options?.htmlImages ? await htmlPictures(zip, body, relsXml) : undefined };
   const blocks: DocBlock[] = [];
   let curList: { ordered: boolean; items: { level: number; para: DocPara }[] } | null = null;
 
@@ -271,7 +305,7 @@ export async function parseDocx(buf: ArrayBuffer, options?: OfficeReadOptions): 
   const walkBlocks = (container: Element) => {
     for (const c of Array.from(container.children)) {
       if (c.localName === "p") {
-        const { runs, heading, numId, ilvl } = parseParagraph(c, links);
+        const { runs, heading, numId, ilvl } = parseParagraph(c, context);
         if (heading !== null) { flushList(); blocks.push({ type: "heading", level: heading, runs }); continue; }
         if (numId !== null) {
           const ordered = numMap.get(numId) ?? false;
@@ -280,12 +314,12 @@ export async function parseDocx(buf: ArrayBuffer, options?: OfficeReadOptions): 
           continue;
         }
         flushList();
-        if (runsText(runs).trim() || runs.some((r) => r.text.includes("\n"))) {
+        if (runsText(runs).trim() || runs.some((r) => r.image || r.text.includes("\n"))) {
           blocks.push({ type: "para", runs });
         }
       } else if (c.localName === "tbl") {
         flushList();
-        blocks.push({ type: "table", rows: parseTable(c, links) });
+        blocks.push({ type: "table", rows: parseTable(c, context) });
       } else if (c.localName === "sdt") {
         const content = descendants(c, "sdtContent")[0];
         if (content) walkBlocks(content);
@@ -302,6 +336,10 @@ export async function parseDocx(buf: ArrayBuffer, options?: OfficeReadOptions): 
 
 function runHtml(r: DocRun): string {
   let inner = esc(r.text).replace(/\n/g, "<br>");
+  if (r.image) {
+    const {src, width, height} = r.image;
+    inner = '<img alt="" src="' + esc(src) + '"' + (width ? ' width="' + width + '"' : "") + (height ? ' height="' + height + '"' : "") + '>';
+  }
   if (r.bold) inner = `<strong>${inner}</strong>`;
   if (r.italic) inner = `<em>${inner}</em>`;
   if (r.link) {
@@ -330,7 +368,7 @@ export function docxToHtml(blocks: DocBlock[]): string {
       out.push(`<${tag}>${items}</${tag}>`);
     } else {
       const rows = b.rows
-        .map((row) => `<tr>${row.map((cell) => `<td>${runsHtml(cell.runs)}</td>`).join("")}</tr>`)
+        .map((row) => `<tr>${row.map((cell) => `<td${cell.colspan ? ` colspan="${cell.colspan}"` : ""}>${runsHtml(cell.runs)}</td>`).join("")}</tr>`)
         .join("");
       out.push(`<table><tbody>${rows}</tbody></table>`);
     }
@@ -364,164 +402,19 @@ export function docxToText(blocks: DocBlock[]): string {
 
 /* ============================== DOCX → PDF ============================== */
 
-// pdf-lib's built-in fonts use WinAnsi — chars outside this set can't encode.
-const WINANSI_OK = /[\x20-\x7E\xA0-\xFF‐-‧‘‚„‰‹›€™Ÿﬁﬂ]/;
-const cleanWinAnsi = (s: string) =>
-  [...s].map((c) => (WINANSI_OK.test(c) ? c : "?")).join("");
-
-interface PdfFonts {
-  reg: Awaited<ReturnType<PDFDocument["embedFont"]>>;
-  bold: Awaited<ReturnType<PDFDocument["embedFont"]>>;
-  ital: Awaited<ReturnType<PDFDocument["embedFont"]>>;
-  bi: Awaited<ReturnType<PDFDocument["embedFont"]>>;
-}
-
-type Piece = { text: string; bold: boolean; italic: boolean };
-
-/** Flatten runs into wrappable word pieces (formatting preserved per word). */
-function piecesOf(runs: DocRun[]): Piece[] {
-  const pieces: Piece[] = [];
-  for (const r of runs) {
-    // split keeping whitespace attached to preceding word where possible
-    const parts = r.text.split(/(\s+)/).filter((p) => p.length);
-    for (const p of parts) {
-      if (/^\s+$/.test(p)) {
-        const last = pieces[pieces.length - 1];
-        if (last) last.text += p; // trailing space rides with previous word
-        else pieces.push({ text: p, bold: !!r.bold, italic: !!r.italic });
-      } else {
-        pieces.push({ text: p, bold: !!r.bold, italic: !!r.italic });
-      }
-    }
-  }
-  return pieces;
-}
-
-const fontFor = (f: PdfFonts, bold: boolean, italic: boolean) =>
-  bold && italic ? f.bi : bold ? f.bold : italic ? f.ital : f.reg;
-
-/** Greedy word-wrap pieces into lines that fit maxWidth. Returns text lines with per-piece fmt. */
-function layoutLines(
-  pieces: Piece[],
-  f: PdfFonts,
-  size: number,
-  maxWidth: number
-): { pieces: Piece[]; width: number }[] {
-  const lines: { pieces: Piece[]; width: number }[] = [];
-  let cur: Piece[] = [];
-  let curW = 0;
-
-  const pushLine = () => { if (cur.length) lines.push({ pieces: cur, width: curW }); cur = []; curW = 0; };
-
-  for (const pc of pieces) {
-    // explicit newlines inside a piece → forced break
-    const segs = pc.text.split("\n");
-    for (let si = 0; si < segs.length; si++) {
-      const seg = segs[si];
-      if (si > 0) pushLine();
-      if (!seg) continue;
-      const piece = { ...pc, text: seg };
-      const w = fontFor(f, pc.bold, pc.italic).widthOfTextAtSize(cleanWinAnsi(seg), size);
-      const pieceW = w;
-      if (curW > 0 && curW + pieceW > maxWidth && !/^\s/.test(seg)) {
-        pushLine();
-        cur.push(piece); curW = pieceW;
-      } else {
-        cur.push(piece); curW += pieceW;
-      }
-    }
-  }
-  pushLine();
-  return lines;
-}
-
-function drawLine(
-  page: import("pdf-lib").PDFPage,
-  pieces: Piece[],
-  f: PdfFonts,
-  x: number,
-  y: number,
-  size: number,
-  color: import("pdf-lib").RGB
-) {
-  let cx = x;
-  for (const p of pieces) {
-    const font = fontFor(f, p.bold, p.italic);
-    page.drawText(cleanWinAnsi(p.text), { x: cx, y, size, font, color });
-    cx += font.widthOfTextAtSize(cleanWinAnsi(p.text), size);
-  }
-}
-
 export async function docxToPdf(buf: ArrayBuffer, onProgress?: (pct: number) => void): Promise<Uint8Array> {
-  const blocks = await parseDocx(buf);
-  onProgress?.(20);
-
-  const { PDFDocument, StandardFonts, rgb } = await import("@/lib/pdf-doc");
-  const doc = await PDFDocument.create();
-  const textColor = rgb(0.12, 0.1, 0.09);
-  const f: PdfFonts = {
-    reg: await doc.embedFont(StandardFonts.Helvetica),
-    bold: await doc.embedFont(StandardFonts.HelveticaBold),
-    ital: await doc.embedFont(StandardFonts.HelveticaOblique),
-    bi: await doc.embedFont(StandardFonts.HelveticaBoldOblique),
+  const { zip } = await loadSafeOfficeZip(buf);
+  if (zip.file("word/vbaProject.bin")) throw new Error("Save a macro-free DOCX first.");
+  const read = async (path: string, optional = false) => {
+    const xml = await readSafeOfficeXml(zip, path, optional);
+    return xml ? parseSafeOfficeXml(xml, path).documentElement : null;
   };
-
-  const PW = 595.28, PH = 841.89; // A4
-  const M = 56;
-  const maxW = PW - M * 2;
-  let page = doc.addPage([PW, PH]);
-  let y = PH - M;
-
-  const newPage = () => { page = doc.addPage([PW, PH]); y = PH - M; };
-  const ensure = (need: number) => { if (y - need < M) newPage(); };
-
-  const blockCount = Math.max(1, blocks.length);
-  let done = 0;
-
-  const drawParagraph = (pieces: Piece[], size: number, indent: number, gapAfter: number) => {
-    const lines = layoutLines(pieces, f, size, maxW - indent);
-    for (const ln of lines) {
-      ensure(size * 1.4);
-      drawLine(page, ln.pieces, f, M + indent, y, size, textColor);
-      y -= size * 1.35;
-    }
-    y -= gapAfter;
-  };
-
-  for (const b of blocks) {
-    done++;
-    if (b.type === "heading") {
-      const size = b.level <= 1 ? 20 : b.level === 2 ? 16 : b.level === 3 ? 13 : 12;
-      ensure(size * 2);
-      y -= size * 0.35;
-      drawParagraph(b.runs.map((r) => ({ text: r.text, bold: true, italic: !!r.italic })), size, 0, 6);
-    } else if (b.type === "para") {
-      drawParagraph(piecesOf(b.runs), 11, 0, 7);
-    } else if (b.type === "list") {
-      let n = 0;
-      for (const it of b.items) {
-        const marker = b.ordered ? `${++n}.` : "•";
-        const indent = it.level * 14;
-        const pieces: Piece[] = [
-          { text: marker + " ", bold: false, italic: false },
-          ...piecesOf(it.para.runs),
-        ];
-        drawParagraph(pieces, 11, indent, 3);
-      }
-      y -= 4;
-    } else {
-      // Tables: flatten each row to "cell | cell | cell" text (limitation).
-      for (const row of b.rows) {
-        const text = row.map((c) => paraText(c).replace(/\n/g, " ")).join("  |  ");
-        drawParagraph([{ text, bold: false, italic: false }], 9.5, 0, 3);
-      }
-      y -= 4;
-    }
-    onProgress?.(20 + Math.round((done / blockCount) * 75));
-  }
-
-  onProgress?.(100);
-  return doc.save();
+  const root = await read("word/document.xml");
+  if (!root || !root.getElementsByTagNameNS(W, "body").length) throw new Error("Invalid DOCX body. Re-save the file in Word.");
+  const numbering = parseNumbering(await readSafeOfficeXml(zip, "word/numbering.xml", true));
+  onProgress?.(15);
+  const { renderWord } = await import("./docx-pdf");
+  return renderWord(zip, root, read, numbering, onProgress);
 }
 
 /* ============================== TXT → DOCX ============================== */
@@ -579,7 +472,7 @@ export async function txtToDocx(text: string, title?: string): Promise<Uint8Arra
  */
 export async function docxFromRuns(paras: DocRun[][], title?: string): Promise<Uint8Array> {
   const runXml = (r: DocRun) => {
-    const rpr = [r.bold && "<w:b/>", r.italic && "<w:i/>"].filter(Boolean).join("");
+    const rpr = [r.bold && "<w:b/><w:bCs/>", r.italic && "<w:i/><w:iCs/>"].filter(Boolean).join("");
     const props = rpr ? `<w:rPr>${rpr}</w:rPr>` : "";
     return `<w:r>${props}<w:t xml:space="preserve">${xmlEsc(r.text)}</w:t></w:r>`;
   };
@@ -600,6 +493,7 @@ function htmlRuns(el: Node, bold = false, italic = false): DocRun[] {
   if (!(el instanceof Element)) return [];
   const tag = el.localName.toLowerCase();
   if (["script", "style", "iframe", "object", "embed", "svg", "img"].includes(tag)) return [];
+  if (tag === "br") return [{ text: "\n" }];
   const nextBold = bold || tag === "strong" || tag === "b";
   const nextItalic = italic || tag === "em" || tag === "i";
   const runs = Array.from(el.childNodes).flatMap((child) => htmlRuns(child, nextBold, nextItalic));
@@ -613,11 +507,14 @@ function htmlRuns(el: Node, bold = false, italic = false): DocRun[] {
 function htmlParagraphXml(el: Element, style?: string): string {
   const runs = htmlRuns(el).filter((r) => r.text);
   const pPr = style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : "";
-  const body = runs.map((r) => {
-    const props = [r.bold && "<w:b/>", r.italic && "<w:i/>"].filter(Boolean).join("");
-    return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}<w:t xml:space="preserve">${xmlEsc(r.text)}</w:t></w:r>`;
-  }).join("");
+  const body = runs.map(htmlRunXml).join("");
   return `<w:p>${pPr}${body || "<w:r><w:t></w:t></w:r>"}</w:p>`;
+}
+
+function htmlRunXml(r: DocRun): string {
+  const props = [r.bold && "<w:b/><w:bCs/>", r.italic && "<w:i/><w:iCs/>"].filter(Boolean).join("");
+  const text = xmlEsc(r.text).replace(/\n/g, '</w:t><w:br/><w:t xml:space="preserve">');
+  return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}<w:t xml:space="preserve">${text}</w:t></w:r>`;
 }
 
 function htmlBlocksXml(root: Element): string {
@@ -626,12 +523,12 @@ function htmlBlocksXml(root: Element): string {
     const tag = el.localName.toLowerCase();
     if (["script", "style", "iframe", "object", "embed", "svg", "img", "head"].includes(tag)) return;
     if (/^h[1-6]$/.test(tag)) { out.push(htmlParagraphXml(el, `Heading${tag.slice(1)}`)); return; }
-    if (["p", "div", "blockquote", "pre"].includes(tag)) { out.push(htmlParagraphXml(el)); return; }
+    if (["p", "pre"].includes(tag)) { out.push(htmlParagraphXml(el)); return; }
     if (tag === "ul" || tag === "ol") {
       for (const li of Array.from(el.children).filter((c) => c.localName.toLowerCase() === "li")) {
         const runs = htmlRuns(li);
         const marker = tag === "ol" ? `${out.filter((x) => x.includes("ListNumber")).length + 1}. ` : "• ";
-        out.push(`<w:p><w:pPr><w:pStyle w:val="${tag === "ol" ? "ListNumber" : "ListBullet"}"/></w:pPr><w:r><w:t xml:space="preserve">${xmlEsc(marker)}</w:t></w:r>${runs.map((r) => `<w:r>${r.bold ? "<w:rPr><w:b/></w:rPr>" : ""}<w:t xml:space="preserve">${xmlEsc(r.text)}</w:t></w:r>`).join("")}</w:p>`);
+        out.push(`<w:p><w:pPr><w:pStyle w:val="${tag === "ol" ? "ListNumber" : "ListBullet"}"/></w:pPr><w:r><w:t xml:space="preserve">${xmlEsc(marker)}</w:t></w:r>${runs.map(htmlRunXml).join("")}</w:p>`);
       }
       return;
     }
@@ -640,9 +537,21 @@ function htmlBlocksXml(root: Element): string {
       if (rows) out.push(`<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/></w:tblBorders></w:tblPr>${rows}</w:tbl>`);
       return;
     }
-    for (const child of Array.from(el.children)) walk(child);
+    // Group adjacent inline content without flattening nested blocks.
+    const inline = el.ownerDocument.createElement("p");
+    const flush = () => {
+      if (inline.textContent?.trim() || inline.querySelector("br")) out.push(htmlParagraphXml(inline));
+      inline.replaceChildren();
+    };
+    for (const child of Array.from(el.childNodes)) {
+      if (child instanceof Element && /^(p|div|blockquote|pre|h[1-6]|ul|ol|table)$/.test(child.localName)) {
+        flush();
+        walk(child);
+      } else inline.append(child.cloneNode(true));
+    }
+    flush();
   };
-  for (const child of Array.from(root.children)) walk(child);
+  walk(root);
   return out.join("");
 }
 

@@ -168,10 +168,9 @@ export async function inspectPdfTextLayer(input: ArrayBuffer, fileName: string):
     if (pdf.numPages > 500) throw new Error("Text layer inspection is limited to 500 pages.");
     const rows: unknown[][] = [["page", "characters", "wordLikeTokens", "hasSelectableText", "assessment"]];
     for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
-      const page = await pdf.getPage(pageNo), content = await page.getTextContent({ includeMarkedContent: false });
-      let text = "";
-      for (const item of content.items) if ("str" in item) text += `${item.str} `;
-      const normalized = text.trim(), characters = normalized.length, words = normalized ? normalized.split(/\s+/).filter(Boolean).length : 0;
+      const page = await pdf.getPage(pageNo);
+      const { selectableItems, linesOfText } = await import("./pdf-selectable");
+      const normalized = linesOfText((await selectableItems(page)).runs), characters = [...normalized].length, words = normalized ? normalized.split(/\s+/).filter(Boolean).length : 0;
       rows.push([pageNo, characters, words, characters > 0 ? "yes" : "no", characters > 0 ? "selectable text detected" : "image-only or text-less candidate; not OCR-verified"]);
       page.cleanup();
     }
