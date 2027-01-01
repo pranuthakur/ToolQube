@@ -10,6 +10,7 @@ export type VideoSlice = { video: HTMLVideoElement; start: number; end: number }
 type Painter = (context: CanvasRenderingContext2D, video: HTMLVideoElement, elapsed: number) => void;
 type RecordOptions = {
   width: number; height: number; silent: boolean;
+  mergePaint?: (ctx: CanvasRenderingContext2D, frame: VideoFrame) => void;
   fade?: { start: number; end: number };
   paint: Painter; progress?: (fraction: number) => void;
 };
@@ -52,11 +53,12 @@ export async function withVideoBatch<T>(files: File[], signal: AbortSignal, hand
   return next(0);
 }
 
-export function paintFit(context: CanvasRenderingContext2D, video: HTMLVideoElement, fit: string, padding: string) {
+export function paintFit(context: CanvasRenderingContext2D, video: HTMLVideoElement | VideoFrame, fit: string, padding: string) {
   const { width, height } = context.canvas;
-  const ratio = fit === "Cover" ? Math.max(width / video.videoWidth, height / video.videoHeight)
-    : Math.min(width / video.videoWidth, height / video.videoHeight);
-  const drawWidth = video.videoWidth * ratio, drawHeight = video.videoHeight * ratio;
+  const w = "videoWidth" in video ? video.videoWidth : video.displayWidth;
+  const h = "videoHeight" in video ? video.videoHeight : video.displayHeight;
+  const ratio = fit === "Cover" ? Math.max(width / w, height / h) : Math.min(width / w, height / h);
+  const drawWidth = w * ratio, drawHeight = h * ratio;
   context.fillStyle = padding;
   context.fillRect(0, 0, width, height);
   if (fit === "Stretch") context.drawImage(video, 0, 0, width, height);
@@ -199,6 +201,11 @@ async function recordTimeline(slices: VideoSlice[], settings: RecordOptions, mim
     throw new Error("Use even output dimensions up to 1920 × 1080.");
   }
   signal.throwIfAborted();
+  if (settings.mergePaint && mime.startsWith("video/webm")) {
+    const { sourceTimeline } = await import("./source-timeline");
+    const result = await sourceTimeline(slices, { ...settings, paint: settings.mergePaint }, signal);
+    if (result) return result;
+  }
   const { canvas, context } = createCanvas(width, height);
   const first = slices[0];
   const distinct = new Set(slices.map((slice) => slice.video));

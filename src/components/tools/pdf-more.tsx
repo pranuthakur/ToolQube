@@ -403,72 +403,56 @@ export function PdfPageBackgroundTool() {
 }
 
 /* ============================================================
-   PDF → PDF/A (structural tagging — best effort, not certified)
+   PDF → PDF/A (preparation — best effort, not certified)
    ============================================================ */
-const XMP_PDF_A = `<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
-<x:xmpmeta xmlns:x="adobe:ns:meta/">
- <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-  <rdf:Description rdf:about=""
-    xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"
-    xmlns:pdf="http://ns.adobe.com/pdf/1.3/"
-    xmlns:dc="http://purl.org/dc/elements/1.1/"
-    xmlns:xmp="http://ns.adobe.com/xap/1.0/">
-   <pdfaid:part>1</pdfaid:part>
-   <pdfaid:conformance>B</pdfaid:conformance>
-   <pdf:Producer>ToolQube PDF/A converter</pdf:Producer>
-  </rdf:Description>
- </rdf:RDF>
-</x:xmpmeta>
-<?xpacket end="w"?>`;
-
 export function PdfAConverterTool() {
   const { file, addFile } = usePdfFile();
+  const [images, setImages] = useState(false);
+  const [range, setRange] = useState("all");
   const { progress, result, setResult, busy, run, reset } = useProcessor();
+  const clearMode = () => { reset(); setImages(false); setRange("all"); };
 
   const process = () =>
     run(async (setP) => {
       if (!file) return;
-      const { PDFDocument } = await import("@/lib/pdf-doc");
-      const { PDFName } = await import("pdf-lib");
-      setP(15, "Loading document…");
-      const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
-      const n = doc.getPageCount();
-      setP(40, "Tagging document structure…");
-      // MarkInfo → Marked true (PDF/A requires tagged PDF claim)
-      const markInfo = doc.context.obj({ Marked: true });
-      doc.catalog.set(PDFName.of("MarkInfo"), doc.context.register(markInfo));
-      // XMP metadata stream declaring pdfaid:part=1 / conformance=B
-      const meta = doc.context.flateStream(XMP_PDF_A, {
-        Type: "Metadata",
-        Subtype: "XML",
-      });
-      doc.catalog.set(PDFName.of("Metadata"), doc.context.register(meta));
-      // PDF/A-1 requires PDF 1.4 — header already 1.7-compatible readers accept;
-      // keep version as produced by pdf-lib.
-      doc.setProducer("ToolQube");
-      setP(85, "Saving…");
-      const bytes = await doc.save();
+      const { preparePdfA } = await import("@/lib/prepare-pdfa");
+      setP(10, "Preparing PDF/A metadata and resources…");
+      const input = images
+        ? await (await import("@/lib/pdfa-image-pages")).imagePages(file.buf, range, setP)
+        : file.buf;
+      const { bytes, pages: n } = await preparePdfA(input);
       setResult({
         blob: new Blob([bytes as BlobPart], { type: "application/pdf" }),
-        name: `${baseName(file.name)}_pdfa.pdf`,
-        meta: `${n} pages · PDF/A-1b metadata and tagging added — not verified as PDF/A-1b`,
+        name: `${baseName(file.name)}_pdfa${images ? "_images" : ""}.pdf`,
+        meta: `${n} pages · ${images ? "Image pages (" + range + ") · " : ""}PDF/A-1b metadata added — not verified as PDF/A-1b`,
       });
       setP(100);
     });
 
   return (
     <Shell
-      upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Adds PDF/A metadata and marking — best-effort structural tagging" />}
+      upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={files => { clearMode(); return addFile(files); }} title="Drop a PDF here" subtitle="Best-effort PDF/A-1b preparation" />}
       preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
       options={file && (
-        <p className="text-xs text-[var(--muted)]">
-          Writes PDF/A-1b identification metadata (pdfaid part/conformance) and marks the document as tagged.
-          This does not embed fonts or output intents and does not guarantee PDF/A-1b conformance.
-          Verify the result with veraPDF or Acrobat preflight before claiming compliance.
-        </p>
+        <fieldset disabled={busy} className="space-y-3 text-sm">
+          <p>Default mode preserves text. Unembedded fonts and transparency can prevent PDF/A-1b conformance.</p>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={images} onChange={e => { reset(); setImages(e.target.checked); }} />
+            Image-based archival copy (optional, 288 dpi)
+          </label>
+          {images && <>
+            <label>Pages to render as images
+              <input className="input ml-2" value={range} placeholder="all or 1, 3-5"
+                onChange={e => { reset(); setRange(e.target.value); }} />
+            </label>
+            <p>Selected pages become fixed-resolution images on white. They lose searchable text, text selection and screen reader access. Missing fonts may render with substitutes. Check glyphs and fine detail before archiving.</p>
+            <p>The copy may be larger and lose tags, forms, links, bookmarks and metadata throughout. Rendering uses local memory (16 MP per page, 64 MP total).</p>
+          </>}
+          <p className="text-xs text-[var(--muted)]">Replaces XMP metadata and adds an sRGB output intent when absent. Verify the result with veraPDF before claiming compliance.</p>
+        </fieldset>
       )}
       action={{ label: "Prepare for PDF/A", disabled: !file, busy, onClick: process }}
-      progress={progress} result={result} onReset={reset}
+      progress={progress} result={result} onReset={clearMode}
     />
   );
 }

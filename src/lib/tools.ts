@@ -1447,7 +1447,7 @@ export const TOOLS: Tool[] = [
     slug: "pdf-to-pdfa",
     title: "PDF to PDF/A",
     short: "Prepare a PDF for PDF/A (best effort).",
-    description: "Add PDF/A-1b metadata and tagging — best-effort, not verified for conformance.",
+    description: "Prepare PDF/A-1b metadata and color information — best-effort, not verified for conformance.",
     section: "pdf",
     category: "optimize",
     icon: "badge-check",

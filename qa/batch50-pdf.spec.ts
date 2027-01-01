@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { PDFDocument, PDFName, PDFArray } from "pdf-lib";
+import { PDFDocument, PDFName, PDFArray, PDFRawStream } from "pdf-lib";
 import { openTool, F, uploadFiles, runAndDownload, pagesOf, isValidPdf, magic, batch50Out } from "./batch50.helpers";
 
 const PDF_MIME = "application/pdf";
@@ -98,13 +98,35 @@ test.describe("Batch 50 — PDF tools", () => {
     expect(await pagesOf(out)).toBe(3);
   });
 
-  test("pdf-to-pdfa adds MarkInfo and Metadata", async ({ page }) => {
+  test("pdf-to-pdfa preserves text by default and supports selective image pages", async ({ page }) => {
     await openTool(page, "pdf-to-pdfa", "PDF/A");
-    await uploadFiles(page, [{ name: "doc2.pdf", mimeType: PDF_MIME, buffer: fs.readFileSync(F("doc2.pdf")) }]);
-    const out = await runAndDownload(page, "Convert to PDF/A");
-    const doc = await PDFDocument.load(fs.readFileSync(out));
-    expect(doc.catalog.lookup(PDFName.of("MarkInfo"))).toBeTruthy();
-    expect(doc.catalog.lookup(PDFName.of("Metadata"))).toBeTruthy();
+    const input = await PDFDocument.create();
+    for (const text of ["Keep", "Render"]) input.addPage([300, 200]).drawText(text, { x: 15, y: 100 });
+    await uploadFiles(page, [{ name: "two.pdf", mimeType: PDF_MIME, buffer: Buffer.from(await input.save()) }]);
+    const images = page.getByRole("checkbox", { name: /Image-based archival/ });
+    await expect(images).not.toBeChecked();
+    for (const render of [false, true]) {
+      if (render) {
+        await images.check();
+        await page.getByLabel("Pages to render").fill("2");
+      }
+      const out = await runAndDownload(page, "Prepare for PDF/A");
+      const doc = await PDFDocument.load(fs.readFileSync(out));
+      expect(doc.catalog.has(PDFName.of("MarkInfo"))).toBe(false);
+      const metadata = doc.catalog.lookup(PDFName.of("Metadata"));
+      if (!(metadata instanceof PDFRawStream)) throw new Error("Missing XMP stream");
+      expect(metadata.dict.has(PDFName.of("Filter"))).toBe(false);
+      expect(new TextDecoder().decode(metadata.contents)).toContain("<pdfaid:conformance>B</pdfaid:conformance>");
+      expect(doc.catalog.lookup(PDFName.of("OutputIntents"), PDFArray).size()).toBe(1);
+      expect(doc.getPageCount()).toBe(2);
+      for (const [index, sheet] of doc.getPages().entries()) {
+        expect(sheet.getSize()).toEqual({ width: 300, height: 200 });
+        const resources = sheet.node.normalizedEntries();
+        const raster = render && index === 1;
+        expect(resources.Font.keys().length > 0).toBe(!raster);
+        expect(resources.XObject.keys()).toHaveLength(raster ? 1 : 0);
+      }
+    }
   });
 
   test("encrypt-pdf then decrypt-pdf round-trips", async ({ page }) => {

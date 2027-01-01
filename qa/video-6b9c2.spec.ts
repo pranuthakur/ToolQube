@@ -237,13 +237,22 @@ test("video-audio-extractor rejects silent input then extracts stereo PCM matchi
   }
 });
 
+function checkWebMTimeline(data: Awaited<ReturnType<typeof timeline>>, seconds: number) {
+  expect(data.frames.map(f => Math.round(f.t * 1000))).toEqual(
+    Array.from({ length: seconds * 30 }, (_, i) => Math.round(i * 1000 / 30))
+  );
+  expect(Math.abs(data.sound!.duration - data.frames.at(-1)!.t)).toBeLessThan(.1);
+}
+
 test("video-loop-maker repeats the selected marker sequence twice then three times with audio", async ({ page, open }) => {
   await open("video-loop-maker");
   await upload(page, active); await meta(page);
   await segment(page, 0, 1.5);
   for (const repeats of [2,3]) {
     await fill(page, /Repetitions/, repeats);
-    const data = await timeline(page, await output(page, "Create loop"), true, true);
+    const exported = await output(page, "Create loop");
+    const data = await timeline(page, exported, true, true);
+    if (exported.name.endsWith(".webm")) checkWebMTimeline(data, repeats * 1.5);
     const groups = [data.frames.slice(0,1)];
     for (const f of data.frames.slice(1)) {
       if (groups.at(-1)!.at(-1)!.marker! - f.marker! > .75) groups.push([]);
@@ -333,6 +342,7 @@ test("video-merger reverses distinct clips and the corresponding audio at the sp
     // A held opening frame can pass all the point samples, especially on black.
     // Check the actual WebM packet spacing, independent of playback callbacks.
     if (merged.name.endsWith(".webm")) {
+      checkWebMTimeline(data, 8);
       const gaps = data.frames.slice(1).map((frame, i) => Math.round((frame.t - data.frames[i].t) * 1000));
       expect(Math.max(...gaps)).toBeLessThan(200);
     }

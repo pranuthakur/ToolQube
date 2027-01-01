@@ -128,7 +128,9 @@ const merge: TimelineTool = {
     const silent = values.silent === "true";
     return withVideoRecording(silent, signal, (record) => withVideoBatch(files, signal, async (videos) => ({
       outputs: [await record(videos.map((video) => ({ video, start: 0, end: video.duration })), {
-        width, height, silent, progress, paint: (context, video) => paintFit(context, video, values.fit, values.padding),
+        width, height, silent, progress,
+        mergePaint: (context, frame) => paintFit(context, frame, values.fit, values.padding),
+        paint: (context, video) => paintFit(context, video, values.fit, values.padding),
       })],
     })));
   },

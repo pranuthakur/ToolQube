@@ -107,6 +107,16 @@ export async function exportVideoProcessed(
     throw new Error("Output dimensions must be 16–1920 px wide, 16–1080 px tall and under 2 megapixels.");
   }
   width = even(width); height = even(height);
+  if (loopCount > 1 && rate === 1 && mime.startsWith("video/webm")) {
+    const { sourceTimeline } = await import("./source-timeline");
+    const clip = { video, start, end };
+    const result = await sourceTimeline(Array(loopCount).fill(clip), {
+      width, height, silent: options.includeAudio === false,
+      paint: (ctx, frame) => ctx.drawImage(frame, 0, 0, width, height),
+      progress: fraction => options.onProgress?.(fraction, "Encoding loop"),
+    }, signal);
+    if (result) return { blob: result.blob, mime: result.blob.type, duration: result.duration, hasAudio: result.audio };
+  }
 
   const speed = options.playbackRate !== undefined && options.freezeAt == null;
   if (speed) await positionForSpeed(video, start, signal, options.onProgress);
