@@ -1,5 +1,7 @@
 "use client";
 
+import { JpegHint } from "./image-guidance";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 import { baseName } from "@/lib/utils";
@@ -245,7 +247,7 @@ export function FormatSelect({
   allowOriginal?: boolean;
 }) {
   return (
-    <label className="label-mono block">
+    <div className="grid min-w-0 gap-1"><label className="label-mono block">
       Output format
       <select
         aria-label="Output format"
@@ -258,7 +260,7 @@ export function FormatSelect({
         <option value="jpeg">JPG</option>
         <option value="webp">WebP</option>
       </select>
-    </label>
+    </label>{value === "jpeg" && <JpegHint />}</div>
   );
 }
 

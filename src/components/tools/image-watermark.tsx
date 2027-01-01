@@ -1,5 +1,9 @@
 "use client";
 
+import { ImageFacts, JpegHint } from "./image-guidance";
+
+import { InputGuidance } from "./media-guidance";
+
 import { useState, useCallback, useEffect, useRef } from "react";
 import { UploadCloud, AlertTriangle } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -201,6 +205,7 @@ export function ImgWatermarkTool() {
             {/* controls */}
             <div className="card space-y-4 p-5">
               <div>
+                <ImageFacts img={img} />
                 <SectionLabel>Watermark type</SectionLabel>
                 <div className="flex gap-2">
                   {([["text", "Text"], ["image", "Logo image"]] as const).map(([k, l]) => (
@@ -340,6 +345,7 @@ export function ImgWatermarkTool() {
           <div className="card flex flex-wrap items-end gap-4 p-5">
             <div>
               <SectionLabel>Output format</SectionLabel>
+              {format === "jpeg" && img.type !== "image/jpeg" && <JpegHint />}
               <select className="input" value={format} onChange={(e) => setFormat(e.target.value as OutFormat)} aria-label="Output format">
                 <option value="original">Original ({img.type.includes("png") ? "PNG" : img.type.includes("webp") ? "WebP" : "JPG"})</option>
                 <option value="jpeg">JPG</option>
@@ -361,6 +367,7 @@ export function ImgWatermarkTool() {
           <ProcessingProgress pct={progress?.pct ?? null} msg={progress?.msg} />
           {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta} onReset={() => setResult(null)} />}
           <div>
+            {!wmReady && <InputGuidance>{wm.kind === "text" ? "Enter watermark text to continue." : "Choose a logo image to continue."}</InputGuidance>}
             <button className="btn btn-primary px-7 py-3 text-sm" disabled={!wmReady || busy} onClick={process}>
               {busy ? "Processing…" : "Apply watermark"}
             </button>

@@ -45,7 +45,7 @@ function ui(root: Locator) {
     await evidence({ css: actual });
   }
   const error = (message: RegExp) =>
-    expect(root.getByRole("alert")).toHaveText(message);
+    expect(root.getByRole("alert").filter({ hasText: message }).first()).toContainText(message);
   return { field, output, click, upload, copied, file, css, error };
 }
 
@@ -142,7 +142,7 @@ test("utility: random-number-generator produces random integers in range", async
   await copied("Copy list", numbers.join("\n"));
   await field("Maximum").fill("1");
   await click("Generate");
-  await error(/cannot provide.*unique/);
+  await error(/Unique values require a range of at least 5/);
   await evidence({ numbers });
 });
 
@@ -312,7 +312,7 @@ test("utility: wifi-qr-code-generator produces QR code for Wi-Fi credentials", a
   const root = await open("wifi-qr-code-generator");
   const { field, click, file, error } = ui(root);
   await click("Generate QR");
-  await error(/Fill in the network details/);
+  await error(/Network name \(SSID\) is required/);
   await field("Network name (SSID)").fill("Test;Network");
   await field("Password").fill("testpass123");
   await root
@@ -587,7 +587,7 @@ test("color: color-contrast-checker calculates WCAG contrast", async ({
   await field("Background color").fill("#ffffff");
   const fg = field("Foreground color");
   await fg.fill("oops");
-  await error(/Enter valid colors/);
+  await error(/Unrecognized color/);
   for (const value of ["#000000", "#767676", "#777777", "#ffffff"]) {
     await fg.fill(value);
     const ratio = contrast(value, "#ffffff");
@@ -634,7 +634,7 @@ test("color: css-gradient-generator produces CSS gradient", async ({
   await field("Stop 1 color value").fill("#ff0000");
   await field("Stop 2 color value").fill("#0000ff");
   await field("Stop 1 position").fill("-1");
-  await error(/Stop positions/);
+  await error(/Stop 1 position must be between 0 and 100/);
   await field("Stop 1 position").fill("0");
   await css("background: linear-gradient(90deg, #ff0000 0%, #0000ff 100%);");
   await root

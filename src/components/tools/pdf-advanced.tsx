@@ -1,5 +1,9 @@
 "use client";
 
+import { takeView, pageList, PdfSummary, usePdfInfo, takePdf, useLatestRead } from "./pdf-guidance";
+
+import { GuidedInput, InputGuidance } from "./media-guidance";
+
 import { useState } from "react";
 import { loadJSZip } from "@/lib/lazy-deps";
 import type { PDFObject, PDFName as PDFNameType } from "pdf-lib";
@@ -14,10 +18,14 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 
 function usePdfFile() {
   const [file, setFile] = useState<PdfFile | null>(null);
+  const begin = useLatestRead();
   const addFile = async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const current = begin();
+    const buf = await f.arrayBuffer();
+    if (!current()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
   };
   return { file, addFile };
 }
@@ -27,7 +35,9 @@ function usePdfFile() {
    ============================================================ */
 export function PdfOcrTool() {
   const { file, addFile } = usePdfFile();
+  const info = usePdfInfo(file?.buf, "view");
   const [pages, setPages] = useState("");
+  const rangeError = pageList(pages, info.total, true).error;
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
   const process = () =>
@@ -37,14 +47,15 @@ export function PdfOcrTool() {
       const { createWorker } = await loadTesseract();
       ensurePdfWorker();
       setP(3, "Opening PDF…");
-      const pdf = await loadPdfDocument(new Uint8Array(file.buf.slice(0)));
+      const pdf = await takeView(file.buf);
       try {
         const n = pdf.numPages;
         let range: number[] = [];
         if (pages.trim()) {
           const m = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(pages);
           if (!m) throw new Error("Pages must look like “1-5” or leave blank for all.");
-          const a = Math.max(1, +m[1]), b = Math.min(n, +m[2]);
+          const a = +m[1], b = +m[2];
+          if (a < 1 || b > n) throw new Error("Choose pages from 1 to " + n + ".");
           if (a > b) throw new Error("Start page is after end page.");
           range = Array.from({ length: b - a + 1 }, (_, i) => a + i);
         } else {
@@ -97,11 +108,11 @@ export function PdfOcrTool() {
       preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span> · {fmtSize(file.size)}</p>}
       options={file && (
         <div className="card space-y-2 p-4">
-          <SectionLabel>Pages (optional)</SectionLabel>
-          <input className="input max-w-xs" placeholder="e.g. 1-5 — blank = all pages" value={pages} onChange={(e) => setPages(e.target.value)} aria-label="Page range" />
+          <PdfSummary info={info} /><SectionLabel>Pages (optional)</SectionLabel><InputGuidance>Choose a short range first to reduce OCR time and memory use.</InputGuidance>
+          <GuidedInput optional error={rangeError} className="input max-w-xs" placeholder="e.g. 1-5 — blank = all pages" value={pages} onChange={(e) => setPages(e.target.value)} aria-label="Page range" />
         </div>
       )}
-      action={{ label: "Run OCR", disabled: !file, busy, onClick: process }}
+      action={{ label: "Run OCR", disabled: !file || !!rangeError || (!info.total && !info.error), busy, onClick: process }}
       progress={progress} result={result} onReset={reset}
     />
   );
@@ -112,6 +123,7 @@ export function PdfOcrTool() {
    ============================================================ */
 export function PdfBookletTool() {
   const { file, addFile } = usePdfFile();
+  const info = usePdfInfo(file?.buf, true);
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
   const process = () =>
@@ -119,7 +131,7 @@ export function PdfBookletTool() {
       if (!file) return;
       const { PDFDocument } = await import("@/lib/pdf-doc");
       setP(10, "Loading document…");
-      const src = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
+      const src = await takePdf(file.buf);
       const n = src.getPageCount();
       const total = Math.ceil(n / 4) * 4; // pad to whole sheets
       // per sheet i: slots [total-2i, 2i+1, 2i+2, total-2i-1] (1-based; blanks for p>n)
@@ -152,7 +164,7 @@ export function PdfBookletTool() {
   return (
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Pages are reordered into booklet imposition order — vector content preserved" />}
-      preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
+      preview={file && <><p className="break-all text-sm">Document: <span className="font-semibold">{file.name}</span></p><PdfSummary info={info} /></>}
       action={{ label: "Make booklet", disabled: !file, busy, onClick: process }}
       progress={progress} result={result} onReset={reset}
     />
@@ -172,6 +184,7 @@ const LABEL_STYLES: Record<string, string> = {
 
 export function PdfPageLabelsTool() {
   const { file, addFile } = usePdfFile();
+  const info = usePdfInfo(file?.buf, true);
   const [prefix, setPrefix] = useState("");
   const [start, setStart] = useState(1);
   const [style, setStyle] = useState("D");
@@ -183,7 +196,7 @@ export function PdfPageLabelsTool() {
       if (!file) return;
       const { PDFDocument, PDFName, PDFArray, PDFDict, PDFNumber, PDFHexString } = await import("pdf-lib");
       setP(15, "Loading document…");
-      const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
+      const doc = await takePdf(file.buf);
       const n = doc.getPageCount();
       const catalog = doc.catalog;
       if (removeOnly) {
@@ -215,7 +228,7 @@ export function PdfPageLabelsTool() {
   return (
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Set or clear viewer page labels (e.g. i, ii, iii front matter)" />}
-      preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
+      preview={file && <><p className="break-all text-sm">Document: <span className="font-semibold">{file.name}</span></p><PdfSummary info={info} /></>}
       options={file && (
         <div className="card space-y-4 p-4">
           <label className="flex items-center gap-2 text-sm">
@@ -258,6 +271,7 @@ const BATES_POSITIONS: Record<string, [number, number, "left" | "center" | "righ
 
 export function PdfBatesTool() {
   const { file, addFile } = usePdfFile();
+  const info = usePdfInfo(file?.buf, true);
   const [prefix, setPrefix] = useState("CONF");
   const [start, setStart] = useState(1);
   const [digits, setDigits] = useState(6);
@@ -270,7 +284,7 @@ export function PdfBatesTool() {
       if (!file) return;
       const { PDFDocument, StandardFonts, rgb } = await import("@/lib/pdf-doc");
       setP(15, "Loading document…");
-      const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
+      const doc = await takePdf(file.buf);
       const font = await doc.embedFont(StandardFonts.Courier);
       const [fx, fy, align] = BATES_POSITIONS[pos];
       const pages = doc.getPages();
@@ -297,7 +311,7 @@ export function PdfBatesTool() {
   return (
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Legal-style sequential numbering stamped on every page" />}
-      preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
+      preview={file && <><p className="break-all text-sm">Document: <span className="font-semibold">{file.name}</span></p><PdfSummary info={info} /></>}
       options={file && (
         <div className="card space-y-4 p-4">
           <div className="grid gap-4 sm:grid-cols-4">
@@ -343,6 +357,7 @@ export function PdfBatesTool() {
    ============================================================ */
 export function PdfExtractImagesTool() {
   const { file, addFile } = usePdfFile();
+  const info = usePdfInfo(file?.buf, true);
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
   const process = () =>
@@ -350,7 +365,7 @@ export function PdfExtractImagesTool() {
       if (!file) return;
       const { PDFDocument, PDFName, PDFDict, PDFStream } = await import("pdf-lib");
       setP(10, "Loading document…");
-      const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
+      const doc = await takePdf(file.buf);
       const pages = doc.getPages();
       const { default: JSZip } = await loadJSZip();
       const zip = new JSZip();
@@ -389,7 +404,7 @@ export function PdfExtractImagesTool() {
   return (
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Pulls embedded JPEG images out into a ZIP" />}
-      preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
+      preview={file && <><p className="break-all text-sm">Document: <span className="font-semibold">{file.name}</span></p><PdfSummary info={info} /></>}
       action={{ label: "Extract images", disabled: !file, busy, onClick: process }}
       progress={progress} result={result} onReset={reset}
     />
@@ -401,6 +416,7 @@ export function PdfExtractImagesTool() {
    ============================================================ */
 export function PdfRemoveAnnotationsTool() {
   const { file, addFile } = usePdfFile();
+  const info = usePdfInfo(file?.buf, true);
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
   const process = () =>
@@ -408,7 +424,7 @@ export function PdfRemoveAnnotationsTool() {
       if (!file) return;
       const { PDFDocument, PDFName } = await import("pdf-lib");
       setP(15, "Loading document…");
-      const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
+      const doc = await takePdf(file.buf);
       const pages = doc.getPages();
       let removed = 0;
       for (let i = 0; i < pages.length; i++) {
@@ -431,7 +447,7 @@ export function PdfRemoveAnnotationsTool() {
   return (
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Strips sticky notes, highlights, links and popup annotations" />}
-      preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
+      preview={file && <><p className="break-all text-sm">Document: <span className="font-semibold">{file.name}</span></p><PdfSummary info={info} /></>}
       options={file && (
         <p className="text-xs text-[var(--muted)]">
           Removes page-level annotations (notes, highlights, links, comments). AcroForm form fields are kept — use PDF Flatten for those.
@@ -456,9 +472,11 @@ const LINK_POSITIONS: Record<string, [number, number, number, number]> = {
 
 export function PdfAddLinksTool() {
   const { file, addFile } = usePdfFile();
+  const info = usePdfInfo(file?.buf, true);
   const [url, setUrl] = useState("https://example.com");
   const [pos, setPos] = useState("bottom-center");
-  const [pages, setPages] = useState(""); // blank = all, or "2-4"
+  const [pages, setPages] = useState("");
+  const rangeError = pageList(pages, info.total, true).error; // blank = all, or "2-4"
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
   const process = () =>
@@ -469,13 +487,14 @@ export function PdfAddLinksTool() {
       if (!/^https?:\/\/|^mailto:|^\//i.test(u)) throw new Error("URL must start with http://, https://, mailto: or /");
       const { PDFDocument, PDFName, PDFDict, PDFHexString } = await import("pdf-lib");
       setP(15, "Loading document…");
-      const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
+      const doc = await takePdf(file.buf);
       const all = doc.getPages();
       let targets = all.map((_, i) => i);
       if (pages.trim()) {
         const m = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(pages);
         if (!m) throw new Error("Pages must look like “2-4” or leave blank for all.");
-        const a = Math.max(1, +m[1]), b = Math.min(all.length, +m[2]);
+        const a = +m[1], b = +m[2];
+        if (a < 1 || b > all.length) throw new Error("Choose pages from 1 to " + all.length + ".");
         if (a > b) throw new Error("Start page is after end page.");
         targets = Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i);
       }
@@ -512,11 +531,12 @@ export function PdfAddLinksTool() {
   return (
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Adds clickable URI link annotations" />}
-      preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
+      preview={file && <><p className="break-all text-sm">Document: <span className="font-semibold">{file.name}</span></p><PdfSummary info={info} /></>}
       options={file && (
         <div className="card space-y-4 p-4">
           <div className="space-y-2">
             <SectionLabel>Link URL</SectionLabel>
+            {!url.trim() && <InputGuidance>Enter the destination URL to add links.</InputGuidance>}
             <input className="input max-w-md" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" aria-label="Link URL" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -528,12 +548,12 @@ export function PdfAddLinksTool() {
             </div>
             <div className="space-y-2">
               <SectionLabel>Pages (blank = all)</SectionLabel>
-              <input className="input w-full" placeholder="e.g. 2-4" value={pages} onChange={(e) => setPages(e.target.value)} aria-label="Page range" />
+              <GuidedInput optional error={rangeError} className="input w-full" placeholder="e.g. 2-4" value={pages} onChange={(e) => setPages(e.target.value)} aria-label="Page range" />
             </div>
           </div>
         </div>
       )}
-      action={{ label: "Add links", disabled: !file || !url.trim(), busy, onClick: process }}
+      action={{ label: "Add links", disabled: !file || !!rangeError || (!info.total && !info.error) || !url.trim(), busy, onClick: process }}
       progress={progress} result={result} onReset={reset}
     />
   );

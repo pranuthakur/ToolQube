@@ -1,5 +1,7 @@
 "use client";
 
+import { GuidedInput } from "./media-guidance";
+
 import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
@@ -107,7 +109,7 @@ function VideoTool({ mode }: { mode: Mode }) {
   }
   const change = (setter: (value: string) => void) => (value: string) => { output.reset(); setter(value); };
   function number(label: string, value: string, setter: (next: string) => void, min: number, max: number, step: string) {
-    return <Field label={label}><input className="input w-full" required type="number" min={min} max={max} step={step} value={value}
+    return <Field label={label}><GuidedInput className="input w-full" error={mode === "thumbnail" && Number(value) >= duration ? "Choose a timestamp before the video ends." : ""} type="number" min={min} max={max} step={step} value={value}
       onChange={(event) => change(setter)(event.target.value)} /></Field>;
   }
   return <div className="grid gap-4">
@@ -127,7 +129,9 @@ function VideoTool({ mode }: { mode: Mode }) {
           {mode === "frames" && <>
             <Select label="Extraction mode" value={intervalMode} choices={["Selected timestamps", "Every interval"]} change={change(setIntervalMode)} />
             {intervalMode === "Selected timestamps"
-              ? <Field label="Timestamps (seconds, comma-separated)"><input className="input w-full" maxLength={360} value={time} onChange={(event) => change(setTime)(event.target.value)} /></Field>
+              ? <Field label="Timestamps (seconds, comma-separated)"><GuidedInput className="input w-full" maxLength={360}
+                error={time.split(",").length > MAX_VIDEO_FRAMES || time.split(",").some(t => !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t.trim()) || Number(t) >= duration)
+                  ? "Enter up to 24 comma-separated times from 0 to just before " + duration + " seconds." : ""} value={time} onChange={(event) => change(setTime)(event.target.value)} /></Field>
               : <>{number("Interval (seconds)", interval, setInterval, 0.001, 7200, "any")}{number("Maximum frames", count, setCount, 1, 24, "1")}</>}
           </>}
           {mode === "contact" && <>

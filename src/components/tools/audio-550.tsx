@@ -8,7 +8,8 @@ import { estimateTempo, frequencySpectrum, noiseGate, renderReverb, transformAud
 import { decodeAudio, renderWaveform } from "@/lib/local-audio";
 import { mediaPlayerRef } from "@/lib/local-media";
 import { Actions, Output, ToolError, useObjectUrl, useOperation } from "./expansion-shared";
-import { Control, initialValues, jsonResult, type Input, type TextResult, type Values } from "./mission-550-shared";
+import { MediaControl } from "./media-control";
+import { initialValues, jsonResult, type Input, type TextResult, type Values } from "./mission-550-shared";
 
 const accept = { "audio/wav": [".wav"], "audio/mpeg": [".mp3"], "audio/ogg": [".ogg", ".oga"], "audio/flac": [".flac"], "audio/mp4": [".m4a"], "audio/aac": [".aac"], "audio/webm": [".webm"] };
 const numeric = (name: string, label: string, initial: string, min: number, max: number): Input => ({ name, label, initial, min, max, type: "number" });
@@ -53,7 +54,7 @@ function AudioWorkspace({ definition }: { definition: Definition }) {
     <UploadZone accept={accept} multiple={false} autoSavePdf={false} onFiles={(files) => { operation.reset(); setFile(files[0]); }} />
     {file && <p className="break-all text-sm">{file.name}</p>}
     <div className="grid gap-3 sm:grid-cols-2">
-      {definition.fields.map((field) => <Control key={field.name} field={field} value={values[field.name]} change={(value) => {
+      {definition.fields.map((field) => <MediaControl error={field.name === "max" && Number(values.max) <= Number(values.min) ? "Maximum BPM must exceed minimum BPM." : ""} key={field.name} field={field} value={values[field.name]} change={(value) => {
         operation.reset(); setValues((old) => ({ ...old, [field.name]: value }));
       }} />)}
     </div>

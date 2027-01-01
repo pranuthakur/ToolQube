@@ -1,4 +1,8 @@
 "use client";
+
+import { PdfSummary, usePdfInfo, useLatestRead } from "./pdf-guidance";
+
+import { GuidedInput } from "./media-guidance";
 import { useImageResult } from "./use-image-processor";
 
 import { useState, useCallback, useEffect, useRef } from "react";
@@ -19,13 +23,16 @@ const MAX_TEXT = 1_000_000;
 type FileRecord = PdfFile;
 
 function usePdf() {
+  const begin = useLatestRead();
   const [file, setFile] = useState<FileRecord | null>(null);
   const add = useCallback(async (files: File[]) => {
     const f = files.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("Choose a PDF file."); return; }
     if (f.size > MAX_PDF) { toast("PDFs are limited to 50 MB."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
-  }, []);
+    const active = begin();
+    const buf = await f.arrayBuffer();
+    if (active()) setFile({ id: 1, name: f.name, size: f.size, buf });
+  }, [begin]);
   return { file, setFile, add };
 }
 function useImage() {
@@ -42,14 +49,14 @@ function bytesBlob(bytes: Uint8Array, type: string) { return new Blob([bytes.sli
 function UploadPdf({ file, onFiles }: { file: FileRecord | null; onFiles: (fs: File[]) => void }) {
   return <UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={onFiles} title={file ? "Replace PDF" : "Drop a PDF here"} subtitle="Processed locally in your browser" compact={!!file} />;
 }
-function PdfShell({ file, onFiles, label, process, preview, options, onReset }: {
-  file: FileRecord | null; onFiles: (fs: File[]) => void; label: string;
+function PdfShell({ invalid, file, onFiles, label, process, preview, options, onReset }: {
+  invalid?: boolean; file: FileRecord | null; onFiles: (fs: File[]) => void; label: string;
   process: (f: FileRecord, setP: (pct: number, msg?: string) => void) => Promise<{ blob: Blob; name: string; meta: string }>;
   preview?: React.ReactNode; options?: React.ReactNode; onReset: () => void;
 }) {
   const { progress, result, setResult, busy, run, reset } = useProcessor();
   const runIt = () => run(async (setP) => { if (!file) return; setResult(await process(file, setP)); setP(100); });
-  return <Shell upload={<UploadPdf file={file} onFiles={onFiles} />} preview={preview} options={options} progress={progress} result={result} action={{ label, disabled: !file, busy, onClick: runIt }} onReset={() => { reset(); onReset(); }} />;
+  return <Shell upload={<UploadPdf file={file} onFiles={onFiles} />} preview={preview} options={options} progress={progress} result={result} action={{ label, disabled: !file || !!invalid, busy, onClick: runIt }} onReset={() => { reset(); onReset(); }} />;
 }
 
 export function PdfFormDataImporterTool() {
@@ -134,8 +141,11 @@ export function PdfBookmarkEditorTool() {
 
 export function PdfBlankPageInserterTool() {
   const {file,setFile,add}=usePdf();const [position,setPosition]=useState("end");
+  const info = usePdfInfo(file?.buf);
+  const invalid = position !== "end" && (!Number.isInteger(Number(position)) || Number(position) < 1 || (!!info.total && Number(position) > info.total + 1));
+  const error = info.total >= 2000 ? "Use a PDF with fewer than 2,000 pages." : invalid ? "Enter a valid insertion position or end." : "";
   const process=async(f:FileRecord,setP:(n:number,s?:string)=>void)=>{const { PDFDocument } = await import("@/lib/pdf-doc");const pdf=await PDFDocument.load(new Uint8Array(f.buf));const pages=pdf.getPages();if(pages.length>=2000)throw new Error("Insertion is limited to PDFs with fewer than 2,000 pages.");let index=position==="end"?pages.length:Number(position)-1;if(!Number.isInteger(index)||index<0||index>pages.length)throw new Error("Enter an insertion page from 1 through the current page count, or choose End.");const ref=pages[Math.max(0,Math.min(index,pages.length-1))];const size=ref?.getSize()??{width:612,height:792};pdf.insertPage(index,[size.width,size.height]);setP(80,"Saving PDF…");return{blob:bytesBlob(await pdf.save(),"application/pdf"),name:`${baseName(f.name)}_blank-page.pdf`,meta:`Inserted one blank page at position ${index+1}. Original page content retained.`};};
-  return <PdfShell file={file} onFiles={add} label="Insert blank page" process={process} options={<label className="block text-sm">Insert before page number or at end<input className="input mt-2 w-full" aria-label="Insert before page number or at end" value={position} onChange={e=>setPosition(e.target.value)} placeholder="end"/><span className="mt-1 block text-xs text-[var(--muted)]">Use “end” or a 1-based position before an existing page.</span></label>} onReset={()=>setFile(null)} />;
+  return <PdfShell file={file} onFiles={add} label="Insert blank page" invalid={!!error} preview={file && <PdfSummary info={info} />} process={process} options={<label className="block text-sm">Insert before page number or at end<GuidedInput error={error} className="input mt-2 w-full" aria-label="Insert before page number or at end" value={position} onChange={e=>setPosition(e.target.value)} placeholder="end"/><span className="mt-1 block text-xs text-[var(--muted)]">Use “end” to append or enter a position starting at 1{info.total ? " through " + (info.total + 1) : ""}.</span></label>} onReset={()=>setFile(null)} />;
 }
 
 export function PdfThumbnailExporterTool() {

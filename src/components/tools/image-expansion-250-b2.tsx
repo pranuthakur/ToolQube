@@ -1,5 +1,9 @@
 "use client";
 
+import { ImageFacts } from "./image-guidance";
+
+import { InlineValidationMessage } from "./media-guidance";
+
 import { useImageProcessor } from "./use-image-processor";
 
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +23,8 @@ const ensurePixelBudget = (width: number, height: number, limit = MAX_PIXELS) =>
   if (width < 1 || height < 1 || width * height > limit) throw new Error(`This operation is limited to ${limit.toLocaleString()} pixels to keep browser memory bounded.`);
 };
 
-function ImageShell({ img, pick, preview, options, action, progress, result, onReset }: {
+function ImageShell({ limit, img, pick, preview, options, action, progress, result, onReset }: {
+  limit?: number;
   img: ReturnType<typeof useImgState>["img"];
   pick: ReturnType<typeof useImgState>["pick"];
   preview?: React.ReactNode;
@@ -29,11 +34,12 @@ function ImageShell({ img, pick, preview, options, action, progress, result, onR
   result: { blob: Blob; name: string; meta: string } | null;
   onReset: () => void;
 }) {
+  const tooLarge = !!(img && limit && img.w * img.h > limit);
   return <Shell
     upload={<UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={pick} title={img ? "Drop a new image" : "Drop an image here"} subtitle={img ? "Replaces the current image" : "JPG, PNG or WebP · processed locally"} compact={!!img} />}
-    preview={<>{img && <div className="card p-4"><SectionLabel>Selected image · {img.w} × {img.h} px</SectionLabel><img src={img.url} alt="Selected image preview" className="mx-auto max-h-72 max-w-full object-contain" />{preview}</div>}</>}
+    preview={<>{img && <div className="card p-4"><ImageFacts img={img} />{tooLarge && <InlineValidationMessage>Resize the image to at most {limit?.toLocaleString("en-US")} pixels before processing.</InlineValidationMessage>}<img src={img.url} alt="Selected image preview" className="mx-auto max-h-72 max-w-full object-contain" />{preview}</div>}</>}
     options={options}
-    action={action}
+    action={{...action, disabled: action.disabled || tooLarge}}
     progress={progress}
     result={result}
     onReset={onReset}
@@ -105,7 +111,7 @@ export function ImageChannelClippingAnalyzerTool() {
       setResult({ blob: new Blob([text], { type: "text/csv" }), name: `${baseName(img.name)}-channel-clipping.csv`, meta: `${visible.toLocaleString()} visible pixels · alpha-zero pixels excluded · clipping cutoff ${cutoff}/255` }); setP(100);
     } finally { source.src = ""; canvas.width = 0; canvas.height = 0; }
   });
-  return <ImageShell img={img} pick={pick} options={<div className="card space-y-3 p-4"><label className="block text-sm">Clipping cutoff (0–8)<input aria-label="Clipping cutoff" type="number" min="0" max="8" className="input ml-2 w-24" value={cutoff} onChange={(e) => setCutoff(Math.max(0, Math.min(8, Number(e.target.value) || 0)))} /></label><p className="text-xs text-[var(--muted)]">Counts channel samples at or below the cutoff and at or above 255 minus the cutoff. This is a clipping diagnostic, not a histogram.</p>{result && summary.length > 0 && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Channel</th><th className="p-2">Near black</th><th className="p-2">Near white</th><th className="p-2">Mean</th></tr></thead><tbody>{summary.map((r) => <tr key={r.channel}><td className="p-2">{r.channel}</td><td className="p-2">{Number(r.dark).toFixed(2)}%</td><td className="p-2">{Number(r.bright).toFixed(2)}%</td><td className="p-2">{Number(r.mean).toFixed(2)}</td></tr>)}</tbody></table></div>}</div>} action={{ label: "Analyze channel clipping", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
+  return <ImageShell limit={MAX_PIXELS} img={img} pick={pick} options={<div className="card space-y-3 p-4"><label className="block text-sm">Clipping cutoff (0–8)<input aria-label="Clipping cutoff" type="number" min="0" max="8" className="input ml-2 w-24" value={cutoff} onChange={(e) => setCutoff(Math.max(0, Math.min(8, Number(e.target.value) || 0)))} /></label><p className="text-xs text-[var(--muted)]">Counts channel samples at or below the cutoff and at or above 255 minus the cutoff. This is a clipping diagnostic, not a histogram.</p>{result && summary.length > 0 && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Channel</th><th className="p-2">Near black</th><th className="p-2">Near white</th><th className="p-2">Mean</th></tr></thead><tbody>{summary.map((r) => <tr key={r.channel}><td className="p-2">{r.channel}</td><td className="p-2">{Number(r.dark).toFixed(2)}%</td><td className="p-2">{Number(r.bright).toFixed(2)}%</td><td className="p-2">{Number(r.mean).toFixed(2)}</td></tr>)}</tbody></table></div>}</div>} action={{ label: "Analyze channel clipping", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
 }
 
 export function ImagePrintSizeCalculatorTool() {
@@ -137,13 +143,13 @@ export function ImageFalseColorGeneratorTool() {
     }
     putPixels(canvas, data);
   };
-  const preview = previewNode(img, render, [palette]);
+  const preview = previewNode(img, render, [palette], false);
   const process = () => run(async (setP) => {
     if (!img) return; setP(15, "Mapping luminance to palette…");
     const output = await withCanvas(img, render, "false-color");
     setResult(output); setP(100);
   });
-  return <ImageShell img={img} pick={pick} preview={preview} options={<div className="card p-4"><label className="text-sm">Palette<select aria-label="False color palette" className="input ml-2 py-2" value={palette} onChange={(e) => setPalette(e.target.value)}><option value="thermal">Thermal</option><option value="ocean">Ocean</option><option value="sunset">Sunset</option></select></label><p className="mt-2 text-xs text-[var(--muted)]">Maps linear luminance through the selected multistop palette; source transparency is retained.</p></div>} action={{ label: "Generate false color", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
+  return <ImageShell limit={MAX_PIXELS} img={img} pick={pick} preview={preview} options={<div className="card p-4"><label className="text-sm">Palette<select aria-label="False color palette" className="input ml-2 py-2" value={palette} onChange={(e) => setPalette(e.target.value)}><option value="thermal">Thermal</option><option value="ocean">Ocean</option><option value="sunset">Sunset</option></select></label><p className="mt-2 text-xs text-[var(--muted)]">Maps linear luminance through the selected multistop palette; source transparency is retained.</p></div>} action={{ label: "Generate false color", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
 }
 
 export function ImageGradientMapEditorTool() {
@@ -156,9 +162,9 @@ export function ImageGradientMapEditorTool() {
     for (let i = 0; i < data.data.length; i += 4) { if (!data.data[i + 3]) continue; const [r, g, b] = ramp(stops, gray(data.data, i)); data.data[i] = r; data.data[i + 1] = g; data.data[i + 2] = b; }
     putPixels(canvas, data);
   };
-  const preview = previewNode(img, render, [shadow, mid, highlight]);
+  const preview = previewNode(img, render, [shadow, mid, highlight], false);
   const process = () => run(async (setP) => { if (!img) return; setP(15, "Applying luminance map…"); const out = await withCanvas(img, render, "gradient-map"); setResult(out); setP(100); });
-  return <ImageShell img={img} pick={pick} preview={preview} options={<div className="card flex flex-wrap gap-5 p-4"><ColorPicker label="Shadow color" value={shadow} onChange={setShadow} /><ColorPicker label="Midtone color" value={mid} onChange={setMid} /><ColorPicker label="Highlight color" value={highlight} onChange={setHighlight} /><p className="w-full text-xs text-[var(--muted)]">Three colors are mapped to shadow, middle and highlight luminance. Source alpha is retained.</p></div>} action={{ label: "Apply gradient map", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
+  return <ImageShell limit={MAX_PIXELS} img={img} pick={pick} preview={preview} options={<div className="card flex flex-wrap gap-5 p-4"><ColorPicker label="Shadow color" value={shadow} onChange={setShadow} /><ColorPicker label="Midtone color" value={mid} onChange={setMid} /><ColorPicker label="Highlight color" value={highlight} onChange={setHighlight} /><p className="w-full text-xs text-[var(--muted)]">Three colors are mapped to shadow, middle and highlight luminance. Source alpha is retained.</p></div>} action={{ label: "Apply gradient map", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
 }
 
 function ColorPicker({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
@@ -175,7 +181,7 @@ export function ImageExposureBracketingGeneratorTool() {
     for (let i = 0; i < data.data.length; i += 4) for (let c = 0; c < 3; c++) data.data[i + c] = exposeSrgb(data.data[i + c], 2 ** ev);
     putPixels(canvas, data);
   };
-  const preview = previewNode(img, renderPreview, [variants, range]);
+  const preview = previewNode(img, renderPreview, [variants, range], false);
   const process = () => run(async (setP) => {
     if (!img) return; ensurePixelBudget(img.w, img.h); const source = await loadSource(img.url); const { default: JSZip } = await loadJSZip(); const zip = new JSZip();
     try {
@@ -195,7 +201,7 @@ export function ImageExposureBracketingGeneratorTool() {
       setResult({ blob, name: `${baseName(img.name)}-exposure-bracket.zip`, meta: `${variants} PNG exposures · ${(-range).toFixed(2)} to +${range.toFixed(2)} EV · source alpha retained` }); setP(100);
     } finally { source.src = ""; }
   });
-  return <ImageShell img={img} pick={pick} preview={preview} options={<div className="card grid gap-4 p-4 sm:grid-cols-2"><label className="text-sm">Variant count<select aria-label="Variant count" className="input ml-2 py-2" value={variants} onChange={(e) => setVariants(Number(e.target.value))}>{[3, 5, 7].map((value) => <option key={value}>{value}</option>)}</select></label><label className="text-sm">Range (EV)<input aria-label="Exposure range EV" type="number" min="0.5" max="3" step="0.5" className="input ml-2 w-24" value={range} onChange={(e) => setRange(Math.max(0.5, Math.min(3, Number(e.target.value) || 2)))} /></label><p className="text-xs text-[var(--muted)] sm:col-span-2">Each PNG uses linear-light exposure scaling, preserving input alpha. Files are packaged in one ZIP.</p></div>} action={{ label: "Generate exposure bracket", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
+  return <ImageShell limit={MAX_PIXELS} img={img} pick={pick} preview={preview} options={<div className="card grid gap-4 p-4 sm:grid-cols-2"><label className="text-sm">Variant count<select aria-label="Variant count" className="input ml-2 py-2" value={variants} onChange={(e) => setVariants(Number(e.target.value))}>{[3, 5, 7].map((value) => <option key={value}>{value}</option>)}</select></label><label className="text-sm">Range (EV)<input aria-label="Exposure range EV" type="number" min="0.5" max="3" step="0.5" className="input ml-2 w-24" value={range} onChange={(e) => setRange(Math.max(0.5, Math.min(3, Number(e.target.value) || 2)))} /></label><p className="text-xs text-[var(--muted)] sm:col-span-2">Each PNG uses linear-light exposure scaling, preserving input alpha. Files are packaged in one ZIP.</p></div>} action={{ label: "Generate exposure bracket", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
 }
 
 function exposeSrgb(value: number, multiplier: number) { const srgb = value / 255, linear = srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4, exposed = Math.min(1, Math.max(0, linear * multiplier)); return Math.round(255 * (exposed <= 0.0031308 ? 12.92 * exposed : 1.055 * exposed ** (1 / 2.4) - 0.055)); }
@@ -223,7 +229,7 @@ export function ImageMorphologyEditorTool() {
       const blob = await canvasToBlob(canvas, "image/png"); setResult({ blob, name: `${baseName(img.name)}-${operation}-morphology.png`, meta: `${img.w} × ${img.h} px · binary luminance at threshold ${threshold} · ${kernel} × ${kernel} kernel · ${iterations} iteration(s)` }); setP(100);
     } finally { source.src = ""; canvas.width = 0; canvas.height = 0; }
   });
-  return <ImageShell img={img} pick={pick} options={<div className="card grid gap-4 p-4 sm:grid-cols-2"><label className="text-sm">Operation<select aria-label="Morphology operation" className="input ml-2 py-2" value={operation} onChange={(e) => setOperation(e.target.value)}><option value="erode">Erosion</option><option value="dilate">Dilation</option><option value="open">Opening</option><option value="close">Closing</option></select></label><label className="text-sm">Kernel<select aria-label="Kernel size" className="input ml-2 py-2" value={kernel} onChange={(e) => setKernel(Number(e.target.value))}><option value="3">3 × 3</option><option value="5">5 × 5</option><option value="7">7 × 7</option></select></label><label className="text-sm">Binary threshold<input aria-label="Binary threshold" className="input ml-2 w-24" type="number" min="1" max="254" value={threshold} onChange={(e) => setThreshold(Math.max(1, Math.min(254, Number(e.target.value) || 128)))} /></label><label className="text-sm">Iterations<input aria-label="Morphology iterations" className="input ml-2 w-20" type="number" min="1" max="3" value={iterations} onChange={(e) => setIterations(Math.max(1, Math.min(3, Number(e.target.value) || 1)))} /></label><p className="text-xs text-[var(--muted)] sm:col-span-2">Applies a square structuring element to a black/white luminance mask in a dedicated worker. Input is limited to 2 megapixels; transparent pixels count as background.</p></div>} action={{ label: "Apply morphology", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
+  return <ImageShell limit={MAX_MORPH_PIXELS} img={img} pick={pick} options={<div className="card grid gap-4 p-4 sm:grid-cols-2"><label className="text-sm">Operation<select aria-label="Morphology operation" className="input ml-2 py-2" value={operation} onChange={(e) => setOperation(e.target.value)}><option value="erode">Erosion</option><option value="dilate">Dilation</option><option value="open">Opening</option><option value="close">Closing</option></select></label><label className="text-sm">Kernel<select aria-label="Kernel size" className="input ml-2 py-2" value={kernel} onChange={(e) => setKernel(Number(e.target.value))}><option value="3">3 × 3</option><option value="5">5 × 5</option><option value="7">7 × 7</option></select></label><label className="text-sm">Binary threshold<input aria-label="Binary threshold" className="input ml-2 w-24" type="number" min="1" max="254" value={threshold} onChange={(e) => setThreshold(Math.max(1, Math.min(254, Number(e.target.value) || 128)))} /></label><label className="text-sm">Iterations<input aria-label="Morphology iterations" className="input ml-2 w-20" type="number" min="1" max="3" value={iterations} onChange={(e) => setIterations(Math.max(1, Math.min(3, Number(e.target.value) || 1)))} /></label><p className="text-xs text-[var(--muted)] sm:col-span-2">Applies a square structuring element to a black/white luminance mask in a dedicated worker. Input is limited to 2 megapixels; transparent pixels count as background.</p></div>} action={{ label: "Apply morphology", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
 }
 
 export function ImageChromaKeyTool() {
@@ -246,9 +252,9 @@ export function ImageChromaKeyTool() {
     }
     putPixels(canvas, data);
   };
-  const preview = previewNode(img, render, [keyColor, tolerance, softness, spill]);
+  const preview = previewNode(img, render, [keyColor, tolerance, softness, spill], false);
   const process = () => run(async (setP) => { if (!img) return; setP(10, "Removing selected background color…"); const out = await withCanvas(img, render, "chroma-key"); setResult(out); setP(100); });
-  return <ImageShell img={img} pick={pick} preview={preview} options={<div className="card space-y-4 p-4"><ColorPicker label="Background color to remove" value={keyColor} onChange={setKeyColor} /><label className="block text-sm">Color tolerance<input aria-label="Color tolerance" type="range" min="0" max="300" value={tolerance} onChange={(e) => setTolerance(Number(e.target.value))} className="mt-2 w-full accent-[var(--primary)]" /></label><label className="block text-sm">Edge softness<input aria-label="Edge softness" type="range" min="0" max="150" value={softness} onChange={(e) => setSoftness(Number(e.target.value))} className="mt-2 w-full accent-[var(--primary)]" /></label><label className="block text-sm">Spill reduction<input aria-label="Spill reduction" type="range" min="0" max="100" value={spill} onChange={(e) => setSpill(Number(e.target.value))} className="mt-2 w-full accent-[var(--primary)]" /></label><p className="text-xs text-[var(--muted)]">Soft edges use a linear alpha falloff around the selected RGB color. Output is PNG so transparency is retained.</p></div>} action={{ label: "Remove background color", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
+  return <ImageShell limit={MAX_PIXELS} img={img} pick={pick} preview={preview} options={<div className="card space-y-4 p-4"><ColorPicker label="Background color to remove" value={keyColor} onChange={setKeyColor} /><label className="block text-sm">Color tolerance<input aria-label="Color tolerance" type="range" min="0" max="300" value={tolerance} onChange={(e) => setTolerance(Number(e.target.value))} className="mt-2 w-full accent-[var(--primary)]" /></label><label className="block text-sm">Edge softness<input aria-label="Edge softness" type="range" min="0" max="150" value={softness} onChange={(e) => setSoftness(Number(e.target.value))} className="mt-2 w-full accent-[var(--primary)]" /></label><label className="block text-sm">Spill reduction<input aria-label="Spill reduction" type="range" min="0" max="100" value={spill} onChange={(e) => setSpill(Number(e.target.value))} className="mt-2 w-full accent-[var(--primary)]" /></label><p className="text-xs text-[var(--muted)]">Soft edges use a linear alpha falloff around the selected RGB color. Output is PNG so transparency is retained.</p></div>} action={{ label: "Remove background color", disabled: !img, busy, onClick: process }} progress={progress} result={result} onReset={reset} />;
 }
 
 const FORMATS = [{ name: "16:9 video", w: 16, h: 9 }, { name: "4:3 display", w: 4, h: 3 }, { name: "1:1 square", w: 1, h: 1 }, { name: "3:2 photo", w: 3, h: 2 }, { name: "4:5 portrait", w: 4, h: 5 }, { name: "9:16 story", w: 9, h: 16 }, { name: "A4 portrait", w: 210, h: 297 }];

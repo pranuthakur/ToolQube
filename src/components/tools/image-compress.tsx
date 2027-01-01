@@ -1,5 +1,9 @@
 "use client";
 
+import { ImageFacts, JpegHint } from "./image-guidance";
+
+import { InputGuidance } from "./media-guidance";
+
 import { useState, useCallback, useEffect, useRef } from "react";
 import { RotateCcw } from "lucide-react";
 import { UploadZone } from "@/components/upload-zone";
@@ -55,11 +59,13 @@ export function ImageCompressTool() {
   const [format, setFormat] = useState<OutFormat>("original");
   const [quality, setQuality] = useState(70);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
+  const request = useRef(0);
   const urlRef = useRef<string | null>(null);
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
   useEffect(() => {
     return () => {
+      request.current++;
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       if (resultUrl) URL.revokeObjectURL(resultUrl);
     };
@@ -77,25 +83,29 @@ export function ImageCompressTool() {
   const addFiles = useCallback(async (fs: File[]) => {
     const f = fs.find(isAcceptedImage);
     if (!f) { toast("⚠ Please drop a JPG, PNG or WebP image."); return; }
+    const id = ++request.current;
     const url = URL.createObjectURL(f);
     try {
       const el = new Image();
       el.src = url;
       await el.decode();
+      if (id !== request.current) { URL.revokeObjectURL(url); return; }
       const w = el.naturalWidth, h = el.naturalHeight;
       if (!w || !h) throw new Error("undecodable image");
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       urlRef.current = url;
       setImg({ file: f, name: f.name, size: f.size, type: f.type || mimeFromName(f.name), url, w, h });
-      setFormat("original");
+
       setResult(null);
     } catch {
       URL.revokeObjectURL(url);
+      if (id !== request.current) return;
       toast("⚠ That file couldn't be read as an image.");
     }
   }, [setResult]);
 
   const clearAll = useCallback(() => {
+    request.current++;
     if (urlRef.current) { URL.revokeObjectURL(urlRef.current); urlRef.current = null; }
     setImg(null);
     reset();
@@ -131,6 +141,7 @@ export function ImageCompressTool() {
     const blob = await new Promise<Blob | null>((resolve) =>
       c.toBlob(resolve, outMime, outIsPng ? undefined : quality / 100)
     );
+    if (urlRef.current !== img.url) return;
     if (!blob) throw new Error("Could not encode the compressed image.");
     if (blob.type !== outMime) throw new Error("The browser encoder cannot create " + outMime + ". Choose another format.");
     const delta = blob.size - img.size;
@@ -165,13 +176,11 @@ export function ImageCompressTool() {
           <img
             src={img.url}
             alt={img.name}
-            className="mx-auto max-h-44 rounded-lg border border-[var(--line)] bg-[repeating-conic-gradient(var(--line)_0%_25%,transparent_0%_50%)_0_0/16px_16px object-contain sm:mx-0"
+            className="mx-auto max-h-44 max-w-full rounded-lg sm:max-w-[45%] border border-[var(--line)] bg-[repeating-conic-gradient(var(--line)_0%_25%,transparent_0%_50%)_0_0/16px_16px object-contain sm:mx-0"
           />
           <div className="min-w-0 flex-1 text-sm">
             <p className="truncate font-semibold">{img.name}</p>
-            <p className="mt-1 text-[var(--muted)]">
-              {img.w}×{img.h} px · {fmtSize(img.size)}
-            </p>
+            <ImageFacts img={img} />
             {result && resultUrl && (
               <div className="mt-3 flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -193,6 +202,8 @@ export function ImageCompressTool() {
         <div className="card space-y-5 p-5">
           <div>
             <SectionLabel>Compression preset</SectionLabel>
+            {!outIsPng && <InputGuidance>Try Balanced (70%) first. Check the result size before reducing quality further. A specific file size cannot be guaranteed.</InputGuidance>}
+            {outMime === "image/jpeg" && img.type !== outMime && <JpegHint white />}
             <div className="flex flex-wrap gap-2">
               {PRESETS.map((p) => (
                 <button

@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Copy, Check, Eraser } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useRegexWorker, type RegexWorkerRequest } from "@/lib/use-regex-worker";
 import { SectionLabel } from "./shared";
+import { Alert, EmptyState, InputGuidance, InlineValidationMessage, validateRegexPattern } from "./guidance";
 
 async function copyText(text: string, okMsg = "📋 Copied to clipboard.") {
   try {
@@ -26,13 +27,17 @@ function useCopied(): [boolean, (t: string, msg?: string) => void] {
   return [copied, copy];
 }
 
-function TextArea({ value, onChange, placeholder, label, minH = "min-h-[200px]", maxLength }: {
-  value: string; onChange: (v: string) => void; placeholder?: string; label?: string; minH?: string; maxLength?: number;
+function TextArea({ value, onChange, placeholder, label, minH = "min-h-[200px]", maxLength, id }: {
+  value: string; onChange: (v: string) => void; placeholder?: string; label?: string; minH?: string; maxLength?: number; id?: string;
 }) {
+  const generated = useId();
+  const inputId = id ?? generated;
   return (
     <div>
-      {label && <SectionLabel>{label}</SectionLabel>}
+      {label && <label htmlFor={inputId} className="text-sm font-semibold">{label}</label>}
       <textarea
+        id={inputId}
+        aria-label={label}
         className={`input ${minH} w-full resize-y font-mono text-sm leading-relaxed`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -146,7 +151,9 @@ export function RegexTesterTool() {
     kind: "tester", pattern, flags: flagText, text, replacement: replaceWith,
   } : null, [pattern, flagText, text, replaceWith]);
   const { response, pending, cancel } = useRegexWorker(request);
-  const error = response && !response.ok ? response.error ?? "The regular expression could not be evaluated." : "";
+  const workerError = response && !response.ok ? response.error ?? "The regular expression could not be evaluated." : "";
+  const patternError = validateRegexPattern(pattern, flagText);
+  const error = patternError || workerError;
   const result = response?.ok && response.kind === "tester"
     ? { matches: response.matches ?? [], replaced: response.replaced ?? "", count: response.count ?? 0 }
     : { matches: [] as { index: number; text: string; groups: string[] }[], replaced: "", count: 0 };
@@ -162,6 +169,10 @@ export function RegexTesterTool() {
   return (
     <div className="space-y-6">
       <div className="card space-y-4 p-5">
+        <InputGuidance>
+          Enter a JavaScript regular expression and optional flags. Start with an example such as \b\w+@\w+\.\w+\b for email addresses.
+          The pattern is compiled locally and is not sent to a server.
+        </InputGuidance>
         <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
           <div>
             <SectionLabel>Pattern</SectionLabel>
@@ -174,10 +185,16 @@ export function RegexTesterTool() {
                 placeholder="e.g. \b\w+@\w+\.\w+\b"
                 spellCheck={false}
                 aria-label="Regex pattern"
+                aria-invalid={patternError ? true : undefined}
                 maxLength={2048}
               />
               <span className="font-mono text-[var(--muted)]">/</span>
             </div>
+            {pattern && (
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                Flags: g global · i case-insensitive · m multiline · s dotAll · u unicode · y sticky. You can toggle them below.
+              </p>
+            )}
           </div>
           <div>
             <SectionLabel>Flags</SectionLabel>
@@ -196,14 +213,26 @@ export function RegexTesterTool() {
             </div>
           </div>
         </div>
-        {error && <p role="status" className="text-sm text-red-600 dark:text-red-400">⚠ {error}</p>}
+        {!pattern ? (
+          <EmptyState
+            title="Enter a regular expression"
+            text="A pattern is required before matches or replacement text can be evaluated. Try \d{4}-\d{2}-\d{2} for ISO dates."
+          />
+        ) : error ? (
+          <>
+            <Alert tone="error" title="The regular expression is invalid">{error}</Alert>
+            <div role="status" className="sr-only">{error}</div>
+          </>
+        ) : (
+          <InputGuidance>Matches are counted and highlighted locally. Replacement tokens such as $1 and $& are supported by the selected flags.</InputGuidance>
+        )}
         <TextArea value={text} onChange={setText} label="Test string" placeholder="Paste text to test against…" minH="min-h-[160px]" maxLength={200_000} />
       </div>
       <div className="card p-5">
         <div className="flex items-center justify-between">
-          <SectionLabel>{pending ? "Checking pattern…" : `${result.count} match${result.count === 1 ? "" : "es"}`}</SectionLabel>
+          <SectionLabel>{pending ? "Checking pattern…" : pattern ? `${result.count} match${result.count === 1 ? "" : "es"}` : "Waiting for a pattern"}</SectionLabel>
           {pending && <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={cancel}>Cancel analysis</button>}
-          <CopyBtn text={result.replaced} label="Copy replaced text" disabled={!text} />
+          <CopyBtn text={result.replaced} label="Copy replaced text" disabled={!pattern || !text || Boolean(error)} />
         </div>
         {result.matches.length > 0 && (
           <div className="mt-3 max-h-64 space-y-1.5 overflow-auto">
@@ -225,7 +254,8 @@ export function RegexTesterTool() {
       </div>
       <div className="card p-5">
         <SectionLabel>Replace with (preview)</SectionLabel>
-        <input className="input w-full font-mono" value={replaceWith} onChange={(e) => setReplaceWith(e.target.value)} placeholder="$1, $&, $` etc. — blank = delete matches" aria-label="Replacement" maxLength={200_000} />
+        <input className="input w-full font-mono" value={replaceWith} onChange={(e) => setReplaceWith(e.target.value)} placeholder="$1, $&, $` etc. — blank = delete matches" aria-label="Replacement" aria-invalid={patternError ? true : undefined} maxLength={200_000} />
+        <p className="mt-1 text-xs text-[var(--muted)]">Use $1, $2 for capture groups, $& for the whole match and $$ for a literal dollar sign. Blank removes the matches.</p>
         <div className="mt-3">
           <SectionLabel>Replaced output</SectionLabel>
           <div className="input min-h-[120px] w-full whitespace-pre-wrap break-words bg-[var(--surface)] p-3 font-mono text-sm">
@@ -328,22 +358,46 @@ export function TextFindReplaceTool() {
     wholeWord, ignoreCase, all,
   } : null, [text, find, replace, regex, ignoreCase, wholeWord, all]);
   const { response, pending, cancel } = useRegexWorker(request);
+  const patternError = regex ? validateRegexPattern(find, "g") : "";
   const error = response && !response.ok ? response.error ?? "Invalid regular expression." : "";
+  const missingFind = Boolean(text) && !find.trim();
+  const blocked = Boolean(patternError) || missingFind;
   const output = response?.ok && response.kind === "replace" ? response.output ?? text : text;
   const count = response?.ok && response.kind === "replace" ? response.count ?? 0 : 0;
 
   return (
     <div className="space-y-6">
       <div className="card space-y-4 p-5">
-        <TextArea value={text} onChange={setText} label="Input text" minH="min-h-[200px]" maxLength={200_000} />
+        <InputGuidance>
+          Paste the text you want to change. Enter the text or pattern to find, then the replacement. By default the search is literal;
+          enable Regular expression to use pattern syntax such as \d+ or \w+.
+        </InputGuidance>
+        <TextArea value={text} onChange={setText} label="Input text" minH="min-h-[200px]" maxLength={200_000}
+          placeholder="Paste or type the text to search…" />
+        {!text ? (
+          <EmptyState
+            title="Paste or type text to search"
+            text="The input is empty, so there is nothing to replace. Example: replace “old” with “new” in a sentence."
+          />
+        ) : missingFind ? (
+          <Alert tone="error" title="Enter the text or pattern to find">
+            The input contains text but the Find field is blank. Example: find “old” and replace it with “new”.
+          </Alert>
+        ) : patternError ? (
+          <Alert tone="error" title="Invalid regular expression">{patternError}</Alert>
+        ) : error ? (
+          <Alert tone="error" title="The replacement could not be applied">{error}</Alert>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <SectionLabel>Find</SectionLabel>
-            <input className="input w-full font-mono" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Text or pattern to find" aria-label="Find" maxLength={2048} />
+            <input className="input w-full font-mono" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Text or pattern to find" aria-label="Find" aria-invalid={missingFind || Boolean(patternError) ? true : undefined} maxLength={2048} />
+            <p className="mt-1 text-xs text-[var(--muted)]">{regex ? "Regular expression pattern." : "Literal text. Turn on Regular expression for patterns."}</p>
           </div>
           <div>
             <SectionLabel>Replace with</SectionLabel>
             <input className="input w-full font-mono" value={replace} onChange={(e) => setReplace(e.target.value)} placeholder="Replacement (blank = delete)" aria-label="Replace with" maxLength={200_000} />
+            <p className="mt-1 text-xs text-[var(--muted)]">A blank replacement deletes every match. Capture-group tokens such as $1 work in regular-expression mode.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-4">
@@ -363,14 +417,23 @@ export function TextFindReplaceTool() {
             );
           })}
         </div>
-        {error && <p role="status" className="text-sm text-red-600 dark:text-red-400">⚠ {error}</p>}
-        {pending && <div className="flex items-center gap-3 text-sm text-[var(--muted)]" role="status"><span>Finding and replacing…</span><button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={cancel}>Cancel operation</button></div>}
-        {find && !pending && !error && <p className="text-sm text-[var(--muted)]">{count} replacement{count === 1 ? "" : "s"} made.</p>}
+        {(error || patternError || missingFind) ? (
+          <>
+            <Alert tone="error" title={patternError ? "Invalid regular expression" : missingFind ? "Enter the text or pattern to find" : "Processing failed"}>
+              {error || patternError || "Enter the text or pattern to find."}
+            </Alert>
+            <div role="status" className="sr-only">{error || patternError || "Enter the text or pattern to find."}</div>
+          </>
+        ) : pending ? (
+          <div className="flex items-center gap-3 text-sm text-[var(--muted)]" role="status"><span>Finding and replacing…</span><button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={cancel}>Cancel operation</button></div>
+        ) : find ? (
+          <p className="text-sm text-[var(--muted)]" role="status">{count} replacement{count === 1 ? "" : "s"} made.</p>
+        ) : null}
       </div>
       <div className="card p-5">
         <div className="flex items-center justify-between">
-          <SectionLabel>Output</SectionLabel>
-          <CopyBtn text={output} label="Copy output" disabled={!text || !find} />
+          <SectionLabel>{blocked ? "Output unchanged — fix the request" : "Output"}</SectionLabel>
+          <CopyBtn text={output} label="Copy output" disabled={blocked || !text} />
         </div>
         <div className="input mt-3 min-h-[200px] w-full whitespace-pre-wrap break-words bg-[var(--surface)] p-3 font-mono text-sm leading-relaxed">
           {output || <span className="text-[var(--muted)]">Result appears here…</span>}

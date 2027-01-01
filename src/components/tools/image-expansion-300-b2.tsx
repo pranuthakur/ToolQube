@@ -1,5 +1,9 @@
 "use client";
 
+import { ImageFacts } from "./image-guidance";
+
+import { InlineValidationMessage } from "./media-guidance";
+
 import { useImageProcessor } from "./use-image-processor";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -71,7 +75,7 @@ async function encodeWorkerImage(data: Uint8ClampedArray, width: number, height:
 
 function imagePreview(img: ReturnType<typeof useImgState>["img"], result: { blob: Blob; name: string; meta: string } | null, resultUrl: string) {
   if (!img) return null;
-  return <div className="card grid gap-4 p-4 sm:grid-cols-2"><div><SectionLabel>Original · {img.w} × {img.h}</SectionLabel><img src={img.url} alt="Original image" className="mx-auto max-h-64 max-w-full object-contain" /></div>{result?.blob.type.startsWith("image/") && resultUrl && <div><SectionLabel>Processed preview</SectionLabel><img src={resultUrl} alt="Processed preview" className="mx-auto max-h-64 max-w-full object-contain" /></div>}</div>;
+  return <div className="card grid gap-4 p-4 sm:grid-cols-2"><div><ImageFacts img={img} /><img src={img.url} alt="Original image" className="mx-auto max-h-64 max-w-full object-contain" /></div>{result?.blob.type.startsWith("image/") && resultUrl && <div><SectionLabel>Processed preview</SectionLabel><img src={resultUrl} alt="Processed preview" className="mx-auto max-h-64 max-w-full object-contain" /></div>}</div>;
 }
 
 function ImageLabPanel({ title, description, controls, onProcess, suffix }: {
@@ -90,8 +94,8 @@ function ImageLabPanel({ title, description, controls, onProcess, suffix }: {
   const resultUrl = useBlobUrl(result?.blob.type.startsWith("image/") ? result.blob : null);
   const preview = imagePreview(img, result, resultUrl);
   const options = <div className="card space-y-4 p-4"><SectionLabel>{title} settings</SectionLabel>{controls}{busy && <button className="btn btn-ghost px-3 py-2 text-sm" onClick={worker.cancel}>Cancel processing</button>}<p className="text-xs text-[var(--muted)]">{description} Processing is limited to 4 megapixels; temporary worker and canvas memory is released after each run.</p></div>;
-  return <Shell upload={upload} preview={<>{img && <p className="mb-3 text-sm">{img.name} · {img.w} × {img.h} px</p>}{preview}</>} options={options}
-    action={{ label: suffix, disabled: !img || busy, busy, onClick: process }} progress={progress} result={result} previewResult={result?.blob.type !== "application/json"} onReset={reset} />;
+  return <Shell upload={upload} preview={<>{img && <p className="mb-3 break-all text-sm">{img.name}</p>}{preview}{img && img.w * img.h > MAX_PIXELS && <InlineValidationMessage>Resize this image to 4 megapixels or less before processing.</InlineValidationMessage>}</>} options={options}
+    action={{ label: suffix, disabled: !img || img.w * img.h > MAX_PIXELS || busy, busy, onClick: process }} progress={progress} result={result} previewResult={result?.blob.type !== "application/json"} onReset={reset} />;
 }
 
 export function ImageColorCastAnalyzerTool() {

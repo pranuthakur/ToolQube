@@ -9,6 +9,7 @@ import {
   parseEntries, verifyChecksum, wifiPayload, type ChecksumAlgorithm, type VCardInput, type WifiSecurity,
 } from "@/lib/utility-500";
 import { Copy, Field, Output, Select, ToolError, useObjectUrl, useOperation } from "./expansion-shared";
+import { Alert, DisabledHint, EmptyState, InputGuidance, parseInteger, validateEmail } from "./guidance";
 
 const MAX_NAMES = 500;
 
@@ -25,7 +26,11 @@ export function RandomNamePicker() {
   const [picked, setPicked] = useState<string[] | null>(null);
   const [history, setHistory] = useState<string[][]>([]);
   const [error, setError] = useState("");
-
+  const countResult = parseInteger(count, { label: "Pick count", min: 1, max: MAX_NAMES });
+  const countIssue = countResult.error
+    || (withoutReplacement && entries.length > 0 && countResult.value !== undefined && countResult.value > entries.length
+      ? `Without replacement, the pick count cannot exceed the ${entries.length} entries.`
+      : "");
   function pick() {
     try {
       const n = Math.max(1, Math.floor(Number(count)) || 1);
@@ -35,12 +40,13 @@ export function RandomNamePicker() {
   }
 
   return <div className="grid gap-4">
+    <InputGuidance>Enter one or more names (one per line or comma-separated), choose how many to pick, and optionally pick without replacement. Selection uses crypto.getRandomValues with rejection sampling. Example: Alice, Bob, Carol.</InputGuidance>
     <div className="card grid gap-3 p-4 sm:p-6">
       <Field label="Names (one per line or comma-separated)">
         <textarea className="input w-full font-mono" rows={6} maxLength={200000} value={text}
           onChange={(e) => { setText(e.target.value); setPicked(null); }} placeholder={"Alice\nBob\nCarol"} />
       </Field>
-      <p className="text-xs text-[var(--desc)]">{entries.length} entr{entries.length === 1 ? "y" : "ies"} parsed (max {MAX_NAMES}). Selection uses crypto.getRandomValues with rejection sampling.</p>
+      <p className="text-xs text-[var(--desc)]">{entries.length} entr{entries.length === 1 ? "y" : "ies"} parsed (max {MAX_NAMES}).</p>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Pick count"><input className="input w-full" type="number" min="1" max={entries.length || 1} value={count} onChange={(e) => setCount(e.target.value)} /></Field>
         <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={withoutReplacement} onChange={(e) => setWithoutReplacement(e.target.checked)} /> Without replacement</label>
@@ -49,7 +55,10 @@ export function RandomNamePicker() {
           {(picked || history.length > 0) && <button className="btn btn-soft px-4 py-2" onClick={() => { setHistory([]); setPicked(null); }}>Reset history</button>}
         </div>
       </div>
+      {entries.length === 0 && <DisabledHint>Add at least one name to enable Pick.</DisabledHint>}
     </div>
+    {(countIssue || error) && <Alert tone="error" title="Cannot pick yet">{countIssue || error}</Alert>}
+    {!entries.length && <EmptyState title="Add names to pick from" text="Paste names one per line or comma-separated. Example: Alice, Bob, Carol." />}
     <ToolError message={error} />
     {picked && <div className="card grid gap-3 p-4 sm:p-6">
       <p className="text-sm font-semibold text-[var(--desc)]">Selected:</p>
@@ -74,7 +83,11 @@ export function RandomTeamGenerator() {
   const [teamSize, setTeamSize] = useState("");
   const [teams, setTeams] = useState<{ teams: string[][]; counts: number[] } | null>(null);
   const [error, setError] = useState("");
-
+  const teamCountResult = parseInteger(teamCount, { label: "Number of teams", min: 2, max: 100 });
+  const teamSizeResult = teamSize.trim() ? parseInteger(teamSize, { label: "Team size", min: 1, max: MAX_NAMES }) : { value: undefined };
+  const inputError = entries.length === 0
+    ? "Add at least one participant before generating teams."
+    : teamCountResult.error || teamSizeResult.error || "";
   function generate() {
     try {
       const size = teamSize.trim() === "" ? undefined : Number(teamSize);
@@ -83,6 +96,7 @@ export function RandomTeamGenerator() {
   }
 
   return <div className="grid gap-4">
+    <InputGuidance>Enter participants (one per line or comma-separated), choose 2–100 teams, and optionally set a fixed team size. Leave the size blank to balance teams automatically. Example: Alice, Bob, Carol, Dave.</InputGuidance>
     <div className="card grid gap-3 p-4 sm:p-6">
       <Field label="Participants (one per line or comma-separated)">
         <textarea className="input w-full font-mono" rows={7} maxLength={200000} value={text}
@@ -93,7 +107,10 @@ export function RandomTeamGenerator() {
         <Field label="Team size (optional)"><input className="input w-full" type="number" min="1" max={MAX_NAMES} value={teamSize} onChange={(e) => setTeamSize(e.target.value)} placeholder="Auto-balance" /></Field>
         <div className="flex items-end"><button className="btn btn-primary px-4 py-2" onClick={generate} disabled={entries.length === 0}>Generate teams</button></div>
       </div>
+      {entries.length === 0 && <DisabledHint>Add at least one participant to enable team generation.</DisabledHint>}
     </div>
+    {(inputError || error) && <Alert tone="error" title="Cannot generate teams yet">{inputError || error}</Alert>}
+    {!entries.length && <EmptyState title="Add participants to split into teams" text="Enter names one per line or comma-separated. Example: Alice, Bob, Carol, Dave." />}
     <ToolError message={error} />
     {teams && <div className="grid gap-3 sm:grid-cols-2">
       {teams.teams.map((team, i) => <div key={i} className="card p-4">
@@ -156,6 +173,7 @@ export function DecisionWheel() {
   }, [options]);
 
   return <div className="grid gap-4">
+    <InputGuidance>Enter options (one per line or comma-separated), load them onto the wheel, then spin. Choose whether the selected option is removed. The wheel uses a cryptographic random choice and respects reduced-motion preferences. Example: Pizza, Sushi, Tacos.</InputGuidance>
     <div className="card grid gap-3 p-4 sm:p-6">
       <Field label="Options (one per line or comma-separated)">
         <textarea className="input w-full font-mono" rows={6} maxLength={200000} value={text}
@@ -166,7 +184,11 @@ export function DecisionWheel() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={removeSelected} onChange={(e) => setRemoveSelected(e.target.checked)} /> Remove selected entries</label>
         <button className="btn btn-soft px-4 py-2" onClick={spin} disabled={options.length === 0 || spinning}>Spin</button>
       </div>
+      {entries.length === 0 && <DisabledHint>Add at least one option and click Load options to enable the wheel.</DisabledHint>}
+      {spinning && <DisabledHint>The wheel is spinning. Wait for the result before spinning again.</DisabledHint>}
     </div>
+    {error && <Alert tone="error" title="The wheel could not spin">{error} Try loading the options again or reducing the list.</Alert>}
+    {options.length === 0 && <EmptyState title="Load options to start the wheel" text="Add options and click Load options. Example: Pizza, Sushi, Tacos." />}
     <ToolError message={error} />
     {options.length > 0 && <div className="card grid gap-4 p-4 sm:grid-cols-[auto_1fr] sm:items-center sm:p-6">
       <div className="relative mx-auto h-56 w-56 sm:h-64 sm:w-64" aria-hidden="true">
@@ -199,10 +221,13 @@ export function WifiQrGenerator() {
     catch { return ""; }
   }, [ssid, password, security, hidden]);
   const pngUrl = useObjectUrl(op.result?.png ?? null);
-
+  const ssidIssue = !ssid.trim() ? "Network name (SSID) is required." : "";
+  const passwordIssue = security !== "nopass" && !password ? "A password is required for WPA/WEP networks." : "";
+  const inputError = ssidIssue || passwordIssue || (payload ? "" : "Could not build the Wi-Fi payload. Check the SSID and password.");
   return <div className="grid gap-4">
     <form className="card grid gap-3 p-4 sm:grid-cols-2 sm:p-6" onSubmit={(e) => {
       e.preventDefault();
+      if (inputError) { op.reset(); return; }
       void op.run(async () => {
         if (!payload) throw new Error("Fill in the network details first.");
         const QR = await import("qrcode");
@@ -213,12 +238,14 @@ export function WifiQrGenerator() {
         return { png, svg };
       });
     }}>
-      <Field label="Network name (SSID)"><input className="input w-full" autoComplete="off" value={ssid} onChange={(e) => { op.reset(); setSsid(e.target.value); }} /></Field>
+      <Field label="Network name (SSID)"><input className="input w-full" autoComplete="off" value={ssid} placeholder="MyNetwork" onChange={(e) => { op.reset(); setSsid(e.target.value); }} /></Field>
       <Select label="Security" value={security} choices={["WPA", "WEP", "nopass"]} change={(v) => { op.reset(); setSecurity(v as WifiSecurity); }} />
-      {security !== "nopass" && <Field label="Password"><input className="input w-full" type="password" autoComplete="new-password" value={password} onChange={(e) => { op.reset(); setPassword(e.target.value); }} /></Field>}
+      {security !== "nopass" && <Field label="Password"><input className="input w-full" type="password" autoComplete="new-password" value={password} placeholder="Network password" onChange={(e) => { op.reset(); setPassword(e.target.value); }} /></Field>}
       <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={hidden} onChange={(e) => { op.reset(); setHidden(e.target.checked); }} /> Hidden network</label>
       <div className="flex items-end"><button className="btn btn-primary px-4 py-2" disabled={op.busy}>Generate QR</button></div>
     </form>
+    <InputGuidance>Enter the network name and password (or choose no password for an open network) to build a standard WIFI QR payload. Credentials stay in this page only and are never persisted. Test the code with a camera before relying on it.</InputGuidance>
+    {(ssidIssue || passwordIssue || (payload ? "" : "Build the payload check failed.")) && <Alert tone="error" title="Cannot build this Wi-Fi QR yet">{ssidIssue || passwordIssue || "The payload is empty. Check the network name and password."}</Alert>}
     <p className="text-xs text-[var(--desc)]">Credentials stay in this page only and are never persisted. The QR encodes the standard WIFI: payload.</p>
     <ToolError message={op.error} />
     {op.result && <div className="card grid gap-3 p-4">
@@ -236,10 +263,14 @@ export function VcardGenerator() {
   const [form, setForm] = useState<VCardInput>(empty);
   const [vcf, setVcf] = useState("");
   const [error, setError] = useState("");
+  const nameIssue = !form.firstName.trim() || !form.lastName.trim() ? "First and last name are required for a vCard." : "";
+  const emailIssue = form.email && !validateEmail(form.email).value ? "Email is not a valid address." : "";
+  const inputError = nameIssue || emailIssue;
   const set = (key: keyof VCardInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((p) => ({ ...p, [key]: e.target.value }));
 
   function generate() {
+    if (inputError) { setError(inputError); return; }
     try { setVcf(buildVCard(form)); setError(""); }
     catch (e) { setVcf(""); setError(e instanceof Error ? e.message : "Could not build vCard."); }
   }
@@ -250,14 +281,15 @@ export function VcardGenerator() {
   }, [vcf]);
 
   return <div className="grid gap-4">
+    <InputGuidance>Fill in at least a first and last name to create a vCard. Add phone, email, address, website and notes as needed. The .vcf file can be imported into most contact managers. Example: First name “Ada”, Last name “Lovelace”, email “ada@example.com”.</InputGuidance>
     <div className="card grid gap-3 p-4 sm:grid-cols-2 sm:p-6">
-      <Field label="First name"><input className="input w-full" autoComplete="off" value={form.firstName} onChange={set("firstName")} /></Field>
-      <Field label="Last name"><input className="input w-full" autoComplete="off" value={form.lastName} onChange={set("lastName")} /></Field>
+      <Field label="First name"><input className="input w-full" autoComplete="off" value={form.firstName} placeholder="Ada" onChange={set("firstName")} /></Field>
+      <Field label="Last name"><input className="input w-full" autoComplete="off" value={form.lastName} placeholder="Lovelace" onChange={set("lastName")} /></Field>
       <Field label="Organization"><input className="input w-full" autoComplete="off" value={form.organization} onChange={set("organization")} /></Field>
       <Field label="Job title"><input className="input w-full" autoComplete="off" value={form.title} onChange={set("title")} /></Field>
       <Field label="Phone"><input className="input w-full" autoComplete="off" value={form.phone} onChange={set("phone")} /></Field>
-      <Field label="Email"><input className="input w-full" type="email" autoComplete="off" value={form.email} onChange={set("email")} /></Field>
-      <Field label="Website"><input className="input w-full" value={form.website} onChange={set("website")} /></Field>
+      <Field label="Email"><input className="input w-full" type="email" autoComplete="off" value={form.email} placeholder="ada@example.com" onChange={set("email")} /></Field>
+      <Field label="Website"><input className="input w-full" value={form.website} placeholder="https://example.com" onChange={set("website")} /></Field>
       <Field label="Street"><input className="input w-full" autoComplete="off" value={form.street} onChange={set("street")} /></Field>
       <Field label="City"><input className="input w-full" autoComplete="off" value={form.city} onChange={set("city")} /></Field>
       <Field label="Region / State"><input className="input w-full" autoComplete="off" value={form.region} onChange={set("region")} /></Field>
@@ -269,6 +301,7 @@ export function VcardGenerator() {
         <button className="btn btn-soft px-4 py-2" onClick={() => { setForm(empty); setVcf(""); setError(""); }}>Clear</button>
       </div>
     </div>
+    {(inputError || error) && <Alert tone="error" title="Cannot build this vCard yet">{inputError || error}</Alert>}
     <ToolError message={error} />
     {vcf && <div className="grid gap-4">
       {preview && <div className="card grid gap-1 p-4 text-sm">{preview.map((line, i) => <p key={i}>{line}</p>)}</div>}
@@ -288,7 +321,7 @@ export function FileChecksumVerifier() {
   const [result, setResult] = useState<{ actual: string; expected: string; match: boolean; size: number } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
+  const expectedIssue = !expected.trim() ? "Enter an expected checksum to enable verification." : "";
   async function verify() {
     if (!file) return;
     setBusy(true); setError(""); setResult(null);
@@ -302,14 +335,17 @@ export function FileChecksumVerifier() {
   }
 
   return <div className="grid gap-4">
+    <InputGuidance>Choose a checksum algorithm and paste the expected hex digest. The file is hashed locally in your browser and compared without uploading. SHA-256 is recommended for integrity checks; hexadecimal letters may be upper or lower case, and common whitespace is ignored.</InputGuidance>
     <UploadZone accept={{}} autoSavePdf={false} multiple={false} onFiles={([next]) => { setFile(next); setResult(null); setError(""); }}
       title="Drop any file to verify" subtitle={`Up to ${Math.floor(CHECKSUM_FILE_LIMIT / 1048576)} MiB. Hashed locally in your browser.`} />
     {file && <div className="card grid gap-3 p-4 sm:grid-cols-2 sm:p-6">
       <p className="text-sm font-semibold sm:col-span-2">{file.name} <span className="font-normal text-[var(--desc)]">({(file.size / 1024).toFixed(1)} KiB)</span></p>
       <Select label="Algorithm" value={algorithm} choices={[...CHECKSUM_ALGORITHMS]} change={(v) => setAlgorithm(v as ChecksumAlgorithm)} />
-      <Field label="Expected checksum"><input className="input w-full font-mono" value={expected} onChange={(e) => setExpected(e.target.value)} placeholder="Paste the expected hex digest" /></Field>
+      <Field label="Expected checksum"><input className="input w-full font-mono" value={expected} placeholder="Paste the expected hex digest" onChange={(e) => setExpected(e.target.value)} /></Field>
       <div className="sm:col-span-2"><button className="btn btn-primary px-5 py-2.5" disabled={busy || !expected.trim()} onClick={verify}>{busy ? "Hashing…" : "Verify checksum"}</button></div>
     </div>}
+    {expectedIssue && <DisabledHint>Paste the expected checksum to enable Verify checksum. Example: a 64-character SHA-256 hex digest.</DisabledHint>}
+    {(expectedIssue || error) && <Alert tone="error" title="Cannot verify this checksum yet">{expectedIssue || error}</Alert>}
     <ToolError message={error} />
     {result && <div className="card grid gap-3 p-4 sm:p-6">
       <p className={`text-lg font-bold ${result.match ? "text-green-600" : "text-red-500"}`}>{result.match ? "Match — file integrity verified" : "Mismatch — file differs from expected checksum"}</p>

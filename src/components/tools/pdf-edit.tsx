@@ -1,5 +1,9 @@
 "use client";
 
+import { PdfSummary, usePdfInfo, takePdf, useLatestRead } from "./pdf-guidance";
+
+import { GuidedInput, InputGuidance } from "./media-guidance";
+
 import { useState, useCallback, useEffect } from "react";
 import { loadJSZip } from "@/lib/lazy-deps";
 import { UploadZone } from "@/components/upload-zone";
@@ -15,19 +19,23 @@ const tick = () => new Promise((r) => setTimeout(r, 25));
    ============================================================ */
 export function CompressTool() {
   const [file, setFile] = useState<PdfFile | null>(null);
+  const begin = useLatestRead();
+  const info = usePdfInfo(file?.buf, true);
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
   const addFile = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const current = begin();
+    const buf = await f.arrayBuffer();
+    if (!current()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
     setResult(null);
   }, [setResult]);
 
   const process = () => run(async (setP) => {
-    const { PDFDocument } = await import("@/lib/pdf-doc");
     setP(15, "Parsing PDF…");
-    const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
+    const doc = await takePdf(file!.buf);
     setP(55, "Rebuilding object streams…");
     await tick();
     const bytes = await doc.save({ useObjectStreams: true });
@@ -45,7 +53,7 @@ export function CompressTool() {
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Lossless rebuild with optimized object streams — may not shrink the file" />}
       preview={file && (
-        <p className="text-sm">Input: <span className="font-semibold">{file.name}</span> · {fmtSize(file.size)}</p>
+        <><PdfSummary info={info} /><InputGuidance>For scanned documents, reducing image size before creating the PDF can save more space. This tool preserves image quality.</InputGuidance><p className="break-all text-sm">Input: <span className="font-semibold">{file.name}</span> · {fmtSize(file.size)}</p></>
       )}
       action={{ label: "Optimize PDF", disabled: !file, busy, onClick: process }}
       progress={progress} result={result} onReset={reset}
@@ -60,6 +68,7 @@ interface JpgPage { name: string; url: string }
 
 export function PdfToJpgTool() {
   const [file, setFile] = useState<PdfFile | null>(null);
+  const begin = useLatestRead();
   const [scale, setScale] = useState("1.5");
   const [gallery, setGallery] = useState<{ pages: JpgPage[]; zip: Blob; name: string } | null>(null);
   const pages = gallery?.pages;
@@ -70,7 +79,10 @@ export function PdfToJpgTool() {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
     setGallery(null);
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const current = begin();
+    const buf = await f.arrayBuffer();
+    if (!current()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
   }, []);
 
   useEffect(() => () => { pages?.forEach((p) => URL.revokeObjectURL(p.url)); }, [pages]);
@@ -169,6 +181,8 @@ const WM_POSITIONS: Record<string, [number, number]> = {
 
 export function WatermarkTool() {
   const [file, setFile] = useState<PdfFile | null>(null);
+  const begin = useLatestRead();
+  const info = usePdfInfo(file?.buf, true);
   const [text, setText] = useState("CONFIDENTIAL");
   const [pos, setPos] = useState("center");
   const [opacity, setOpacity] = useState(0.25);
@@ -179,14 +193,17 @@ export function WatermarkTool() {
   const addFile = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const current = begin();
+    const buf = await f.arrayBuffer();
+    if (!current()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
   }, []);
 
   const process = () => run(async (setP) => {
     if (!text.trim()) throw new Error("Enter watermark text");
-    const { PDFDocument, StandardFonts, rgb, degrees } = await import("@/lib/pdf-doc");
+    const { StandardFonts, rgb, degrees } = await import("@/lib/pdf-doc");
     setP(15, "Loading document…");
-    const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
+    const doc = await takePdf(file!.buf);
     const font = await doc.embedFont(StandardFonts.HelveticaBold);
     const [fx, fy] = WM_POSITIONS[pos];
     const pages = doc.getPages();
@@ -214,12 +231,12 @@ export function WatermarkTool() {
   return (
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Your text is stamped locally — nothing uploaded" />}
-      preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
+      preview={file && <><p className="break-all text-sm">Document: <span className="font-semibold">{file.name}</span></p><PdfSummary info={info} /></>}
       options={file && (
         <div className="space-y-5">
           <div className="space-y-2">
             <SectionLabel>Watermark text</SectionLabel>
-            <input className="input max-w-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. CONFIDENTIAL" />
+            <GuidedInput aria-label="Watermark text" error={!text.trim() ? "Enter watermark text." : ""} className="input max-w-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. CONFIDENTIAL" />
           </div>
           <div className="space-y-2">
             <SectionLabel>Position</SectionLabel>
@@ -284,21 +301,28 @@ const PN_POSITIONS: Record<string, [number, number, "left" | "center" | "right"]
 
 export function PageNumbersTool() {
   const [file, setFile] = useState<PdfFile | null>(null);
+  const begin = useLatestRead();
+  const info = usePdfInfo(file?.buf, true);
   const [pos, setPos] = useState("bottom-center");
   const [format, setFormat] = useState("decimal");
-  const [start, setStart] = useState(1);
+  const [startValue, setStart] = useState("1");
+  const start = Number(startValue);
+  const startError = !startValue || !Number.isInteger(start) || start < 0 ? "Enter a whole starting number of 0 or more." : "";
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
   const addFile = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const current = begin();
+    const buf = await f.arrayBuffer();
+    if (!current()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
   }, []);
 
   const process = () => run(async (setP) => {
-    const { PDFDocument, StandardFonts, rgb } = await import("@/lib/pdf-doc");
+    const { StandardFonts, rgb } = await import("@/lib/pdf-doc");
     setP(15, "Loading document…");
-    const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
+    const doc = await takePdf(file!.buf);
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const [fx, fy, align] = PN_POSITIONS[pos];
     const pages = doc.getPages();
@@ -321,7 +345,7 @@ export function PageNumbersTool() {
   return (
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a PDF here" subtitle="Clean, automatic page numbering" />}
-      preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
+      preview={file && <><p className="break-all text-sm">Document: <span className="font-semibold">{file.name}</span></p><PdfSummary info={info} /></>}
       options={file && (
         <div className="grid gap-5 sm:grid-cols-3">
           <div className="space-y-2">
@@ -342,11 +366,11 @@ export function PageNumbersTool() {
           </div>
           <div className="space-y-2">
             <SectionLabel>Start at</SectionLabel>
-            <input type="number" min={0} step={1} className="input" value={start} onChange={(e) => setStart(Math.max(0, Math.trunc(+e.target.value || 0)))} />
+            <GuidedInput aria-label="Start at" error={startError} type="number" min={0} step={1} className="input" value={startValue} onChange={(e) => setStart(e.target.value)} />
           </div>
         </div>
       )}
-      action={{ label: "Add page numbers", disabled: !file, busy, onClick: process }}
+      action={{ label: "Add page numbers", disabled: !file || !!startError, busy, onClick: process }}
       progress={progress} result={result} onReset={reset}
     />
   );
@@ -364,6 +388,8 @@ const AI_POSITIONS: Record<string, [number, number]> = {
 
 export function AddImagesTool() {
   const [file, setFile] = useState<PdfFile | null>(null);
+  const begin = useLatestRead();
+  const info = usePdfInfo(file?.buf, true);
   const [img, setImg] = useState<{ name: string; buf: ArrayBuffer; type: string; w: number; h: number } | null>(null);
   const [pos, setPos] = useState("bottom-right");
   const [sizePct, setSizePct] = useState("20");
@@ -372,7 +398,10 @@ export function AddImagesTool() {
   const addPdf = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const current = begin();
+    const buf = await f.arrayBuffer();
+    if (!current()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
   }, []);
 
   const addImg = useCallback(async (fs: File[]) => {
@@ -394,9 +423,8 @@ export function AddImagesTool() {
   }, []);
 
   const process = () => run(async (setP) => {
-    const { PDFDocument } = await import("@/lib/pdf-doc");
     setP(15, "Loading document…");
-    const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
+    const doc = await takePdf(file!.buf);
     const image = img!.type === "image/png"
       ? await doc.embedPng(new Uint8Array(img!.buf))
       : await doc.embedJpg(new Uint8Array(img!.buf));
@@ -426,11 +454,13 @@ export function AddImagesTool() {
           <div>
             <SectionLabel>1 · Your PDF</SectionLabel>
             <UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addPdf} title="Drop PDF here" compact />
+            {file && <PdfSummary info={info} />}
             {file && <p className="mt-2 truncate text-xs text-[var(--muted)]">{file.name}</p>}
           </div>
           <div>
             <SectionLabel>2 · Image to insert (JPG/PNG)</SectionLabel>
             <UploadZone accept={{ "image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"] }} multiple={false} onFiles={addImg} title="Drop image here" compact />
+            {file && !img && <InputGuidance>Select a JPG or PNG to insert.</InputGuidance>}
             {img && <p className="mt-2 truncate text-xs text-[var(--muted)]">{img.name} · {img.w}×{img.h}</p>}
           </div>
         </div>

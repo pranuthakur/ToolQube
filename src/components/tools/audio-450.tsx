@@ -1,5 +1,7 @@
 "use client";
 
+import { GuidedInput, InputGuidance } from "./media-guidance";
+
 import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
@@ -159,14 +161,17 @@ function AudioTool({ mode }: { mode: Mode }) {
         {decoded.length === 1 ? decoded[0].duration.toFixed(3) + " s · " + decoded[0].sampleRate.toLocaleString() + " Hz · " + (decoded[0].numberOfChannels === 1 ? "Mono" : "Stereo")
           : decoded.length + " files · " + totalSeconds.toFixed(3) + " s combined"}
       </p>}
-      {mode === "speed" && singleReady && <Field label="Speed factor (0.25–4)"><input className="input w-full" type="number" min="0.25" max="4" step="any" value={factor}
+      {mode === "merge" && decoded.length === 1 && <InputGuidance>Select at least two audio files together to merge them.</InputGuidance>}
+      {mode === "speed" && singleReady && Number(factor) >= 0.25 && Number(factor) <= 4 &&
+        <InputGuidance>Expected output: ≈ {Number((totalSeconds / Number(factor)).toPrecision(6))} s. Speed also changes pitch.</InputGuidance>}
+      {mode === "speed" && singleReady && <Field label="Speed factor (0.25–4)"><GuidedInput className="input w-full" type="number" min="0.25" max="4" step="any" value={factor}
         onChange={(e) => { output.reset(); setFactor(e.target.value); }} /></Field>}
-      {mode === "normalize" && singleReady && <Field label="Target peak level (dBFS, −60 to 0)"><input className="input w-full" type="number" min="-60" max="0" step="any" value={targetDb}
+      {mode === "normalize" && singleReady && <Field label="Target peak level (dBFS, −60 to 0)"><GuidedInput className="input w-full" type="number" min="-60" max="0" step="any" value={targetDb}
         onChange={(e) => { output.reset(); setTargetDb(e.target.value); }} /></Field>}
       {mode === "mono" && singleReady && <Select label="Channel mix" value={mixMode} choices={["average", "left", "right"]}
         change={(v) => { output.reset(); setMixMode(v); }} />}
       {mode === "silence" && <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Duration (seconds)"><input className="input w-full" type="number" min="0.1" max={SILENCE_MAX_SECONDS} step="any" value={duration}
+        <Field label="Duration (seconds)"><GuidedInput className="input w-full" type="number" min="0.1" max={SILENCE_MAX_SECONDS} step="any" value={duration}
           onChange={(e) => { output.reset(); setDuration(e.target.value); }} /></Field>
         <Field label="Sample rate"><select className="input w-full" value={rate} onChange={(e) => { output.reset(); setRate(e.target.value); }}>
           {[8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000].map((r) => <option key={r} value={r}>{r} Hz</option>)}

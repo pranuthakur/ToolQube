@@ -1,5 +1,7 @@
 "use client";
 
+import { InlineValidationMessage } from "./media-guidance";
+
 import { useEffect, useRef, useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { PDF_ACCEPT } from "@/lib/utils";
@@ -100,14 +102,14 @@ function PdfSecurity({ protect }: { protect: boolean }) {
             <label key={label} className="block font-medium">{label}
               <input className="mt-1 block w-full rounded-xl border border-current/30 bg-transparent p-3"
                 type={visible ? "text" : "password"} ref={i ? confirm : password} autoComplete="off"
-                autoCapitalize="none" spellCheck={false} required />
+                autoCapitalize="none" spellCheck={false} required aria-describedby={error ? "pdf-password-error" : undefined} onChange={() => setError("")} />
             </label>)}
           <button className="btn btn-secondary" aria-pressed={visible} onClick={() => show(!visible)}>
             {visible ? "Hide password" : "Show password"}
           </button>
         </fieldset>
       </>}
-      {error && <p role="alert" className="text-red-700 dark:text-red-400">{error}</p>}
+      {error && <InlineValidationMessage id="pdf-password-error">{error}</InlineValidationMessage>}
     </div>}
     action={{ label: protect ? "Protect PDF" : "Unlock PDF", disabled: !file, busy: !!pct, onClick: run }}
     progress={pct ? {pct, msg: pct < 35 ? "Loading security engine…" : pct < 55 ? "Checking PDF…" : protect ? "Encrypting…" : "Decrypting…"} : null}

@@ -1,5 +1,9 @@
 "use client";
 
+import { pageError, useLatestRead } from "./pdf-guidance";
+
+import { GuidedInput, InputGuidance } from "./media-guidance";
+
 import { useState, useCallback, useRef, useLayoutEffect } from "react";
 import { loadJSZip } from "@/lib/lazy-deps";
 import { usePdfThumbs } from "@/hooks/use-pdf-thumbs";
@@ -36,14 +40,16 @@ export function MergeTool() {
   const [files, setFiles] = useState<PdfFile[]>([]);
   const { progress, result, setResult, busy, run, reset } = useDocumentProcessor(files);
   const seq = useRef(0);
+  const generation = useRef(0);
 
   const addFiles = useCallback(async (fs: File[]) => {
     const pdfs = fs.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
     if (!pdfs.length) { toast("⚠ Please drop PDF files only."); return; }
+    const id = generation.current;
     const items = await Promise.all(pdfs.map(async (f) => ({
       id: ++seq.current, name: f.name, size: f.size, buf: await f.arrayBuffer(),
     })));
-    setFiles((p) => [...p, ...items]);
+    if (id === generation.current) setFiles((p) => [...p, ...items]);
   }, []);
 
   const move = (id: number, dir: -1 | 1) =>
@@ -60,7 +66,10 @@ export function MergeTool() {
     const out = await PDFDocument.create();
     for (let i = 0; i < files.length; i++) {
       setP((i / files.length) * 90, `Merging ${files[i].name}…`);
-      const src = await PDFDocument.load(new Uint8Array(files[i].buf), { ignoreEncryption: true });
+      const src = await PDFDocument.load(new Uint8Array(files[i].buf), { ignoreEncryption: true }).catch(() => {
+        throw new Error("Cannot read " + files[i].name + ". Remove it and choose a valid PDF.");
+      });
+      if (src.isEncrypted) throw new Error(files[i].name + " is protected. Replace it with an unlocked copy before merging.");
       const pages = await out.copyPages(src, src.getPageIndices());
       pages.forEach((p) => out.addPage(p));
       await tick();
@@ -77,12 +86,12 @@ export function MergeTool() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <SectionLabel>Merge order</SectionLabel>
-            <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => setFiles([])}>Clear all</button>
+            <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => { generation.current++; setFiles([]); }}>Clear all</button>
           </div>
           <PdfFileList files={files} onRemove={(id) => setFiles((p) => p.filter((f) => f.id !== id))} onMove={move} />
         </div>
       )}
-      action={{ label: "Merge PDFs", disabled: files.length < 2, busy, onClick: process }}
+      action={{ hint: files.length < 2 ? "Select at least two PDF files to merge." : "Files merge from top to bottom. Use the arrows to change their order.", label: "Merge PDFs", disabled: files.length < 2, busy, onClick: process }}
       progress={progress}
       result={result}
       onReset={reset}
@@ -96,19 +105,27 @@ export function MergeTool() {
 export function SplitTool() {
   const [file, setFile] = useState<PdfFile | null>(null);
   const [mode, setMode] = useState<"range" | "all" | "selected">("range");
-  const [from, setFrom] = useState(1);
-  const [to, setTo] = useState(1);
+  const [first, setFrom] = useState("1");
+  const [last, setTo] = useState("1");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const { progress, result, setResult, busy, run, reset } = useDocumentProcessor(file);
   const thumbs = usePdfThumbs(file?.buf ?? null);
   const count = thumbs.count;
+  const total = thumbs.total ?? count;
+  const from = Number(first), to = Number(last);
+  const fromError = pageError(from, total);
+  const toError = pageError(to, total) || (!fromError && to < from ? "The last page must be at least the first page." : "");
 
+  const begin = useLatestRead();
   const addFile = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
-    setSelected(new Set()); setMode("range"); setFrom(1); setTo(1);
-  }, []);
+    const active = begin();
+    const buf = await f.arrayBuffer();
+    if (!active()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
+    setSelected(new Set()); setMode("range"); setFrom("1"); setTo("1");
+  }, [begin]);
 
   const toggle = (i: number) => setSelected((s) => {
     const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n;
@@ -116,6 +133,7 @@ export function SplitTool() {
 
   const process = () => run(async (setP) => {
     const { PDFDocument } = await import("@/lib/pdf-doc");
+    if (mode === "range" && (fromError || toError)) throw new Error(fromError || toError);
     const doc = await PDFDocument.load(new Uint8Array(file!.buf), { ignoreEncryption: true });
     const base = baseName(file!.name);
     if (mode === "all") {
@@ -137,7 +155,7 @@ export function SplitTool() {
       return;
     }
     const idx = mode === "range"
-      ? Array.from({ length: Math.max(0, Math.min(to, count) - from + 1) }, (_, k) => from - 1 + k)
+      ? Array.from({ length: Math.max(0, Math.min(to, total) - from + 1) }, (_, k) => from - 1 + k)
       : [...selected].sort((a, b) => a - b);
     if (!idx.length) throw new Error("No pages selected");
     setP(20, "Copying pages…");
@@ -157,10 +175,11 @@ export function SplitTool() {
       preview={file && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {fmtSize(file.size)}{count ? ` · ${count} pages` : ""}</span></p>
-            <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => { setFile(null); setSelected(new Set()); }}>Remove</button>
+            <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {fmtSize(file.size)}{count ? ` · ${total} pages` : ""}</span></p>
+            <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => { begin(); setFile(null); setSelected(new Set()); }}>Remove</button>
           </div>
           {thumbs.loading && <p className="text-sm text-[var(--muted)]">Rendering page previews…</p>}
+          {total > count && <InputGuidance>Thumbnails show the first {count} pages.</InputGuidance>}
           {count > 0 && (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
               {Array.from({ length: count }, (_, i) => (
@@ -181,17 +200,19 @@ export function SplitTool() {
               <button key={v} onClick={() => setMode(v)} className={`btn px-4 py-2 text-sm ${mode === v ? "btn-primary" : "btn-soft"}`}>{l}</button>
             ))}
           </div>
+          {mode === "range" && <InputGuidance>Choose pages from 1 to {total}. Use the same number twice for a single page.</InputGuidance>}
           {mode === "range" && (
-            <div className="flex items-center gap-3">
-              <label className="text-sm text-[var(--muted)]">From <input type="number" min={1} max={count} value={from} onChange={(e) => setFrom(+e.target.value)} className="input ml-2 w-20" /></label>
-              <label className="text-sm text-[var(--muted)]">To <input type="number" min={1} max={count} value={to} onChange={(e) => setTo(+e.target.value)} className="input ml-2 w-20" /></label>
+            <div className="grid grid-cols-2 items-start gap-3">
+              <label className="grid min-w-0 gap-1 text-sm text-[var(--muted)]">From <GuidedInput aria-label="From" error={fromError} type="number" min={1} max={total} value={first} onChange={(e) => { reset(); setFrom(e.target.value); }} className="input w-20" /></label>
+              <label className="grid min-w-0 gap-1 text-sm text-[var(--muted)]">To <GuidedInput aria-label="To" error={toError} type="number" min={1} max={total} value={last} onChange={(e) => { reset(); setTo(e.target.value); }} className="input w-20" /></label>
             </div>
           )}
         </div>
       )}
       action={{
+        hint: mode === "selected" && !selected.size ? "Select at least one thumbnail to extract." : undefined,
         label: mode === "all" ? "Split all pages" : "Extract pages",
-        disabled: !file || !count || (mode === "selected" && selected.size === 0) || (mode === "range" && to < from),
+        disabled: !file || !count || (mode === "selected" && selected.size === 0) || (mode === "range" && !!(fromError || toError)),
         busy, onClick: process,
       }}
       progress={progress}
@@ -212,13 +233,18 @@ export function RotateTool() {
   const { progress, result, setResult, busy, run, reset } = useDocumentProcessor(file);
   const thumbs = usePdfThumbs(file?.buf ?? null);
   const count = thumbs.count;
+  const total = thumbs.total ?? count;
 
+  const begin = useLatestRead();
   const addFile = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const active = begin();
+    const buf = await f.arrayBuffer();
+    if (!active()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
     setPicked(new Set()); setMode("all");
-  }, []);
+  }, [begin]);
 
   const process = () => run(async (setP) => {
     const { PDFDocument, degrees } = await import("@/lib/pdf-doc");
@@ -247,7 +273,8 @@ export function RotateTool() {
       previewError={thumbs.error}
       preview={file && (
         <div className="space-y-4">
-          <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {count ? `${count} pages` : ""}</span></p>
+          <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {count ? `${total} pages` : ""}</span></p>
+          {mode === "pick" && total > count && <InputGuidance>Thumbnails show the first {count} pages.</InputGuidance>}
           {mode === "pick" && count > 0 && (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
               {Array.from({ length: count }, (_, i) => (
@@ -276,6 +303,7 @@ export function RotateTool() {
       )}
       action={{
         label: "Rotate PDF",
+        hint: mode === "pick" && !picked.size ? "Select at least one page to rotate." : undefined,
         disabled: !file || (mode === "pick" && picked.size === 0),
         busy, onClick: process,
       }}
@@ -295,13 +323,18 @@ export function ExtractTool() {
   const { progress, result, setResult, busy, run, reset } = useDocumentProcessor(file);
   const thumbs = usePdfThumbs(file?.buf ?? null);
   const count = thumbs.count;
+  const total = thumbs.total ?? count;
 
+  const begin = useLatestRead();
   const addFile = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const active = begin();
+    const buf = await f.arrayBuffer();
+    if (!active()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
     setSelected(new Set());
-  }, []);
+  }, [begin]);
 
   const process = () => run(async (setP) => {
     const { PDFDocument } = await import("@/lib/pdf-doc");
@@ -317,7 +350,7 @@ export function ExtractTool() {
   });
 
   const removeFile = () => {
-    setFile(null);
+    begin(); setFile(null);
     setSelected(new Set());
     reset();
   };
@@ -329,12 +362,13 @@ export function ExtractTool() {
       preview={file && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {count ? `${count} pages` : ""}</span></p>
+            <p className="truncate text-sm font-medium">{file.name} <span className="text-[var(--muted)]">· {count ? `${total} pages` : ""}</span></p>
             <div className="flex shrink-0 items-center gap-3">
               {count > 0 && <button className="text-xs font-semibold text-[var(--primary)]" onClick={() => setSelected(new Set())}>Clear selection</button>}
               <button type="button" aria-label="Remove PDF" className="text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)]" onClick={removeFile}>Remove</button>
             </div>
           </div>
+          {total > count && <InputGuidance>Thumbnails show the first {count} pages.</InputGuidance>}
           {count > 0 && (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
               {Array.from({ length: count }, (_, i) => (
@@ -347,7 +381,7 @@ export function ExtractTool() {
           )}
         </div>
       )}
-      action={{ label: `Extract ${selected.size || ""} page(s)`, disabled: !file || selected.size === 0, busy, onClick: process }}
+      action={{ hint: file && !selected.size ? "Select at least one page to extract." : undefined, label: `Extract ${selected.size || ""} page(s)`, disabled: !file || selected.size === 0, busy, onClick: process }}
       progress={progress}
       result={result}
       onReset={removeFile}
@@ -370,21 +404,24 @@ export function OrganizeTool() {
   const thumbs = usePdfThumbs(file?.buf ?? null);
   const count = thumbs.count || order.length;
 
+  const begin = useLatestRead();
   const addFile = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
+    const active = begin();
     const buf = await f.arrayBuffer();
     try {
       const { PDFDocument } = await import("@/lib/pdf-doc");
       const doc = await PDFDocument.load(new Uint8Array(buf), { ignoreEncryption: true });
       const n = doc.getPageCount();
+      if (!active()) return;
       setFile({ id: 1, name: f.name, size: f.size, buf });
       setOrder(Array.from({ length: n }, (_, i) => i));
       setRots({}); setDeleted(new Set());
     } catch {
       toast("⚠ Couldn't read that PDF — the file may be corrupted or empty.");
     }
-  }, []);
+  }, [begin]);
 
   const move = (pos: number, dir: -1 | 1) => setOrder((o) => {
     const j = pos + dir;
@@ -466,7 +503,7 @@ export function OrganizeTool() {
           </div>
         </div>
       )}
-      action={{ label: "Save organized PDF", disabled: !file || kept === 0, busy, onClick: process }}
+      action={{ hint: file && !kept ? "Restore at least one page to save the PDF." : undefined, label: "Save organized PDF", disabled: !file || kept === 0, busy, onClick: process }}
       progress={progress}
       result={result}
       onReset={reset}
@@ -482,7 +519,7 @@ function ToolShell({ upload, preview, previewError, options, action, progress, r
   preview?: React.ReactNode;
   previewError?: string | null;
   options?: React.ReactNode;
-  action: { label: string; disabled: boolean; busy: boolean; onClick: () => void };
+  action: { hint?: string; label: string; disabled: boolean; busy: boolean; onClick: () => void };
   progress: Progress | null;
   result: { blob: Blob; name: string; meta: string } | null;
   onReset: () => void;
@@ -493,6 +530,7 @@ function ToolShell({ upload, preview, previewError, options, action, progress, r
       {preview}
       {previewError && <p role="alert" className="text-sm">Could not read the PDF preview. Check that the file is valid and not password-protected, then try again.</p>}
       {options}
+      {action.hint && !previewError && <InputGuidance>{action.hint}</InputGuidance>}
       <ProcessingProgress pct={progress?.pct ?? null} msg={progress?.msg} />
       {result && <ResultCard blob={result.blob} filename={result.name} meta={result.meta} onReset={onReset} />}
       <div>

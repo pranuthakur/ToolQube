@@ -1,5 +1,7 @@
 "use client";
 
+import { GuidedInput, InputGuidance, InlineValidationMessage, MediaDurationDisplay, SuccessFeedback, segment } from "./media-guidance";
+
 import { useRef, useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
@@ -11,7 +13,7 @@ import {
   aspectCanvas, ASPECT_RATIOS, detectBlackFrames, exportVideoProcessed, extractVideoAudio,
   painterAspectRatio, painterBorderPadding, painterBrightnessContrast, painterBlur,
   painterFreezeFrame, painterImageWatermark, painterSaturation, painterTextWatermark,
-  paddedDimensions, probeVideoBlob, supportedVideoMime, VIDEO_EXPORT_MAX_SECONDS,
+  paddedDimensions, probeVideoBlob, supportedVideoMime, supportsVideoExport, VIDEO_EXPORT_MAX_SECONDS,
   type Align9, type AspectPreset, type FramePainter, type WatermarkPosition,
 } from "@/lib/video-500";
 import { encodeWavChannels } from "@/lib/audio-450";
@@ -68,13 +70,22 @@ function VideoFxTool({ mode }: { mode: Mode }) {
   const drag = useRef<{ startX: number; startY: number } | null>(null);
 
   const duration = meta?.duration ?? 0;
+  const range = segment(start, end, duration);
+  const expected = range.length === undefined ? undefined : mode === "loop"
+    ? range.length * Number(loopCount) : mode === "speed" ? range.length / Number(rate) : range.length;
+  const rangeError = expected && expected > VIDEO_EXPORT_MAX_SECONDS
+    ? "Output exceeds 60 seconds. Shorten the segment or adjust the settings." : "";
+  const audioUnsupported = mode === "extract-audio" && (typeof MediaRecorder === "undefined" ||
+    !["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].some(type => MediaRecorder.isTypeSupported(type)) ||
+    !("captureStream" in HTMLVideoElement.prototype));
   const mime = typeof MediaRecorder !== "undefined" ? supportedVideoMime() : null;
-  const exportSupported = mime !== null && mode !== "extract-audio" && mode !== "blackframes";
+  const exportSupported = supportsVideoExport() && mode !== "extract-audio" && mode !== "blackframes";
   const isAnalysis = mode === "blackframes" || mode === "extract-audio";
 
   function reset() {
     output.reset(); metaOp.reset(); reportOp.reset();
     setFile(null); setMeta(null); setStart("0"); setEnd(""); setIncludeAudio(mode !== "mute" && mode !== "freeze");
+    setRate("1.5"); setLoopCount("3"); setFreezeTime("1"); setFreezeDuration("3");
     setProgress(""); setBlurRegion(null); setWmImage((img) => { img?.close(); return null; });
   }
 
@@ -146,7 +157,7 @@ function VideoFxTool({ mode }: { mode: Mode }) {
       void output.run((signal) => withLocalVideo(file, signal, async (video) => {
         const b = bounds();
         const result = await extractVideoAudio(video, signal, b.start, b.end);
-        if (!result.hasAudio) throw new Error("No audio track was captured — this video may not contain audio, or the browser cannot capture it.");
+        if (!result.hasAudio) throw new Error("No audio track was captured. Check that the video has audio or try another browser.");
         return { blob: result.blob, name: "video-audio.wav", note: "Extracted " + result.duration.toFixed(2) + " s of audio as 16-bit PCM WAV." } satisfies VideoOut;
       }));
       return;
@@ -249,14 +260,20 @@ function VideoFxTool({ mode }: { mode: Mode }) {
         {mode === "blur" && blurRegion && <div className="pointer-events-none absolute border-2 border-dashed border-white"
           style={{ left: blurRegion.x * 100 + "%", top: blurRegion.y * 100 + "%", width: blurRegion.w * 100 + "%", height: blurRegion.h * 100 + "%" }} />}
       </div>}
-      {ready && <p className="text-sm tabular-nums">{duration.toFixed(3)} s · {meta!.width} × {meta!.height}</p>}
+      {ready && <>
+        <MediaDurationDisplay duration={duration} length={needsSegment ? range.length : undefined} expected={(mode === "loop" && Number.isInteger(Number(loopCount)) && Number(loopCount) >= 2 && Number(loopCount) <= 20) || mode === "speed" ? expected : undefined} />
+        <p className="text-sm tabular-nums">{meta!.width} × {meta!.height} px</p>
+        {audioUnsupported && <InlineValidationMessage>This browser cannot capture audio from video. Try a browser with media capture and audio recording support.</InlineValidationMessage>}
+        {mode === "extract-audio" && !audioUnsupported && <InputGuidance>Choose a video with an audio track. The selected audio is saved as WAV.</InputGuidance>}
+        {!needsSegment && !isAnalysis && mode !== "freeze" && duration > VIDEO_EXPORT_MAX_SECONDS && <InlineValidationMessage>Trim the video to 60 seconds or less first.</InlineValidationMessage>}
+      </>}
       {ready && !exportSupported && !isAnalysis &&
         <p role="alert" className="text-sm font-semibold">This browser cannot encode video locally{mime ? " in a supported format" : ""}. Exports need Chrome, Edge or Safari with MediaRecorder support.</p>}
       {ready && <div className="grid gap-3 sm:grid-cols-2">
         {needsSegment && <>
-          <Field label="Start (seconds)"><input className="input w-full" type="number" min="0" max={duration} step="any" value={start}
+          <Field label="Start (seconds)"><GuidedInput className="input w-full" type="number" min="0" max={duration} step="any" error={range.startError} value={start}
             onChange={(e) => { output.reset(); setStart(e.target.value); }} /></Field>
-          <Field label="End (seconds)"><input className="input w-full" type="number" min="0" max={duration} step="any" value={end}
+          <Field label="End (seconds)"><GuidedInput className="input w-full" type="number" min="0" max={duration} step="any" error={range.endError || rangeError} value={end}
             onChange={(e) => { output.reset(); setEnd(e.target.value); }} /></Field>
         </>}
         {mode === "speed" && <Field label="Speed"><select className="input w-full" value={rate} onChange={(e) => { output.reset(); setRate(e.target.value); }}>
@@ -271,34 +288,34 @@ function VideoFxTool({ mode }: { mode: Mode }) {
           </select></Field>
           {wmKind === "text" && <>
             <Field label="Text"><input className="input w-full" maxLength={80} value={wmText} onChange={(e) => { output.reset(); setWmText(e.target.value); }} /></Field>
-            <Field label="Font size (px at 720p)"><input className="input w-full" type="number" min="8" max="200" step="1" value={wmSize}
+            <Field label="Font size (px at 720p)"><GuidedInput className="input w-full" type="number" min="8" max="200" step="1" value={wmSize}
               onChange={(e) => { output.reset(); setWmSize(e.target.value); }} /></Field>
           </>}
           {wmKind === "image" && <Field label="Image (PNG/JPEG/WebP)"><input className="input w-full" type="file" accept="image/png,image/jpeg,image/webp"
             onChange={(e) => { output.reset(); void pickImage(e.target.files ? [...e.target.files] : []); }} /></Field>}
-          {wmKind === "image" && <Field label="Width (% of frame)"><input className="input w-full" type="number" min="2" max="80" step="1" value={wmWidth}
+          {wmKind === "image" && <Field label="Width (% of frame)"><GuidedInput className="input w-full" type="number" min="2" max="80" step="1" value={wmWidth}
             onChange={(e) => { output.reset(); setWmWidth(e.target.value); }} /></Field>}
-          <Field label="Opacity (0.05–1)"><input className="input w-full" type="number" min="0.05" max="1" step="0.05" value={wmOpacity}
+          <Field label="Opacity (0.05–1)"><GuidedInput className="input w-full" type="number" min="0.05" max="1" step="0.05" value={wmOpacity}
             onChange={(e) => { output.reset(); setWmOpacity(e.target.value); }} /></Field>
         </>}
         {mode === "brightness" && <>
-          <Field label="Brightness (0–2)"><input className="input w-full" type="number" min="0" max="2" step="0.05" value={bright}
+          <Field label="Brightness (0–2)"><GuidedInput className="input w-full" type="number" min="0" max="2" step="0.05" value={bright}
             onChange={(e) => { output.reset(); setBright(e.target.value); }} /></Field>
-          <Field label="Contrast (0–2)"><input className="input w-full" type="number" min="0" max="2" step="0.05" value={contrast}
+          <Field label="Contrast (0–2)"><GuidedInput className="input w-full" type="number" min="0" max="2" step="0.05" value={contrast}
             onChange={(e) => { output.reset(); setContrast(e.target.value); }} /></Field>
         </>}
-        {mode === "saturation" && <Field label="Saturation (0 = grayscale, 1 = normal, 2 = vivid)"><input className="input w-full" type="number" min="0" max="2" step="0.05" value={saturation}
+        {mode === "saturation" && <Field label="Saturation (0 = grayscale, 1 = normal, 2 = vivid)"><GuidedInput className="input w-full" type="number" min="0" max="2" step="0.05" value={saturation}
           onChange={(e) => { output.reset(); setSaturation(e.target.value); }} /></Field>}
         {mode === "blur" && <>
-          <Field label="Blur radius (px)"><input className="input w-full" type="number" min="1" max="40" step="1" value={blurRadius}
+          <Field label="Blur radius (px)"><GuidedInput className="input w-full" type="number" min="1" max="40" step="1" value={blurRadius}
             onChange={(e) => { output.reset(); setBlurRadius(e.target.value); }} /></Field>
           <p className="pb-2 text-xs text-[var(--desc)] sm:col-span-2">{blurRegion ? "Region selected — drag again to change, or export for full-frame blur by clearing below." : "Drag on the preview to blur only a region; leave unset for full-frame blur."}
             {blurRegion && <button type="button" className="btn btn-soft ml-2 px-2 py-0.5 text-xs" onClick={() => { output.reset(); setBlurRegion(null); }}>Clear region</button>}</p>
         </>}
         {mode === "border" && <>
-          <Field label="Padding (px)"><input className="input w-full" type="number" min="0" max="400" step="1" value={padding}
+          <Field label="Padding (px)"><GuidedInput className="input w-full" type="number" min="0" max="400" step="1" value={padding}
             onChange={(e) => { output.reset(); setPadding(e.target.value); }} /></Field>
-          <Field label="Border (px)"><input className="input w-full" type="number" min="0" max="100" step="1" value={border}
+          <Field label="Border (px)"><GuidedInput className="input w-full" type="number" min="0" max="100" step="1" value={border}
             onChange={(e) => { output.reset(); setBorder(e.target.value); }} /></Field>
           <Field label="Background color"><input className="input w-full" type="color" value={bgColor}
             onChange={(e) => { output.reset(); setBgColor(e.target.value); }} /></Field>
@@ -318,15 +335,15 @@ function VideoFxTool({ mode }: { mode: Mode }) {
           <Field label="Background color"><input className="input w-full" type="color" value={bgColor}
             onChange={(e) => { output.reset(); setBgColor(e.target.value); }} /></Field>
         </>}
-        {mode === "loop" && <Field label="Repetitions (2–20)"><input className="input w-full" type="number" min="2" max="20" step="1" value={loopCount}
+        {mode === "loop" && <Field label="Repetitions (2–20)"><GuidedInput className="input w-full" type="number" min="2" max="20" step="1" value={loopCount}
           onChange={(e) => { output.reset(); setLoopCount(e.target.value); }} /></Field>}
         {mode === "freeze" && <>
-          <Field label="Frame timestamp (s)"><input className="input w-full" type="number" min="0" max={duration} step="any" value={freezeTime}
+          <Field label="Frame timestamp (s)"><GuidedInput className="input w-full" type="number" min="0" max={duration} step="any" error={Number(freezeTime) >= duration ? "Choose a frame before the video ends." : ""} value={freezeTime}
             onChange={(e) => { output.reset(); setFreezeTime(e.target.value); }} /></Field>
-          <Field label="Freeze duration (s, max 60)"><input className="input w-full" type="number" min="0.5" max={VIDEO_EXPORT_MAX_SECONDS} step="any" value={freezeDuration}
+          <Field label="Freeze duration (s, max 60)"><GuidedInput className="input w-full" type="number" min="0.5" max={VIDEO_EXPORT_MAX_SECONDS} step="any" value={freezeDuration}
             onChange={(e) => { output.reset(); setFreezeDuration(e.target.value); }} /></Field>
         </>}
-        {mode === "blackframes" && <Field label="Darkness threshold (luma 0–255)"><input className="input w-full" type="number" min="1" max="64" step="1" value={blackThreshold}
+        {mode === "blackframes" && <Field label="Darkness threshold (luma 0–255)"><GuidedInput className="input w-full" type="number" min="1" max="64" step="1" value={blackThreshold}
           onChange={(e) => { reportOp.reset(); setBlackThreshold(e.target.value); }} /></Field>}
         {!["mute", "freeze", "blackframes", "extract-audio"].includes(mode) &&
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={includeAudio}
@@ -334,10 +351,13 @@ function VideoFxTool({ mode }: { mode: Mode }) {
         {mode === "speed" && <p className="text-xs text-[var(--desc)] sm:col-span-2">Speed changes tempo and pitch together — the export sounds chipmunked or slowed, matching the video.</p>}
         {mode === "blur" && <p className="text-xs text-[var(--desc)] sm:col-span-2">Blur is a visual effect and is not guaranteed to be irreversible privacy redaction.</p>}
       </div>}
-      {progress && <p role="status" className="text-sm tabular-nums">{progress}</p>}
-      {ready && (isAnalysis || exportSupported) && <Actions label={exportLabel} busy={busy} reset={reset} />}
+      {output.busy && progress && <p role="status" className="text-sm tabular-nums">{progress}</p>}
+      {ready && (audioUnsupported || (!isAnalysis && !exportSupported)) &&
+        <button type="button" className="btn btn-soft justify-self-start px-4 py-2" onClick={reset}>Reset</button>}
+      {ready && !audioUnsupported && (isAnalysis || exportSupported) && <Actions label={exportLabel} busy={busy} reset={reset} />}
       {resultUrl && mode !== "extract-audio" && <video ref={mediaPlayerRef} controls playsInline preload="metadata" className="max-h-80 w-full rounded-xl bg-black" src={resultUrl} aria-label="Exported video" />}
       {output.result && <>
+        <SuccessFeedback>Export ready.</SuccessFeedback>
         {output.result.note && <p className="text-sm text-[var(--desc)]">{output.result.note}</p>}
         {mode === "extract-audio" && resultUrl && <audio ref={mediaPlayerRef} controls className="w-full" src={resultUrl} aria-label="Extracted audio" />}
         <ResultCard blob={output.result.blob} filename={output.result.name} preview={false} />

@@ -1,5 +1,7 @@
 "use client";
 
+import { InputGuidance, InlineValidationMessage, MediaDurationDisplay } from "./media-guidance";
+
 import { useCallback, useRef, useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
@@ -10,7 +12,8 @@ import { MAX_VIDEO_CLIPS, paintFit, sourceSize, videoSegments, withVideoBatch, w
 import { channelMatrix, detectScenes, elapsedStamp, fadeOpacity, makePixelator, mixChannels, sharpenPixels } from "@/lib/video-effects-550";
 import { writeLocalZip } from "@/lib/zip-550";
 import { Actions, Output, ToolError, useObjectUrl, useOperation } from "./expansion-shared";
-import { Control, initialValues, type Input, type Values } from "./mission-550-shared";
+import { MediaControl } from "./media-control";
+import { initialValues, type Input, type Values } from "./mission-550-shared";
 
 const accept = { "video/mp4": [".mp4", ".m4v"], "video/webm": [".webm"], "video/ogg": [".ogv"], "video/quicktime": [".mov"] };
 const numeric = (name: string, label: string, initial: string, min: number, max: number): Input => ({ name, label, initial, min, max, type: "number" });
@@ -37,6 +40,20 @@ function VideoWorkspace({ tool }: { tool: TimelineTool }) {
   const [progress, setProgress] = useState(0);
   const output = useOperation<VideoResults>();
   const inputUrl = useObjectUrl(tool.sourcePreview ? files[0] ?? null : null);
+  const metadata = useOperation<number[]>();
+  const durations = metadata.result;
+  const total = durations?.reduce((sum, value) => sum + value, 0);
+  const errors: Record<string, string> = {};
+  if (tool.multiple) {
+    for (const key of ["width", "height"]) {
+      if (Number(values[key]) % 2) errors[key] = "Use an even number of pixels.";
+    }
+  }
+  if (total && tool === split && values.times) {
+    try { videoSegments(values.times, total); }
+    catch (error) { if (error instanceof Error) errors.times = error.message; }
+  }
+  if (total && Number(values.in) + Number(values.out) > total) errors.out = "Combined fades must fit within the video.";
   function move(from: number, to: number) {
     output.reset();
     setFiles((previous) => {
@@ -51,8 +68,24 @@ function VideoWorkspace({ tool }: { tool: TimelineTool }) {
     void output.run((signal) => tool.process(files, values, signal, setProgress));
   }}>
     <UploadZone accept={accept} multiple={tool.multiple ?? false} autoSavePdf={false} onFiles={(picked) => {
-      output.reset(); setFiles(picked);
+      output.reset(); setFiles(picked); metadata.reset();
+      if (picked.length && picked.length <= MAX_VIDEO_CLIPS) void metadata.run(async signal => {
+        const seconds = [];
+        for (const file of picked) {
+          signal.throwIfAborted();
+          seconds.push(await withLocalVideo(file, signal, video => video.duration));
+        }
+        return seconds;
+      });
     }} />
+    {metadata.busy && <p role="status">Reading clip durations…</p>}
+    {metadata.error && !output.error && <ToolError message={metadata.error} />}
+    {tool.multiple && <InputGuidance>Select 2–6 clips together, up to 128 MiB total. The first clip cannot move up and the last cannot move down.</InputGuidance>}
+    {tool === split && <InputGuidance>Enter 1–12 increasing times in seconds, separated by commas. Leave at least 0.4 seconds per segment.</InputGuidance>}
+    {total !== undefined && <>
+      {tool.multiple ? <p role="status">Combined duration: {total} s</p> : <MediaDurationDisplay duration={total} />}
+      {(total > 60 || durations?.some(d => d < 0.4)) && <InlineValidationMessage>Use clips of at least 0.4 seconds each and up to 60 seconds total.</InlineValidationMessage>}
+    </>}
     {inputUrl && <video className="max-h-80 w-full rounded-xl bg-black" aria-label="Original video" ref={mediaPlayerRef} src={inputUrl} controls playsInline preload="metadata" />}
     {!!files.length && <ol className="grid min-w-0 gap-2">
       {files.map((file, index) => <li className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--elevated)] p-3" key={index}>
@@ -64,14 +97,14 @@ function VideoWorkspace({ tool }: { tool: TimelineTool }) {
       </li>)}
     </ol>}
     <div className="grid gap-3 sm:grid-cols-2">
-      {tool.fields.map((field) => <Control key={field.name} field={field} value={values[field.name]} change={(value) => {
+      {tool.fields.map((field) => <MediaControl error={errors[field.name]} key={field.name} field={field} value={values[field.name]} change={(value) => {
         output.reset(); setValues((old) => ({ ...old, [field.name]: value }));
       }} />)}
     </div>
     {tool.note && <p className="text-sm text-[var(--desc)]">{tool.note}</p>}
     <p className="text-sm text-[var(--desc)]">Local exports use supported MP4 or WebM codecs. Keep this tab visible during recording. {tool.fields.includes(silentField) && "Select silent output if your browser cannot record audio. Sources without audio stay silent."}</p>
     <Actions label={tool.action} busy={output.busy} reset={() => {
-      output.reset(); setFiles([]); setValues(initialValues(tool.fields));
+      output.reset(); metadata.reset(); setFiles([]); setValues(initialValues(tool.fields));
     }} />
     {output.busy && <progress max={1} value={progress || undefined} aria-label="Local video export progress" className="w-full" />}
     <ToolError message={output.error} />
@@ -279,7 +312,7 @@ export function VideoSceneDetector() {
     <UploadZone accept={accept} multiple={false} autoSavePdf={false} onFiles={(files) => { output.reset(); setFile(files[0]); }} />
     {file && <p className="break-all text-sm">{file.name}</p>}
     {url && <video className="max-h-96 w-full rounded-xl bg-black" src={url} controls playsInline preload="metadata" aria-label="Scene preview" ref={attachPlayer} />}
-    <div className="grid gap-3 sm:grid-cols-2">{sceneFields.map((field) => <Control key={field.name} field={field} value={values[field.name]}
+    <div className="grid gap-3 sm:grid-cols-2">{sceneFields.map((field) => <MediaControl key={field.name} field={field} value={values[field.name]}
       change={(value) => { output.reset(); setValues((old) => ({ ...old, [field.name]: value })); }} />)}</div>
     <p className="text-sm text-[var(--desc)]">Heuristic RGB differences across up to 240 sampled frames. Lower thresholds flag more motion and lighting changes. Reported times have sample-interval precision.</p>
     <Actions label="Detect scene changes" busy={output.busy} reset={() => { output.reset(); setFile(undefined); setValues(initialValues(sceneFields)); }} />

@@ -9,6 +9,26 @@ import { toast } from "@/lib/toast";
 
 const tick = () => new Promise((r) => setTimeout(r, 20));
 
+async function extractPdfText(buf: ArrayBuffer): Promise<string> {
+  const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
+  ensurePdfWorker();
+  const pdf = await loadPdfDocument(new Uint8Array(buf.slice(0)));
+  try {
+    const pages: string[] = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const content = await (await pdf.getPage(n)).getTextContent();
+      pages.push(content.items.map((item: any) => ("str" in item ? item.str : "")).join(" "));
+    }
+    return pages.join("\n");
+  } finally {
+    await pdf.destroy();
+  }
+}
+
+function normalizeText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
 function usePdfFile() {
   const [file, setFile] = useState<PdfFile | null>(null);
   const addFile = async (fs: File[]) => {
@@ -224,50 +244,71 @@ export function PdfRepairTool() {
     run(async (setP) => {
       if (!file) return;
       const { PDFDocument } = await import("@/lib/pdf-doc");
+      const header = new Uint8Array(file.buf, 0, Math.min(5, file.buf.byteLength));
+      if (file.buf.byteLength === 0) throw new Error("This file is empty. Choose a PDF file.");
+      if (String.fromCharCode(...header) !== "%PDF-") throw new Error("This file is not a PDF. Choose a PDF file.");
       let method = "";
       let bytes: Uint8Array | null = null;
+      let inputPages = 0;
       // Attempt 1: strict-ish pdf-lib reload + resave (fixes xref/trailer damage)
       try {
         setP(15, "Trying structure rebuild…");
         const doc = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: true });
+        if (doc.isEncrypted) throw new Error("This PDF is protected. Use an unlocked copy.");
+        inputPages = doc.getPageCount();
+        if (inputPages < 1) throw new Error("This PDF has no pages.");
+        const inputText = await extractPdfText(file.buf);
         method = "structure rebuild";
         bytes = await doc.save();
+        // Verify the rebuilt output is readable and preserves content.
+        const verifyDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        if (verifyDoc.getPageCount() !== inputPages) throw new Error("Repair did not preserve the page count.");
+        if (verifyDoc.isEncrypted) throw new Error("Repair produced a protected PDF.");
+        const outputText = await extractPdfText(bytes.buffer as ArrayBuffer);
+        if (normalizeText(inputText) !== normalizeText(outputText)) throw new Error("Repair did not preserve the document text.");
       } catch (e1) {
+        if (e1 instanceof Error && e1.message.includes("protected")) throw e1;
         // Attempt 2: pdf.js is more tolerant — if it opens, rasterize pages into a fresh PDF
         setP(40, "Structure rebuild failed — trying browser renderer…");
         try {
           const pdf = await openPdfjs(file.buf);
           try {
-          const n = pdf.numPages;
-          const out = await PDFDocument.create();
-          for (let i = 1; i <= n; i++) {
-            setP(40 + (i / n) * 50, `Recovering page ${i}/${n}…`);
-            const page = await pdf.getPage(i);
-            const baseVp = page.getViewport({ scale: 1 });
-            const canvas = await renderPageToCanvas(page, 144 / 72);
-            page.cleanup();
-            const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("encode failed"))), "image/jpeg", 0.92));
-            const img = await out.embedJpg(await blob.arrayBuffer());
-            const np = out.addPage([baseVp.width, baseVp.height]);
-            np.drawImage(img, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
-            await tick();
-          }
-          bytes = await out.save();
-          method = "rasterized rebuild (page images)";
+            const n = pdf.numPages;
+            if (n < 1) throw new Error("This PDF has no recoverable pages.");
+            inputPages = n;
+            const out = await PDFDocument.create();
+            for (let i = 1; i <= n; i++) {
+              setP(40 + (i / n) * 50, `Recovering page ${i}/${n}…`);
+              const page = await pdf.getPage(i);
+              const baseVp = page.getViewport({ scale: 1 });
+              const canvas = await renderPageToCanvas(page, 144 / 72);
+              page.cleanup();
+              const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("encode failed"))), "image/jpeg", 0.92));
+              const img = await out.embedJpg(await blob.arrayBuffer());
+              const np = out.addPage([baseVp.width, baseVp.height]);
+              np.drawImage(img, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
+              await tick();
+            }
+            bytes = await out.save();
+            method = "rasterized rebuild (page images)";
+            // Verify the rasterized output is readable.
+            const verifyDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+            if (verifyDoc.getPageCount() !== n) throw new Error("Repair did not preserve the page count.");
           } finally { await pdf.destroy(); }
         } catch {
-          throw new Error(`Could not repair this file: ${e1 instanceof Error ? e1.message : "unreadable PDF"}. The file may be too damaged.`);
+          throw new Error(`Could not repair this file: ${e1 instanceof Error ? e1.message : "unreadable PDF"}. The file may be too damaged or not a valid PDF.`);
         }
       }
       setP(95, "Saving…");
       setResult({
         blob: new Blob([bytes! as BlobPart], { type: "application/pdf" }),
         name: `${baseName(file.name)}_repaired.pdf`,
-        meta: `Repaired via ${method}`,
+        meta: method === "structure rebuild"
+          ? `Repaired via ${method} — ${inputPages} pages, text and vector content preserved`
+          : `Repaired via ${method} — ${inputPages} pages recovered as images; text and links are not preserved`,
       });
       setP(100);
     });
-
   return (
     <Shell
       upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title="Drop a damaged PDF" subtitle="Rebuilds the file structure — falls back to page-image recovery" />}
@@ -410,7 +451,7 @@ export function PdfAConverterTool() {
       setResult({
         blob: new Blob([bytes as BlobPart], { type: "application/pdf" }),
         name: `${baseName(file.name)}_pdfa.pdf`,
-        meta: `${n} pages · tagged PDF/A-1b intent — validate compliance with veraPDF`,
+        meta: `${n} pages · PDF/A-1b metadata and tagging added — not verified as PDF/A-1b`,
       });
       setP(100);
     });
@@ -421,11 +462,12 @@ export function PdfAConverterTool() {
       preview={file && <p className="text-sm">Document: <span className="font-semibold">{file.name}</span></p>}
       options={file && (
         <p className="text-xs text-[var(--muted)]">
-          Writes PDF/A-1b identification metadata (pdfaid part/conformance) and sets the document as tagged.
-          This is <strong>not a certified conversion</strong> — fonts must be embedded and structure must be valid for true PDF/A compliance. Verify with veraPDF or Acrobat preflight.
+          Writes PDF/A-1b identification metadata (pdfaid part/conformance) and marks the document as tagged.
+          This does not embed fonts or output intents and does not guarantee PDF/A-1b conformance.
+          Verify the result with veraPDF or Acrobat preflight before claiming compliance.
         </p>
       )}
-      action={{ label: "Convert to PDF/A", disabled: !file, busy, onClick: process }}
+      action={{ label: "Prepare for PDF/A", disabled: !file, busy, onClick: process }}
       progress={progress} result={result} onReset={reset}
     />
   );

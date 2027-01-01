@@ -219,8 +219,8 @@ for (const [slug, action, bad, reference, selector] of rows)
       await run.click();
       if (slug === "uuid-generator") await expect(r.locator("input:invalid")).toHaveCount(1);
       else if (slug === "git-commit-message-builder")
-        await expect(r).toContainText("Description is required.");
-      else await expect(r.getByRole("alert")).toContainText(/\S/);
+        await expect(r).toContainText(/Description required|A short description is required/);
+      else await expect(r.getByRole("alert").first()).toContainText(/\S/);
       if (slug !== "git-commit-message-builder") await expect(output).toHaveCount(0);
     }
     let previous = "";

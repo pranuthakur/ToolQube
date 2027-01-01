@@ -1,5 +1,7 @@
 "use client";
 
+import { GuidedInput, InputGuidance, MediaDurationDisplay, SuccessFeedback, segment } from "./media-guidance";
+
 import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
@@ -41,8 +43,13 @@ function AudioTool({ mode }: { mode: Mode }) {
       return { ...result, name: "audio-" + mode + ".wav" };
     });
   }
+  const duration = buffer?.duration ?? 0;
+  const range = segment(settings.start, settings.end, duration, true);
+  const fadeError = Number(settings.fadeIn) + Number(settings.fadeOut) > duration + 1e-9
+    ? "Combined fades must fit within " + duration + " seconds." : "";
   function numberField(key: keyof typeof defaults, label: string, max: number, placeholder?: string) {
-    return <Field label={label}><input className="input w-full" type="number" min="0" max={max} step="any" required={key !== "end"}
+    return <Field label={label}><GuidedInput className="input w-full" type="number" min="0" max={max} step="any" optional={key === "end"}
+      error={key === "start" ? range.startError : key === "end" ? range.endError : key === "fadeOut" ? fadeError : ""}
       placeholder={placeholder} value={settings[key]} onChange={(event) => {
         output.reset();
         const value = event.target.value;
@@ -57,9 +64,11 @@ function AudioTool({ mode }: { mode: Mode }) {
       {decoded.busy && <p role="status">Decoding audio…</p>}
       <ToolError message={decoded.error || output.error} />
       {buffer && <>
-        <p className="text-sm tabular-nums">{buffer.duration.toFixed(3)} s · {buffer.sampleRate.toLocaleString()} Hz · {buffer.numberOfChannels === 1 ? "Mono" : "Stereo"}</p>
+        <MediaDurationDisplay audio duration={duration} length={mode === "trim" ? range.length : undefined} />
+        {mode === "trim" && <InputGuidance>Leave the end blank to include the rest of the audio.</InputGuidance>}
+        <p className="text-sm tabular-nums">{buffer.sampleRate.toLocaleString()} Hz · {buffer.numberOfChannels === 1 ? "Mono" : "Stereo"}</p>
         {mode !== "waveform" && <div className="grid gap-3 sm:grid-cols-2">
-          {mode === "trim" && <>{numberField("start", "Start (seconds)", buffer.duration)}{numberField("end", "End (seconds)", buffer.duration, buffer.duration.toFixed(3))}</>}
+          {mode === "trim" && <>{numberField("start", "Start (seconds)", buffer.duration)}{numberField("end", "End (seconds)", buffer.duration, String(duration))}</>}
           {mode === "volume" && numberField("gain", "Gain (%)", 400)}
           {mode === "fade" && <>{numberField("fadeIn", "Fade in (seconds)", buffer.duration)}{numberField("fadeOut", "Fade out (seconds)", buffer.duration)}</>}
         </div>}
@@ -67,6 +76,7 @@ function AudioTool({ mode }: { mode: Mode }) {
       </>}
       {file && !buffer && <button type="button" className="btn btn-soft justify-self-start px-4 py-2" onClick={reset}>{decoded.busy ? "Cancel" : "Reset"}</button>}
       {output.result && <>
+        <SuccessFeedback>Result ready.</SuccessFeedback>
         {Boolean(output.result.clipped) && <p role="alert">Clipping occurred in {output.result.clipped?.toLocaleString()} samples. Reduce gain to avoid distortion.</p>}
         {outputUrl && (mode === "waveform"
           ? <img src={outputUrl} alt="Audio waveform showing the minimum and maximum sample in each time bin" className="h-auto w-full rounded-xl" />

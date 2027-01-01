@@ -1,5 +1,8 @@
 "use client";
 
+import { InlineValidationMessage } from "./media-guidance";
+import { takeView, takePdf, PdfSummary, usePdfInfo } from "./pdf-guidance";
+
 import { useState } from "react";
 import type { PDFDocument } from "pdf-lib";
 import { UploadZone } from "@/components/upload-zone";
@@ -14,11 +17,13 @@ const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const csvCell = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
 const toCsv = (rows: unknown[][]) => rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
 
+const reads = new WeakMap<(file: PdfFile) => void, File>();
 function readPdfFile(files: File[], accept: (file: PdfFile) => void) {
   const file = files.find((candidate) => candidate.type === "application/pdf" || /\.pdf$/i.test(candidate.name));
   if (!file) { toast("Choose a PDF file."); return; }
   if (file.size > MAX_PDF_BYTES) { toast("PDF input is limited to 50 MB."); return; }
-  void file.arrayBuffer().then((buf) => accept({ id: 1, name: file.name, size: file.size, buf })).catch(() => toast("Could not read that PDF."));
+  reads.set(accept, file);
+  void file.arrayBuffer().then((buf) => { if (reads.get(accept) === file) accept({ id: 1, name: file.name, size: file.size, buf }); }).catch(() => toast("Could not read that PDF."));
 }
 
 function bytesToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -27,31 +32,26 @@ function bytesToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return copy;
 }
 
-async function openPdf(buf: ArrayBuffer) {
-  const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
-  ensurePdfWorker();
-  return loadPdfDocument(new Uint8Array(buf.slice(0)));
-}
+const openPdf = takeView;
 
-function SinglePdfShell({ file, onFiles, options, action, progress, result, reset, preview, uploadTitle = "Drop a PDF file" }: {
-  file: PdfFile | null; onFiles: (files: File[]) => void; options?: React.ReactNode;
+function SinglePdfShell({ supplied, limit, file, onFiles, options, action, progress, result, reset, preview, uploadTitle = "Drop a PDF file" }: {
+  supplied?: ReturnType<typeof usePdfInfo>; limit?: number; file: PdfFile | null; onFiles: (files: File[]) => void; options?: React.ReactNode;
   preview?: React.ReactNode;
   action: { label: string; busy: boolean; disabled?: boolean; onClick: () => void };
   progress: { pct: number; msg: string } | null; result: { blob: Blob; name: string; meta: string } | null;
   reset: () => void; uploadTitle?: string;
 }) {
+  const local = usePdfInfo(!supplied && limit ? file?.buf : undefined, limit === 300 ? "strict" : "view");
+  const info = supplied ?? local;
   return <Shell
     upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={onFiles} title={uploadTitle} subtitle="PDF stays on this device · maximum 50 MB" />}
-    preview={preview ?? (file && <p className="text-sm">{file.name} · {fmtSize(file.size)}</p>)}
+    preview={<>{preview ?? (file && <p className="break-all text-sm">{file.name} · {fmtSize(file.size)}</p>)}{file && limit && <PdfSummary info={info} limit={limit} />}</>}
     options={options}
-    action={{ label: action.label, disabled: !file || !!action.disabled, busy: action.busy, onClick: action.onClick }}
+    action={{ label: action.label, disabled: !file || !!action.disabled || (!!limit && info.total > limit), busy: action.busy, onClick: action.onClick }}
     progress={progress} result={result} onReset={reset}
   />;
 }
 
-function TextArea({ label, value, onChange, placeholder, rows = 6 }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; rows?: number }) {
-  return <label className="block text-sm"><SectionLabel>{label}</SectionLabel><textarea className="input min-h-32 w-full resize-y font-mono text-sm" rows={rows} maxLength={100_000} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label>;
-}
 
 function rangeForPages(total: number) {
   if (total > MAX_ANALYSIS_PAGES) throw new Error(`This report is limited to ${MAX_ANALYSIS_PAGES} pages.`);
@@ -96,19 +96,34 @@ export function PdfPageNumberExtractorTool() {
       setP(100);
     } finally { await pdf.destroy(); }
   });
-  return <SinglePdfShell file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset} uploadTitle="Choose a text-based PDF"
+  return <SinglePdfShell limit={MAX_ANALYSIS_PAGES} file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset} uploadTitle="Choose a text-based PDF"
     options={<div className="card flex items-center gap-3 p-4"><label className="text-sm">Report format <select aria-label="Report format" className="input ml-2 py-2" value={format} onChange={(event) => setFormat(event.target.value as "csv" | "json")}><option value="csv">CSV</option><option value="json">JSON</option></select></label><p className="text-xs text-[var(--muted)]">Detection is heuristic. Scanned pages need OCR; every candidate should be checked.</p></div>}
     action={{ label: "Extract page-number candidates", busy, onClick: process }} />;
+}
+
+function checkSections(text: string, count: number) {
+  const lines = text.split(/\r?\n/);
+  if (lines.length > 500) return "Use at most 500 section entries.";
+  if (!text.trim()) return "Enter a title and page number for at least one section.";
+  for (const [index, line] of lines.entries()) {
+    if (!line.trim()) continue;
+    const split = line.lastIndexOf("|"), page = Number(line.slice(split + 1));
+    if (split < 1 || !line.slice(0, split).trim() || !Number.isInteger(page) || page < 1 || page > count)
+      return "Check line " + (index + 1) + ". Use Title | page with a page from 1 to " + count + ".";
+  }
+  return "";
 }
 
 type TocEntry = { title: string; page: number };
 export function PdfTocGeneratorTool() {
   const [file, setFile] = useState<PdfFile | null>(null), [manual, setManual] = useState(""), [source, setSource] = useState<"bookmarks" | "manual">("bookmarks");
   const { progress, result, busy, run, reset, setResult } = useProcessor();
+  const info = usePdfInfo(file?.buf, "strict");
+  const problem = source === "manual" && info.total ? checkSections(manual, info.total) : "";
   const process = () => run(async (setP) => {
     if (!file) return;
     const { PDFDocument, StandardFonts, rgb, PDFName } = await import("pdf-lib");
-    const sourceDoc = await PDFDocument.load(file.buf.slice(0), { ignoreEncryption: false });
+    const sourceDoc = await takePdf(file.buf, true);
     if (sourceDoc.getPageCount() > 500) throw new Error("TOC generation is limited to 500 source pages.");
     let entries: TocEntry[] = [];
     if (source === "manual") {
@@ -172,9 +187,9 @@ export function PdfTocGeneratorTool() {
       } finally { await pdf.destroy(); }
     } catch { toast("Could not read PDF bookmarks."); }
   };
-  return <SinglePdfShell file={file} onFiles={(files) => { setResult(null); readPdfFile(files, setFile); }} progress={progress} result={result} reset={reset} uploadTitle="Choose a PDF to add a contents page"
-    options={<div className="card space-y-4 p-4"><label className="text-sm">Section source <select aria-label="Section source" className="input ml-2 py-2" value={source} onChange={(e) => setSource(e.target.value as "bookmarks" | "manual")}><option value="bookmarks">Existing bookmarks</option><option value="manual">Manual sections</option></select></label>{source === "manual" ? <TextArea label="Sections: title | page" value={manual} onChange={setManual} placeholder={'Introduction | 2\nMethods | 5'} rows={5} /> : <button type="button" className="btn btn-soft px-4 py-2" disabled={!file} onClick={() => void loadBookmarks()}>Check bookmarks</button>}<p className="text-xs text-[var(--muted)]">The generated contents page is inserted before the original pages; internal links point to original page numbers after insertion.</p></div>}
-    action={{ label: "Generate linked contents page", busy, onClick: process }} />;
+  return <SinglePdfShell supplied={info} limit={500} file={file} onFiles={(files) => { setResult(null); readPdfFile(files, setFile); }} progress={progress} result={result} reset={reset} uploadTitle="Choose a PDF to add a contents page"
+    options={<div className="card space-y-4 p-4"><label className="text-sm">Section source <select aria-label="Section source" className="input ml-2 py-2" value={source} onChange={(e) => setSource(e.target.value as "bookmarks" | "manual")}><option value="bookmarks">Existing bookmarks</option><option value="manual">Manual sections</option></select></label>{source === "manual" ? <label className="block text-sm">Sections: title | page<textarea className="input block w-full" value={manual} rows={5} aria-invalid={!!problem} aria-describedby={problem ? "section-error" : undefined} placeholder="Introduction | 1" onChange={e=>{reset();setManual(e.target.value)}} />{problem && <InlineValidationMessage id="section-error">{problem}</InlineValidationMessage>}</label> : <button type="button" className="btn btn-soft px-4 py-2" disabled={!file} onClick={() => void loadBookmarks()}>Check bookmarks</button>}<p className="text-xs text-[var(--muted)]">The generated contents page is inserted before the original pages; internal links point to original page numbers after insertion.</p></div>}
+    action={{ label: "Generate linked contents page", disabled: !!problem, busy, onClick: process }} />;
 }
 
 export function PdfContactSheetGeneratorTool() {
@@ -219,7 +234,7 @@ export function PdfContactSheetGeneratorTool() {
       } finally { canvas.width = 0; canvas.height = 0; }
     } finally { await pdf.destroy(); }
   });
-  return <SinglePdfShell file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset} uploadTitle="Choose a PDF for a page contact sheet"
+  return <SinglePdfShell limit={MAX_ANALYSIS_PAGES} file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset} uploadTitle="Choose a PDF for a page contact sheet"
     options={<div className="card flex flex-wrap items-center gap-4 p-4"><label className="text-sm">Columns <input aria-label="Columns" className="input ml-2 w-20" type="number" min="1" max="6" value={columns} onChange={(e) => setColumns(Math.max(1, Math.min(6, Number(e.target.value) || 1)))} /></label><label className="text-sm">Spacing (px) <input aria-label="Spacing" className="input ml-2 w-20" type="number" min="0" max="64" value={spacing} onChange={(e) => setSpacing(Math.max(0, Math.min(64, Number(e.target.value) || 0)))} /></label><label className="text-sm">Output <select aria-label="Output format" className="input ml-2 py-2" value={format} onChange={(e) => setFormat(e.target.value as "pdf" | "png")}><option value="pdf">PDF</option><option value="png">PNG image</option></select></label>{format === "pdf" && <label className="text-sm">Orientation <select aria-label="Orientation" className="input ml-2 py-2" value={orientation} onChange={(e) => setOrientation(e.target.value as "portrait" | "landscape")}><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>}</div>}
     action={{ label: "Create contact sheet", busy, onClick: process }} />;
 }
@@ -242,7 +257,7 @@ export function PdfPageTextDensityTool() {
       setResult({ blob: new Blob([toCsv(rows)], { type: "text/csv" }), name: `${baseName(file.name)}-text-density.csv`, meta: `${pages.length} pages · text density is characters per 1,000 square points` }); setP(100);
     } finally { await pdf.destroy(); }
   });
-  return <SinglePdfShell file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
+  return <SinglePdfShell limit={MAX_ANALYSIS_PAGES} file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
     options={<p className="card p-4 text-xs text-[var(--muted)]">Reports extracted selectable text. Empty pages may be blank or scanned; this is not OCR or a content-quality score.</p>}
     action={{ label: "Analyze page text density", busy, onClick: process }} />;
 }
@@ -275,7 +290,7 @@ export function PdfPageColorClassifierTool() {
       setResult({ blob: new Blob([toCsv(rows)], { type: "text/csv" }), name: `${baseName(file.name)}-page-color-classification.csv`, meta: `${pages.length} pages · approximate rendered-pixel analysis; annotations and transparency may affect results` }); setP(100);
     } finally { await pdf.destroy(); }
   });
-  return <SinglePdfShell file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
+  return <SinglePdfShell limit={MAX_ANALYSIS_PAGES} file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
     options={<div className="card flex flex-wrap gap-5 p-4"><label className="text-sm">Color threshold % <input className="input ml-2 w-24" aria-label="Color threshold percent" type="number" min="0.1" max="50" step="0.5" value={colorThreshold} onChange={(e) => setColorThreshold(Math.max(0.1, Math.min(50, Number(e.target.value) || 2)))} /></label><label className="text-sm">B/W tolerance % <input className="input ml-2 w-24" aria-label="Black and white tolerance percent" type="number" min="0" max="40" value={bwCutoff} onChange={(e) => setBwCutoff(Math.max(0, Math.min(40, Number(e.target.value) || 0)))} /></label><p className="w-full text-xs text-[var(--muted)]">Color is based on sampled pixel chroma; black-and-white pages contain mostly near-black or near-white pixels. Thresholds are configurable estimates.</p></div>}
     action={{ label: "Classify PDF pages", busy, onClick: process }} />;
 }
@@ -325,13 +340,13 @@ export function PdfJavascriptActionInspectorTool() {
   const process = () => run(async (setP) => {
     if (!file) return;
     const { PDFDocument } = await import("pdf-lib");
-    const doc = await PDFDocument.load(file.buf.slice(0));
+    const doc = await takePdf(file.buf, true);
     const findings = await inspectActionObjects(doc), rows = [["object", "finding", "dictionaryKeys"], ...findings.map((finding) => [finding.object, finding.kind, finding.keys])];
     const csv = toCsv(rows);
     setResult({ blob: new Blob([csv], { type: "text/csv" }), name: `${baseName(file.name)}-pdf-actions.csv`, meta: `${findings.length} action-related dictionaries · static inspection only · no action was executed` });
     setP(100);
   });
-  return <SinglePdfShell file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
+  return <SinglePdfShell limit={undefined} file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
     options={<p className="card p-4 text-xs text-[var(--muted)]">Static scan of parsed catalog and page dictionaries. It never executes scripts, launches files or follows remote actions; compressed/unsupported structures may not be detected.</p>}
     action={{ label: "Inspect PDF actions", busy, onClick: process }} />;
 }
@@ -346,7 +361,7 @@ export function PdfDimensionNormalizerTool() {
   const process = () => run(async (setP) => {
     if (!file) return;
     const { PDFDocument, PDFName } = await import("pdf-lib");
-    const source = await PDFDocument.load(file.buf.slice(0));
+    const source = await takePdf(file.buf, true);
     if (source.getPageCount() > 300) throw new Error("Dimension normalization is limited to 300 pages.");
     if (preset === "Custom" && (customWidthMm < 50 || customWidthMm > 2000 || customHeightMm < 50 || customHeightMm > 2000)) throw new Error("Custom dimensions must be between 50 and 2,000 millimeters.");
     const out = await PDFDocument.create(), pages = source.getPages();
@@ -371,7 +386,7 @@ export function PdfDimensionNormalizerTool() {
     const bytes = await out.save();
     setResult({ blob: new Blob([bytesToArrayBuffer(bytes)], { type: "application/pdf" }), name: `${baseName(file.name)}-normalized.pdf`, meta: `${pages.length} pages · ${preset} ${orientation} · ${mode} · vector content embedded` }); setP(100);
   });
-  return <SinglePdfShell file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
+  return <SinglePdfShell limit={300} file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
     options={<div className="card flex flex-wrap items-center gap-4 p-4"><label className="text-sm">Paper<select aria-label="Paper size" className="input ml-2 py-2" value={preset} onChange={(e) => setPreset(e.target.value)}>{Object.keys(PAGE_PRESETS).map((value) => <option key={value}>{value}</option>)}<option>Custom</option></select></label>{preset === "Custom" && <><label className="text-sm">Width (mm)<input aria-label="Custom width mm" className="input ml-2 w-24" type="number" min="50" max="2000" value={customWidthMm} onChange={(e) => setCustomWidthMm(Number(e.target.value))} /></label><label className="text-sm">Height (mm)<input aria-label="Custom height mm" className="input ml-2 w-24" type="number" min="50" max="2000" value={customHeightMm} onChange={(e) => setCustomHeightMm(Number(e.target.value))} /></label></>}<label className="text-sm">Orientation<select aria-label="Orientation" className="input ml-2 py-2" value={orientation} onChange={(e) => setOrientation(e.target.value)}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label><label className="text-sm">Scaling<select aria-label="Scaling mode" className="input ml-2 py-2" value={mode} onChange={(e) => setMode(e.target.value)}><option value="fit">Fit (show full page)</option><option value="fill">Fill (crop overflow)</option></select></label><label className="text-sm">Alignment<select aria-label="Alignment" className="input ml-2 py-2" value={align} onChange={(e) => setAlign(e.target.value)}><option value="center">Center</option><option value="left-top">Top left</option><option value="center-top">Top center</option><option value="right-top">Top right</option><option value="left-center">Center left</option><option value="right-center">Center right</option><option value="left-bottom">Bottom left</option><option value="center-bottom">Bottom center</option><option value="right-bottom">Bottom right</option></select></label><p className="w-full text-xs text-[var(--muted)]">Fit preserves all content with margins. Fill scales to the page and may crop at the edges. Custom dimensions use millimeters; vector content is preserved where supported.</p></div>}
     action={{ label: "Normalize page dimensions", busy, onClick: process }} />;
 }
@@ -410,7 +425,7 @@ export function PdfContentBoundsDetectorTool() {
       setResult({ blob: new Blob([toCsv(rows)], { type: "text/csv" }), name: `${baseName(file.name)}-content-bounds.csv`, meta: `Approximate visible bounds · luminance threshold ${threshold} · raster sampling at up to 0.65×` }); setP(100);
     } finally { await pdf.destroy(); }
   });
-  return <SinglePdfShell file={file} onFiles={(files) => { setReport([]); readPdfFile(files, setFile); }} preview={file && report.length > 0 ? <div className="card overflow-x-auto p-4"><SectionLabel>Estimated content bounds and page margins (points)</SectionLabel><table className="mt-2 w-full text-left text-xs"><thead><tr>{["Page", "Box L", "Box B", "Box R", "Box T", "Margin L", "Margin B", "Margin R", "Margin T", "Method"].map((label) => <th className="p-2" key={label}>{label}</th>)}</tr></thead><tbody>{report.slice(0, 30).map((row) => <tr key={row.page}><td className="p-2">{row.page}</td><td className="p-2">{row.left}</td><td className="p-2">{row.bottom}</td><td className="p-2">{row.right}</td><td className="p-2">{row.top}</td><td className="p-2">{row.marginLeft}</td><td className="p-2">{row.marginBottom}</td><td className="p-2">{row.marginRight}</td><td className="p-2">{row.marginTop}</td><td className="p-2">{row.note}</td></tr>)}</tbody></table>{report.length > 30 && <p className="mt-2 text-xs text-[var(--muted)]">Showing 30 of {report.length}; download the complete report.</p>}</div> : file && <p className="text-sm">{file.name} · {fmtSize(file.size)}</p>} progress={progress} result={result} reset={reset}
+  return <SinglePdfShell limit={80} file={file} onFiles={(files) => { setReport([]); readPdfFile(files, setFile); }} preview={file && report.length > 0 ? <div className="card overflow-x-auto p-4"><SectionLabel>Estimated content bounds and page margins (points)</SectionLabel><table className="mt-2 w-full text-left text-xs"><thead><tr>{["Page", "Box L", "Box B", "Box R", "Box T", "Margin L", "Margin B", "Margin R", "Margin T", "Method"].map((label) => <th className="p-2" key={label}>{label}</th>)}</tr></thead><tbody>{report.slice(0, 30).map((row) => <tr key={row.page}><td className="p-2">{row.page}</td><td className="p-2">{row.left}</td><td className="p-2">{row.bottom}</td><td className="p-2">{row.right}</td><td className="p-2">{row.top}</td><td className="p-2">{row.marginLeft}</td><td className="p-2">{row.marginBottom}</td><td className="p-2">{row.marginRight}</td><td className="p-2">{row.marginTop}</td><td className="p-2">{row.note}</td></tr>)}</tbody></table>{report.length > 30 && <p className="mt-2 text-xs text-[var(--muted)]">Showing 30 of {report.length}; download the complete report.</p>}</div> : file && <p className="text-sm">{file.name} · {fmtSize(file.size)}</p>} progress={progress} result={result} reset={reset}
     options={<div className="card p-4"><label className="text-sm">White-page threshold <input aria-label="White-page threshold" className="input ml-2 w-24" type="number" min="180" max="254" value={threshold} onChange={(e) => setThreshold(Math.max(180, Math.min(254, Number(e.target.value) || 245)))} /></label><p className="mt-2 text-xs text-[var(--muted)]">Visible bounds are estimated from rendered pixels. Light marks, full-bleed backgrounds and transparency can affect the box.</p></div>}
     action={{ label: "Detect content bounds", busy, onClick: process }} />;
 }
@@ -461,7 +476,7 @@ export function PdfImageResolutionAuditorTool() {
       setResult({ blob: new Blob([toCsv(rows)], { type: "text/csv" }), name: `${baseName(file.name)}-image-resolution.csv`, meta: "Estimated effective DPI from parsed image operators; not a print-production guarantee" }); setP(100);
     } finally { await pdf.destroy(); }
   });
-  return <SinglePdfShell file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
+  return <SinglePdfShell limit={150} file={file} onFiles={(files) => readPdfFile(files, setFile)} progress={progress} result={result} reset={reset}
     options={<p className="card p-4 text-xs text-[var(--muted)]">This report estimates effective DPI from embedded image pixels and placement transforms. Vector artwork is not included; rotation, clipping, masks and nested forms can limit precision.</p>}
     action={{ label: "Audit embedded image resolution", busy, onClick: process }} />;
 }

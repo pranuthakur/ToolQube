@@ -1446,8 +1446,8 @@ export const TOOLS: Tool[] = [
   {
     slug: "pdf-to-pdfa",
     title: "PDF to PDF/A",
-    short: "Tag a PDF with PDF/A identification.",
-    description: "Add PDF/A-1b metadata and document marking — best-effort structural tagging (not certified).",
+    short: "Prepare a PDF for PDF/A (best effort).",
+    description: "Add PDF/A-1b metadata and tagging — best-effort, not verified for conformance.",
     section: "pdf",
     category: "optimize",
     icon: "badge-check",

@@ -1,5 +1,7 @@
 "use client";
 
+import { takeView, takePdf, PdfSummary, usePdfInfo, useLatestRead } from "./pdf-guidance";
+
 import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { Shell } from "./shell";
@@ -15,11 +17,15 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 function usePdfInput() {
   const [file, setFile] = useState<PdfFile | null>(null);
+  const begin = useLatestRead();
   const addFile = async (files: File[]) => {
     const f = files.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("Choose a PDF file."); return; }
     if (f.size > LIMIT_BYTES) { toast("This PDF exceeds the 100 MB browser processing limit."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const current = begin();
+    const buf = await f.arrayBuffer();
+    if (!current()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
   };
   return { file, addFile };
 }
@@ -47,7 +53,7 @@ function PdfExpansionTool({ mode }: { mode: Mode }) {
     if (mode === "blank" || mode === "sizes") {
       const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
-      const doc = await loadPdfDocument(new Uint8Array(file.buf.slice(0)));
+      const doc = await takeView(file.buf);
       try {
       if (doc.numPages > MAX_RENDER_PAGES && mode === "blank") throw new Error(`Blank detection is limited to ${MAX_RENDER_PAGES} pages per document.`);
       if (doc.numPages > MAX_PDF_PAGES) throw new Error(`Analysis is limited to ${MAX_PDF_PAGES} pages per document.`);
@@ -86,7 +92,7 @@ function PdfExpansionTool({ mode }: { mode: Mode }) {
     }
 
     const { PDFDocument } = await import("@/lib/pdf-doc");
-    const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });
+    const pdf = await takePdf(file.buf, true);
     const pages = pdf.getPages();
     if (!pages.length) throw new Error("The selected PDF has no pages.");
     if (pages.length > MAX_PDF_PAGES) throw new Error(`Processing is limited to ${MAX_PDF_PAGES} pages per document.`);
@@ -150,9 +156,11 @@ function PdfExpansionTool({ mode }: { mode: Mode }) {
     {mode === "mirror" && <p className="text-sm text-[var(--muted)]">Mirrors page content from left to right. Existing page dimensions and page order are preserved.</p>}
     {mode === "sizes" && <p className="text-sm text-[var(--muted)]">Reports each page width, height, and orientation in points without modifying the PDF.</p>}
   </div>;
-  const preview = file && <div className="card space-y-3 p-4"><p className="text-sm">PDF: <strong>{file.name}</strong> · {fmtSize(file.size)}</p>{rows.length > 0 && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{Object.keys(rows[0]).map((key) => <th className="border-b border-[var(--line)] p-2" key={key}>{key}</th>)}</tr></thead><tbody>{rows.slice(0, 30).map((row, i) => <tr key={i}>{Object.values(row).map((v, j) => <td className="border-b border-[var(--line)] p-2" key={j}>{v}</td>)}</tr>)}</tbody></table>{rows.length > 30 && <p className="mt-2 text-xs text-[var(--muted)]">Showing first 30 of {rows.length}; download the full CSV report.</p>}</div>}</div>;
+  const info = usePdfInfo(file?.buf, isAnalyze ? "view" : "strict");
+  const limit = mode === "blank" ? MAX_RENDER_PAGES : MAX_PDF_PAGES;
+  const preview = file && <div className="card space-y-3 p-4"><p className="text-sm">PDF: <strong>{file.name}</strong> · {fmtSize(file.size)}</p><PdfSummary info={info} limit={limit} />{rows.length > 0 && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{Object.keys(rows[0]).map((key) => <th className="border-b border-[var(--line)] p-2" key={key}>{key}</th>)}</tr></thead><tbody>{rows.slice(0, 30).map((row, i) => <tr key={i}>{Object.values(row).map((v, j) => <td className="border-b border-[var(--line)] p-2" key={j}>{v}</td>)}</tr>)}</tbody></table>{rows.length > 30 && <p className="mt-2 text-xs text-[var(--muted)]">Showing first 30 of {rows.length}; download the full CSV report.</p>}</div>}</div>;
   const sub = mode === "poster" ? "Split large page content into smaller vector PDF tiles for printing" : isAnalyze ? "Analyze page structure locally and download a CSV report" : "Update PDF page content locally while keeping the original file unchanged";
-  return <Shell upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title={file ? "Drop a replacement PDF" : "Drop a PDF here"} subtitle={sub} compact={!!file} />} preview={preview} options={options} action={{ label: isAnalyze ? "Analyze pages" : mode === "poster" ? "Create poster tiles" : mode === "mirror" ? "Mirror pages" : mode === "scale" ? "Scale page content" : "Align page content", disabled: !file, busy, onClick: process }} progress={progress} result={result} onReset={() => { reset(); setRows([]); }} />;
+  return <Shell upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={addFile} title={file ? "Drop a replacement PDF" : "Drop a PDF here"} subtitle={sub} compact={!!file} />} preview={preview} options={options} action={{ label: isAnalyze ? "Analyze pages" : mode === "poster" ? "Create poster tiles" : mode === "mirror" ? "Mirror pages" : mode === "scale" ? "Scale page content" : "Align page content", disabled: !file || info.total > limit, busy, onClick: process }} progress={progress} result={result} onReset={() => { reset(); setRows([]); }} />;
 }
 
 export const PdfPosterTilerTool = () => <PdfExpansionTool mode="poster" />;

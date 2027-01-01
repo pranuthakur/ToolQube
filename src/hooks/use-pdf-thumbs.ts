@@ -13,6 +13,7 @@ const ROOT_MARGIN = "100%";
 interface State {
   thumbs: Record<number, string>;
   count: number;
+  total?: number;
   loading: boolean;
   error: string | null;
 }
@@ -152,7 +153,7 @@ export function usePdfThumbs(data: ArrayBuffer | null, scale = 0.35) {
         if (cancelled || gen.current !== my) { await destroyPdf(); return null; }
         pdf = doc;
         const count = Math.min(doc.numPages, MAX_PAGES);
-        setState({ thumbs: {}, count, loading: false, error: null });
+        setState({ thumbs: {}, count, total: doc.numPages, loading: false, error: null });
         return doc;
       } catch (e) {
         await destroyPdf();

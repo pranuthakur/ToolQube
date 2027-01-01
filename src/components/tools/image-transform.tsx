@@ -1,5 +1,9 @@
 "use client";
 
+import { ImageFacts, JpegHint } from "./image-guidance";
+
+import { GuidedInput, InputGuidance, InlineValidationMessage } from "./media-guidance";
+
 import type * as React from "react";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { UploadZone } from "@/components/upload-zone";
@@ -15,26 +19,31 @@ import {
 
 function useImageUpload(setResult: (r: { blob: Blob; name: string; meta: string } | null) => void) {
   const [img, setImg] = useState<(ImgFile & { file: File }) | null>(null);
+  const request = useRef(0);
   const imgRef = useRef<ImgFile | null>(null);
   imgRef.current = img;
 
   const addFiles = useCallback(async (fs: File[]) => {
     const f = fs.find(isAcceptedImage);
     if (!f) { toast("⚠ Please drop a JPG, PNG or WebP image."); return; }
+    const id = ++request.current;
     const loaded = await loadImageFile(f);
+    if (id !== request.current) { revokeImg(loaded); return; }
     if (!loaded) { toast("⚠ That file couldn't be read as an image."); return; }
     revokeImg(imgRef.current);
     setImg({ ...loaded, file: f });
     setResult(null);
+    return true;
   }, [setResult]);
 
   const clear = useCallback(() => {
+    request.current++;
     revokeImg(imgRef.current);
     setImg(null);
   }, []);
 
   // Revoke on unmount.
-  useEffect(() => () => revokeImg(imgRef.current), []);
+  useEffect(() => () => { request.current++; revokeImg(imgRef.current); }, []);
 
   return { img, addFiles, clear };
 }
@@ -78,6 +87,7 @@ function FormatQualityOptions({
     <div className="grid gap-5 sm:grid-cols-2">
       <div>
         <SectionLabel>Output format</SectionLabel>
+        {outMime === "image/jpeg" && img.type !== outMime && <JpegHint white />}
         <select
           className="input mt-1.5 w-full"
           value={format}
@@ -125,11 +135,11 @@ function ImagePreviewCard({ img, children, resultUrl }: {
       <img
         src={img.url}
         alt={img.name}
-        className="mx-auto max-h-44 rounded-lg border border-[var(--line)] bg-[repeating-conic-gradient(var(--line)_0%_25%,transparent_0%_50%)_0_0/16px_16px object-contain sm:mx-0"
+        className="mx-auto max-h-44 max-w-full rounded-lg sm:max-w-[45%] border border-[var(--line)] bg-[repeating-conic-gradient(var(--line)_0%_25%,transparent_0%_50%)_0_0/16px_16px object-contain sm:mx-0"
       />
       <div className="min-w-0 flex-1 text-sm">
         <p className="truncate font-semibold">{img.name}</p>
-        <p className="mt-1 text-[var(--muted)]">{img.w}×{img.h} px · {fmtSize(img.size)}</p>
+        <ImageFacts img={img} />
         {children}
         {resultUrl && (
           <div className="mt-3 flex items-center gap-3">
@@ -252,6 +262,10 @@ export function CropTool() {
     setCrop({ x: (1 - w) / 2, y: (1 - h) / 2, w, h });
   };
 
+  const croppedWidth = img ? Math.max(1, Math.round(crop.w * img.w)) : 0;
+  const croppedHeight = img ? Math.max(1, Math.round(crop.h * img.h)) : 0;
+  const cropError = img && (Math.round(crop.x * img.w) + croppedWidth > img.w || Math.round(crop.y * img.h) + croppedHeight > img.h)
+    ? "Move the crop slightly inward so all pixels fit inside the image." : "";
   const resetCrop = () => setCrop(FULL_CROP);
 
   const process = () => run(async (setP) => {
@@ -277,7 +291,7 @@ export function CropTool() {
 
   // wrap addFiles to reset crop on new image
   const addAndReset = useCallback(async (fs: File[]) => {
-    await addFiles(fs);
+    if (!await addFiles(fs)) return;
     // addFiles sets img asynchronously; reset crop state optimistically
     setCrop(FULL_CROP);
     setAspectKey("free");
@@ -335,6 +349,8 @@ export function CropTool() {
           <div className="card space-y-4 p-5">
             <div>
               <SectionLabel>Aspect ratio</SectionLabel>
+              <InputGuidance>Selected area: {croppedWidth} × {croppedHeight} pixels. Drag the corners to resize.</InputGuidance>
+              {cropError && <InlineValidationMessage>{cropError}</InlineValidationMessage>}
               <div className="flex flex-wrap gap-2">
                 {ASPECTS.map((a) => (
                   <button
@@ -348,11 +364,11 @@ export function CropTool() {
                 ))}
               </div>
               {aspectKey === "custom" && (
-                <div className="mt-3 flex items-center gap-2 text-sm">
-                  <input className="input w-20" type="number" min={1} value={customW} onChange={(e) => setCustomW(e.target.value)} aria-label="Custom ratio width" />
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                  <GuidedInput className="input w-20" type="number" step="any" min={1} value={customW} onChange={(e) => setCustomW(e.target.value)} aria-label="Custom ratio width" />
                   <span className="text-[var(--muted)]">:</span>
-                  <input className="input w-20" type="number" min={1} value={customH} onChange={(e) => setCustomH(e.target.value)} aria-label="Custom ratio height" />
-                  <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={() => {
+                  <GuidedInput className="input w-20" type="number" step="any" min={1} value={customH} onChange={(e) => setCustomH(e.target.value)} aria-label="Custom ratio height" />
+                  <button type="button" disabled={!lockedRatio || Number(customW) < 1 || Number(customH) < 1} className="btn btn-ghost px-3 py-1.5 text-xs" onClick={() => {
                     const r = lockedRatio;
                     if (img && r) {
                       const fr = r * (img.h / img.w);
@@ -371,7 +387,7 @@ export function CropTool() {
           </div>
         </div>
       )}
-      action={{ label: "Crop image", disabled: !img, busy, onClick: process }}
+      action={{ label: "Crop image", disabled: !img || !!cropError, busy, onClick: process }}
       progress={progress}
       result={result}
       onReset={() => { clear(); reset(); }}

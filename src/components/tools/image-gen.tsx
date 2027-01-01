@@ -1,5 +1,9 @@
 "use client";
 
+import { ImageFacts } from "./image-guidance";
+
+import { InputGuidance } from "./media-guidance";
+
 import { useImageProcessor } from "./use-image-processor";
 
 import { useEffect, useRef, useState } from "react";
@@ -138,6 +142,7 @@ export function ContactSheetTool() {
       options={
         <div className="card space-y-4 p-4">
           <SectionLabel>Sheet layout</SectionLabel>
+          <InputGuidance>Images fill the sheet in the order shown. New uploads go at the end.</InputGuidance>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <SliderField label="Thumbnail size" value={thumb} min={80} max={400} onChange={setThumb} display={`${thumb}px`} />
             <SliderField label="Spacing" value={gap} min={0} max={60} onChange={setGap} display={`${gap}px`} />
@@ -223,7 +228,7 @@ export function ImageIcoTool() {
   return (
     <Shell
       upload={<UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={pick} title="Drop a new image" subtitle="Replaces the current image" compact />}
-      preview={<p className="text-sm">Source: <span className="font-semibold">{img.name}</span> · {img.w} × {img.h}</p>}
+      preview={<><p className="break-all text-sm">{img.name}</p><ImageFacts img={img} /></>}
       options={
         <div className="card space-y-4 p-4">
           <SectionLabel>Frame sizes inside the .ico</SectionLabel>
@@ -301,7 +306,7 @@ export function ImageChannelSplitTool() {
   return (
     <Shell
       upload={<UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={pick} title="Drop a new image" subtitle="Replaces the current image" compact />}
-      preview={<p className="text-sm">Source: <span className="font-semibold">{img.name}</span> · {img.w} × {img.h}</p>}
+      preview={<><p className="break-all text-sm">{img.name}</p><ImageFacts img={img} /></>}
       options={
         <div className="card space-y-3 p-4">
           <SectionLabel>Channels</SectionLabel>
@@ -561,7 +566,7 @@ export function ImagePrintSheetTool() {
   return (
     <Shell
       upload={<UploadZone accept={IMG_ALL_ACCEPT} multiple={false} onFiles={pick} title="Drop a new image" subtitle="Replaces the current image" compact />}
-      preview={<p className="text-sm">Source: <span className="font-semibold">{img.name}</span> · {img.w} × {img.h}</p>}
+      preview={<><p className="break-all text-sm">{img.name}</p><ImageFacts img={img} /></>}
       options={
         <div className="card space-y-4 p-4">
           <SectionLabel>Print sheet</SectionLabel>

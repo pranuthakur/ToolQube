@@ -8,6 +8,8 @@ import { seekVideo, withLocalVideo } from "@/lib/local-video";
 import { numberIn } from "@/lib/mission-550-input";
 import { analyzeLuminance, safeAreaGeometry } from "@/lib/video-effects-550";
 import { Actions, Output, ToolError, useObjectUrl, useOperation } from "./expansion-shared";
+import { MediaControl } from "./media-control";
+import { MediaDurationDisplay } from "./media-guidance";
 import { Control, initialValues, type Input, type Values } from "./mission-550-shared";
 
 const accept = { "video/mp4": [".mp4", ".m4v"], "video/webm": [".webm"], "video/ogg": [".ogv"], "video/quicktime": [".mov"] };
@@ -58,7 +60,7 @@ export function VideoLuminanceAnalyzer() {
     }} />
     {file && <p className="break-all text-sm">{file.name}</p>}
     {url && <video ref={ref} src={url} aria-label="Luminance sample preview" className="max-h-96 w-full rounded-xl bg-black" controls playsInline preload="metadata" />}
-    <Control field={analysisFields[0]} value={fields.count} change={(count) => { result.reset(); setFields({ count }); }} />
+    <MediaControl field={analysisFields[0]} value={fields.count} change={(count) => { result.reset(); setFields({ count }); }} />
     <p className="text-sm text-[var(--desc)]">Samples displayed Rec. 709 luma on a 0–255 scale. Shadow and highlight fractions use cutoffs of 16 and 239. Values describe sampled frames rather than measured light or HDR luminance.</p>
     <Actions label="Analyze video luma" busy={result.busy} reset={() => { result.reset(); setFile(undefined); setFields(initialValues(analysisFields)); }} />
     <ToolError message={result.error} />
@@ -89,6 +91,7 @@ const safeField: Input = { name: "timestamp", label: "Reference frame time (s)",
 export function VideoSafeAreaGuide() {
   const [values, setValues] = useState(() => initialValues([...guideFields, safeField]));
   const [file, setFile] = useState<File>();
+  const duration = useOperation<number>();
   const preview = useOperation<Blob>();
   const exportGuide = useOperation<Blob>();
   const url = useObjectUrl(preview.result);
@@ -120,9 +123,14 @@ export function VideoSafeAreaGuide() {
       <Control key={field.name} field={field} value={values[field.name]} change={(value) => change(field.name, value)} />)}</div>
     <UploadZone title="Optional video reference frame" accept={accept} multiple={false} autoSavePdf={false} onFiles={(files) => {
       preview.reset(); setFile(files[0]);
+      void duration.run(signal => withLocalVideo(files[0], signal, video => video.duration));
     }} />
     {file && <>
       <p className="break-all text-sm">{file.name}</p>
+      {duration.result && <MediaDurationDisplay duration={duration.result} />}
+      {duration.result && Number(values.timestamp) >= duration.result &&
+        <p role="alert" className="text-sm text-[var(--error)] dark:text-red-300">Choose a reference frame before the video ends.</p>}
+      {preview.busy && <p role="status">Sampling the reference frame...</p>}
       <Control field={safeField} value={values.timestamp} change={(value) => change("timestamp", value)} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-soft px-4 py-2" type="button" disabled={preview.busy} onClick={() => void preview.run((signal) =>
@@ -152,7 +160,7 @@ export function VideoSafeAreaGuide() {
     </figure>}
     <p className="text-sm text-[var(--desc)]">Exports a transparent PNG guide for a video editor. Set margins for your destination. The optional reference frame is previewed locally.</p>
     <Actions label="Generate guide PNG" busy={exportGuide.busy} reset={() => {
-      preview.reset(); exportGuide.reset(); setFile(undefined); setValues(initialValues([...guideFields, safeField]));
+      duration.reset(); preview.reset(); exportGuide.reset(); setFile(undefined); setValues(initialValues([...guideFields, safeField]));
     }} />
     <ToolError message={error || preview.error || exportGuide.error} />
     {exportGuide.result && shape && <ResultCard blob={exportGuide.result} filename="video-safe-area-guide.png" />}

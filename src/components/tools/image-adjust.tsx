@@ -1,5 +1,7 @@
 "use client";
 
+import { ImageFacts } from "./image-guidance";
+
 import { useImageProcessor, useImageResult } from "./use-image-processor";
 
 import { useState, useMemo } from "react";
@@ -62,7 +64,8 @@ export function useCanvasTool(
 export function previewNode(
   img: ReturnType<typeof useSingleImage>["img"],
   render: (src: HTMLImageElement, canvas: HTMLCanvasElement) => void,
-  deps: unknown[]
+  deps: unknown[],
+  showFacts = true
 ) {
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const ref = usePreview(img, render, deps);
@@ -70,6 +73,7 @@ export function previewNode(
   return (
     <div className="card p-4">
       <SectionLabel>Preview</SectionLabel>
+      {showFacts && <ImageFacts img={img} />}
       <canvas ref={ref} className="mx-auto max-h-80 max-w-full rounded-lg border border-[var(--line)] object-contain" />
     </div>
   );

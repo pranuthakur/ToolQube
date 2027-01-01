@@ -5,6 +5,7 @@ import { UploadZone } from "@/components/upload-zone";
 import { ALIGN, accessiblePairs, DIRECTIONS, filterStyle, flexStyles, gridStyles, JUSTIFY, styleRule, WRAP } from "@/lib/color-550";
 import { numberIn } from "@/lib/mission-550-input";
 import { Output, ToolError, useObjectUrl } from "./expansion-shared";
+import { Alert, InputGuidance } from "./guidance";
 import { Control, initialValues, type Input, type Values } from "./mission-550-shared";
 
 const choice = (name: string, label: string, choices: string[]): Input => ({ name, label, choices });
@@ -56,7 +57,8 @@ function LayoutDesigner({ grid }: { grid: boolean }) {
       code = styleRule(".layout", styles);
     }
   } catch (failure) { error = failure instanceof Error ? failure.message : "Choose valid layout values."; }
-  return <div className="card grid min-w-0 gap-4 p-4 sm:p-6">
+return <div className="card grid min-w-0 gap-4 p-4 sm:p-6">
+    <InputGuidance>{grid ? "Define column and row tracks with CSS grid syntax (for example 1fr 2fr or minmax(50px, 1fr)), set gaps, and optionally span the first item. Preview item count is 1–18." : "Choose direction, justification, alignment, wrapping and gap for a flex container, then set the preview item count (1–18)."}</InputGuidance>
     <Controls fields={fields} values={values} change={(name, value) => setValues((old) => ({ ...old, [name]: value }))} />
     {grid && <p className="text-sm text-[var(--desc)]">Enter space-separated tracks such as 1fr 2fr, 120px auto, or minmax(50px, 1fr). The first item demonstrates spanning.</p>}
     <Reset onClick={() => setValues(initialValues(fields))} />
@@ -131,7 +133,8 @@ export function AccessibleColorPairs() {
   const [values, setValues] = useState(() => initialValues(pairFields));
   const pairs = accessiblePairs(values.base, values.role, Number.parseFloat(values.minimum));
   const css = pairs.map((pair, index) => styleRule(".color-pair-" + (index + 1), { color: pair.foreground.hex, backgroundColor: pair.background.hex })).join("\n\n");
-  return <div className="card grid min-w-0 gap-4 p-4 sm:p-6">
+return <div className="card grid min-w-0 gap-4 p-4 sm:p-6">
+    <InputGuidance>Pick a base color and its role, then choose a WCAG minimum (4.5:1 for normal text, 3:1 for large text, or 7:1 for AAA normal text). The tool keeps the base fixed and searches toward black or white for opaque sRGB pairs. If no pair meets the ratio, adjust the base or lower the minimum.</InputGuidance>
     <Controls fields={pairFields} values={values} change={(name, value) => setValues((old) => ({ ...old, [name]: value }))} />
     <p className="text-sm text-[var(--desc)]">Keeps the base color fixed and searches toward black and white for opaque sRGB pairs that meet the selected WCAG contrast ratio.</p>
     <Reset onClick={() => setValues(initialValues(pairFields))} />

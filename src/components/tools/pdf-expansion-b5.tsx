@@ -1,5 +1,9 @@
 "use client";
 
+import { takeView, takePdf, PdfSummary, usePdfInfo, useLatestRead } from "./pdf-guidance";
+
+import { InputGuidance, InlineValidationMessage } from "./media-guidance";
+
 import { useCallback, useState, type ChangeEvent } from "react";
 import { loadJSZip } from "@/lib/lazy-deps";
 import type { PDFField } from "pdf-lib";
@@ -18,15 +22,19 @@ type Row = Record<string, string | number>;
 
 function usePdfSource(onChange?: () => void) {
   const [file, setFile] = useState<PdfFile | null>(null);
+  const begin = useLatestRead();
   const add = useCallback(async (files: File[]) => {
     const chosen = files.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
     if (!chosen) { toast("Choose a PDF file."); return; }
     if (chosen.size > MAX_PDF_BYTES) { toast("PDF processing is limited to 100 MB per file."); return; }
     try {
-      setFile({ id: 1, name: chosen.name, size: chosen.size, buf: await chosen.arrayBuffer() });
+      const current = begin();
+      const buf = await chosen.arrayBuffer();
+      if (!current()) return;
+      setFile({ id: 1, name: chosen.name, size: chosen.size, buf });
       onChange?.();
     } catch { toast("Could not read the selected PDF."); }
-  }, [onChange]);
+  }, [onChange, begin]);
   return { file, setFile, add };
 }
 
@@ -68,12 +76,14 @@ function PdfPageBoxEditor() {
   const [rows, setRows] = useState<Row[]>([]);
   const clearOnUpload = useCallback(() => { setRows([]); setResult(null); }, [setResult]);
   const { file, setFile, add } = usePdfSource(clearOnUpload);
+  const info = usePdfInfo(file?.buf, "strict");
+  const limit = 1000;
   const process = () => run(async (setP) => {
     if (!file) return;
     const values = [left, right, top, bottom];
     if (values.some((v) => !Number.isFinite(v) || v < 0 || v > 5000)) throw new Error("Enter margins from 0 to 5,000 PDF points.");
     const { PDFDocument } = await import("@/lib/pdf-doc");
-    const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });
+    const pdf = await takePdf(file.buf, true);
     const pages = pdf.getPages();
     if (!pages.length || pages.length > 1000) throw new Error("Box editing supports PDFs with 1–1,000 pages.");
     const report: Row[] = [];
@@ -93,7 +103,7 @@ function PdfPageBoxEditor() {
     setResult(pdfBlob(bytes, `${baseName(file.name)}_${box.toLowerCase()}-edited.pdf`, `${pages.length} pages · ${box} reset relative to each MediaBox · page content is not moved or scaled`)); setP(100);
   });
   const options = file && <div className="card space-y-4 p-4"><SectionLabel>Page box margins</SectionLabel><label className="block max-w-sm text-sm">Box to edit<select className="input mt-1 w-full" aria-label="Box to edit" value={box} onChange={(e) => { setBox(e.target.value); reset(); }}><option>CropBox</option><option>MediaBox</option><option>TrimBox</option><option>BleedBox</option><option>ArtBox</option></select></label><div className="grid grid-cols-2 gap-3">{numberInput("Left margin (pt)", left, setLeft)}{numberInput("Right margin (pt)", right, setRight)}{numberInput("Top margin (pt)", top, setTop)}{numberInput("Bottom margin (pt)", bottom, setBottom)}</div><p className="text-xs text-[var(--muted)]">The selected box is set relative to each page’s MediaBox. Editing MediaBox can change the visible page area; content and annotations are not transformed.</p></div>;
-  return <Shell upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={add} title={file ? "Replace PDF" : "Drop a PDF here"} subtitle="Adjust a supported page box without rasterizing content" compact={!!file} />} preview={filePreview(file, rows, !!result)} options={options} action={{ label: "Edit page boxes", disabled: !file, busy, onClick: process }} progress={progress} result={result} onReset={() => { setFile(null); setRows([]); reset(); }} />;
+  return <Shell upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={add} title={file ? "Replace PDF" : "Drop a PDF here"} subtitle="Adjust a supported page box without rasterizing content" compact={!!file} />} preview={<>{filePreview(file, rows, !!result)}{file && <PdfSummary info={info} limit={limit} />}</>} options={options} action={{ label: "Edit page boxes", disabled: !file || info.total > limit, busy, onClick: process }} progress={progress} result={result} onReset={() => { setFile(null); setRows([]); reset(); }} />;
 }
 
 interface PageMetrics extends Row {
@@ -110,12 +120,9 @@ interface PageMetrics extends Row {
 }
 
 async function renderedPageMetrics(file: PdfFile, setP: (pct: number, msg?: string) => void): Promise<PageMetrics[]> {
-  const { ensurePdfWorker, pdfjsLib } = await import("@/lib/pdf-view");
-  ensurePdfWorker();
-  const task = pdfjsLib.getDocument({ data: new Uint8Array(file.buf.slice(0)) });
   let doc: Awaited<ReturnType<(typeof import("pdfjs-dist"))["getDocument"]>["promise"]> | null = null;
   try {
-    doc = await task.promise;
+    doc = await takeView(file.buf);
     if (!doc.numPages || doc.numPages > MAX_ANALYSIS_PAGES) throw new Error(`Rendered analysis is limited to 1–${MAX_ANALYSIS_PAGES} pages per PDF.`);
     const rows: PageMetrics[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
@@ -145,7 +152,7 @@ async function renderedPageMetrics(file: PdfFile, setP: (pct: number, msg?: stri
     }
     return rows;
   } finally {
-    if (doc) await doc.destroy(); else await task.destroy();
+    if (doc) await doc.destroy();
   }
 }
 
@@ -155,6 +162,8 @@ function PdfRenderReport({ mode }: { mode: "color" | "ink" | "cost" }) {
   const [monoRate, setMonoRate] = useState(0.1), [colorRate, setColorRate] = useState(0.5);
   const clearOnUpload = useCallback(() => { setRows([]); setResult(null); }, [setResult]);
   const { file, setFile, add } = usePdfSource(clearOnUpload);
+  const info = usePdfInfo(file?.buf, "view");
+  const limit = MAX_ANALYSIS_PAGES;
   const titles = { color: "PDF Color Usage Analyzer", ink: "PDF Ink Coverage Estimator", cost: "PDF Print Cost Calculator" };
   const labels = { color: "Analyze color usage", ink: "Estimate ink coverage", cost: "Estimate print cost" };
   const process = () => run(async (setP) => {
@@ -179,7 +188,7 @@ function PdfRenderReport({ mode }: { mode: "color" | "ink" | "cost" }) {
     setResult({ blob: new Blob([csv], { type: "text/csv;charset=utf-8" }), name: `${baseName(file.name)}_${suffix}.csv`, meta }); setP(100);
   });
   const options = file && <div className="card space-y-4 p-4"><SectionLabel>{mode === "cost" ? "Per-page printing cost" : "Report details"}</SectionLabel>{mode === "cost" ? <div className="grid gap-3 sm:grid-cols-2">{numberInput("Monochrome cost per page", monoRate, setMonoRate, 0, 10000, 0.01)}{numberInput("Color cost per page", colorRate, setColorRate, 0, 10000, 0.01)}<p className="sm:col-span-2 text-xs text-[var(--muted)]">A page is estimated as color when at least 0.5% of sampled pixels contain visible chroma. The estimate is approximate; rates are in user-defined currency units.</p></div> : <p className="text-sm text-[var(--muted)]">{mode === "color" ? "Pages are rendered locally at low resolution. A color pixel has a channel spread above 12/255; dominant colors are quantized estimates." : "Coverage is estimated from rendered RGB pixels and an approximate CMYK conversion. This is not a printer-specific profile or exact ink measurement."} Up to 200 pages are analyzed.</p>}</div>;
-  return <Shell upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={add} title={file ? "Replace PDF" : "Drop a PDF here"} subtitle="Analyzes local page renders and exports a CSV report" compact={!!file} />} preview={filePreview(file, rows, !!result)} options={options} action={{ label: labels[mode], disabled: !file, busy, onClick: process }} progress={progress} result={result} onReset={() => { setFile(null); setRows([]); reset(); }} />;
+  return <Shell upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={add} title={file ? "Replace PDF" : "Drop a PDF here"} subtitle="Analyzes local page renders and exports a CSV report" compact={!!file} />} preview={<>{filePreview(file, rows, !!result)}{file && <PdfSummary info={info} limit={limit} />}</>} options={options} action={{ label: labels[mode], disabled: !file || info.total > limit, busy, onClick: process }} progress={progress} result={result} onReset={() => { setFile(null); setRows([]); reset(); }} />;
 }
 
 function PdfAttachmentExtractor() {
@@ -224,7 +233,7 @@ function PdfAttachmentEmbedder() {
     const total = attachments.reduce((sum, f) => sum + f.size, 0);
     if (total > MAX_ATTACHMENT_BYTES) throw new Error("Attachments are limited to 50 MB total.");
     const { PDFDocument } = await import("@/lib/pdf-doc");
-    const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });
+    const pdf = await takePdf(file.buf, true);
     const used = new Set<string>();
     for (let i = 0; i < attachments.length; i++) {
       const f = attachments[i], name = uniqueFilename(f.name, used, i);
@@ -234,9 +243,11 @@ function PdfAttachmentEmbedder() {
     const bytes = await pdf.save();
     setResult(pdfBlob(bytes, `${baseName(file.name)}_with-attachments.pdf`, `${pdf.getPageCount()} pages · ${attachments.length} embedded files · original page content preserved`)); setP(100);
   });
+  const attachmentError = attachments.length > MAX_ATTACHMENTS ? "Choose up to 100 attachments." :
+    attachments.reduce((sum, item) => sum + item.size, 0) > MAX_ATTACHMENT_BYTES ? "Choose attachments totaling 50 MiB or less." : "";
   const onAttachments = (e: ChangeEvent<HTMLInputElement>) => { const files = Array.from(e.target.files ?? []); if (files.some((f) => f.size > MAX_ATTACHMENT_BYTES)) { toast("Each attachment must be 50 MB or smaller."); return; } setAttachments(files); setResult(null); };
-  const preview = file && <div className="card space-y-3 p-4"><p className="text-sm">PDF: <strong>{file.name}</strong> · {fmtSize(file.size)}</p>{attachments.length > 0 && <ul className="space-y-1 text-sm">{attachments.map((f, i) => <li key={`${f.name}-${i}`} className="flex justify-between gap-3"><span className="truncate">{safeFilename(f.name, `file-${i + 1}`)}</span><span className="shrink-0 text-[var(--muted)]">{fmtSize(f.size)}</span></li>)}</ul>}</div>;
-  return <Shell upload={<><UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={add} title={file ? "Replace PDF" : "Drop a PDF here"} subtitle="Choose the PDF that will contain your embedded files" compact={!!file} />{file && <div className="card space-y-3 p-4"><SectionLabel>Files to embed</SectionLabel><input className="input block w-full" type="file" multiple aria-label="Files to embed" onChange={onAttachments} /><p className="text-xs text-[var(--muted)]">Up to 100 files and 50 MB total. Embedded files are inert attachments; this tool never runs them.</p></div>}</>} preview={preview} action={{ label: "Embed attachments", disabled: !file || !attachments.length, busy, onClick: process }} progress={progress} result={result} onReset={() => { setFile(null); setAttachments([]); reset(); }} />;
+  const preview = file && <div className="card space-y-3 p-4"><p className="text-sm">PDF: <strong>{file.name}</strong> · {fmtSize(file.size)}</p>{!attachments.length && <InputGuidance>Choose at least one attachment to embed.</InputGuidance>}{attachmentError && <InlineValidationMessage>{attachmentError}</InlineValidationMessage>}{attachments.length > 0 && <ul className="space-y-1 text-sm">{attachments.map((f, i) => <li key={`${f.name}-${i}`} className="flex justify-between gap-3"><span className="truncate">{safeFilename(f.name, `file-${i + 1}`)}</span><span className="shrink-0 text-[var(--muted)]">{fmtSize(f.size)}</span></li>)}</ul>}</div>;
+  return <Shell upload={<><UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={add} title={file ? "Replace PDF" : "Drop a PDF here"} subtitle="Choose the PDF that will contain your embedded files" compact={!!file} />{file && <div className="card space-y-3 p-4"><SectionLabel>Files to embed</SectionLabel><input className="input block w-full" type="file" multiple aria-label="Files to embed" onChange={onAttachments} /><p className="text-xs text-[var(--muted)]">Up to 100 files and 50 MB total. Embedded files are inert attachments; this tool never runs them.</p></div>}</>} preview={preview} action={{ label: "Embed attachments", disabled: !file || !!attachmentError || !attachments.length, busy, onClick: process }} progress={progress} result={result} onReset={() => { setFile(null); setAttachments([]); reset(); }} />;
 }
 
 type FieldValue = string | string[] | boolean | null;
@@ -268,7 +279,7 @@ function PdfFormReport({ mode }: { mode: "inspect" | "export" }) {
     if (!file) return;
     const pdfLib = await import("pdf-lib");
     const { PDFDocument } = pdfLib;
-    const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });
+    const pdf = await takePdf(file.buf, true);
     const fields = pdf.getForm().getFields();
     const values = fields.map((field) => ({ name: field.getName(), type: getFieldType(field, pdfLib), value: readFieldValue(field) }));
     const report: Row[] = mode === "inspect" ? values.map((f) => ({ fieldName: f.name, fieldType: f.type, currentValue: Array.isArray(f.value) ? f.value.join("; ") : f.value === null ? "unavailable" : String(f.value) })) : values.map((f) => ({ fieldName: f.name, value: f.value === null ? "" : Array.isArray(f.value) ? f.value.join("; ") : String(f.value) }));

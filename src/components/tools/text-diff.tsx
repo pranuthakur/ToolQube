@@ -5,6 +5,7 @@ import { ArrowLeftRight, Eraser, Copy, Check } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { SectionLabel } from "./shared";
+import { Alert, EmptyState, InputGuidance } from "./guidance";
 import { compareTexts, diffToText, type DiffMode } from "@/lib/diff";
 
 const MODES: { key: DiffMode; label: string; hint: string }[] = [
@@ -61,6 +62,8 @@ export function TextDiffTool() {
     return (count(a) + 1) * (count(b) + 1) > 9_000_000;
   }, [a, b, mode]);
 
+  const diffFailed = Boolean((a || b) && !diff && !tooLarge);
+
   const copyResult = async () => {
     if (!diff) return;
     const text = diffToText(diff.items);
@@ -80,9 +83,13 @@ export function TextDiffTool() {
 
   return (
     <div className="space-y-6">
+      <InputGuidance>
+        Paste the original and modified text to compare them. Use Words for prose, Lines for code or lists, and Characters for small edits.
+        Leaving one panel blank compares against empty text, so every present token is reported as additions or removals.
+      </InputGuidance>
       <div className="grid gap-4 md:grid-cols-2">
-        <Panel label="Original" value={a} onChange={setA} placeholder="Paste the original text…" />
-        <Panel label="Modified" value={b} onChange={setB} placeholder="Paste the modified text…" />
+        <Panel label="Original" value={a} onChange={setA} placeholder="Paste the original text… e.g. The quick brown fox" />
+        <Panel label="Modified" value={b} onChange={setB} placeholder="Paste the modified text… e.g. The quick red fox" />
       </div>
 
       <div className="card flex flex-wrap items-center gap-3 p-4">
@@ -127,7 +134,11 @@ export function TextDiffTool() {
         </div>
       </div>
 
-      {tooLarge ? (
+      {diffFailed ? (
+          <Alert tone="error" title="The comparison could not be computed">
+            The text could not be diffed in the browser. Try Line mode, shorten the inputs, or check that both panels contain valid text.
+          </Alert>
+        ) : tooLarge ? (
         <div className="card p-5 text-sm text-[var(--muted)]">
           These texts are too large for {mode}-level comparison. Try <strong>Line</strong> mode or shorten the inputs.
         </div>

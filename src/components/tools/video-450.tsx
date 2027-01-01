@@ -1,12 +1,14 @@
 "use client";
 
+import { GuidedInput, InputGuidance, InlineValidationMessage, MediaDurationDisplay, SuccessFeedback, RecommendedRangeHint, segment } from "./media-guidance";
+
 import { useRef, useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
 import { downloadBlob } from "@/lib/utils";
 import { mediaPlayerRef } from "@/lib/local-media";
 import { inspectVideo, withLocalVideo } from "@/lib/local-video";
-import { exportVideoGif, exportVideoSegment, GIF_MAX_SECONDS, probeVideoBlob, supportedVideoMime, VIDEO_EXPORT_MAX_SECONDS, VIDEO_EXPORT_MAX_PIXELS, type VideoTransform } from "@/lib/video-450";
+import { exportVideoGif, exportVideoSegment, GIF_MAX_SECONDS, probeVideoBlob, supportedVideoMime, supportsVideoExport, VIDEO_EXPORT_MAX_SECONDS, VIDEO_EXPORT_MAX_PIXELS, type VideoTransform } from "@/lib/video-450";
 import { defaultSegmentEnd } from "@/lib/video-segment";
 import { Actions, Field, ToolError, useObjectUrl, useOperation } from "./expansion-shared";
 
@@ -47,8 +49,15 @@ function VideoExportTool({ mode }: { mode: Mode }) {
   const drag = useRef<{ id: number; startX: number; startY: number; previous: Rect | null } | null>(null);
 
   const duration = metadata?.duration ?? 0;
+  const range = segment(start, end, duration);
+  const limit = mode === "gif" ? GIF_MAX_SECONDS : VIDEO_EXPORT_MAX_SECONDS;
+  const rangeError = range.length && range.length > limit ? "Select up to " + limit + " seconds." : "";
+  const invalidSize = metadata && keepAspect && (resizeW || resizeH) && !(resizeW && resizeH) &&
+    (resizeW ? Number(resizeW) * metadata.height / metadata.width : Number(resizeH) * metadata.width / metadata.height);
+  const sizeError = invalidSize && (Math.round(invalidSize / 2) * 2 < 16 || Math.round(invalidSize / 2) * 2 > (resizeW ? 1080 : 1920))
+    ? "The other dimension falls outside 16–1920 px wide or 16–1080 px tall. Adjust the size." : "";
   const mime = typeof MediaRecorder !== "undefined" ? supportedVideoMime() : null;
-  const exportSupported = mime !== null && mode !== "gif";
+  const exportSupported = supportsVideoExport() && mode !== "gif";
 
   function reset() {
     drag.current = null;
@@ -187,14 +196,22 @@ function VideoExportTool({ mode }: { mode: Mode }) {
         {mode === "crop" && crop && <div className="pointer-events-none absolute border-2 border-white bg-black/30"
           style={{ left: crop.x * 100 + "%", top: crop.y * 100 + "%", width: crop.w * 100 + "%", height: crop.h * 100 + "%" }} />}
       </div>}
-      {ready && <p className="text-sm tabular-nums">{duration.toFixed(3)} s · {metadata!.width} × {metadata!.height}</p>}
+      {ready && <>
+        <MediaDurationDisplay duration={duration} length={mode === "trim" || mode === "gif" ? range.length : undefined} />
+        <p className="text-sm tabular-nums">{metadata!.width} × {metadata!.height} px</p>
+        {mode === "gif" && <RecommendedRangeHint duration={duration} apply={() => {
+          output.reset(); setProgress(""); setStart("0"); setEnd(String(Math.min(duration, 10))); setFps("8"); setGifW("320");
+        }} />}
+        {mode === "resize" && <InputGuidance>Use even dimensions. With aspect ratio off, enter both sizes to override automatic sizing.</InputGuidance>}
+        {mode !== "gif" && mode !== "trim" && duration > VIDEO_EXPORT_MAX_SECONDS && <InlineValidationMessage>Trim the video to 60 seconds or less first.</InlineValidationMessage>}
+      </>}
       {mode !== "gif" && !exportSupported && ready &&
         <p role="alert" className="text-sm font-semibold">This browser cannot encode video locally{mime ? " in a supported format" : ""}. Video exports need Chrome, Edge or Safari with MediaRecorder support.</p>}
       {ready && <div className="grid gap-3 sm:grid-cols-2">
         {(mode === "trim" || mode === "gif") && <>
-          <Field label="Start (seconds)"><input className="input w-full" type="number" min="0" max={duration} step="any" value={start}
+          <Field label="Start (seconds)"><GuidedInput className="input w-full" type="number" min="0" max={duration} step="any" error={range.startError} value={start}
             onChange={(e) => { output.reset(); setStart(e.target.value); }} /></Field>
-          <Field label="End (seconds)"><input className="input w-full" type="number" min="0" max={duration} step="any" value={end}
+          <Field label="End (seconds)"><GuidedInput className="input w-full" type="number" min="0" max={duration} step="any" error={range.endError || rangeError} value={end}
             onChange={(e) => { output.reset(); setEnd(e.target.value); }} /></Field>
         </>}
         {mode === "crop" && <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
@@ -206,9 +223,9 @@ function VideoExportTool({ mode }: { mode: Mode }) {
           <p className="pb-2 text-xs text-[var(--desc)]">Drag on the preview to select the crop area.</p>
         </div>}
         {mode === "resize" && <>
-          <Field label="Width (px, optional)"><input className="input w-full" type="number" min="16" max="1920" step="2" value={resizeW}
+          <Field label="Width (px, optional)"><GuidedInput className="input w-full" type="number" min="16" max="1920" step="2" optional error={resizeW ? sizeError : ""} value={resizeW}
             onChange={(e) => { output.reset(); setResizeW(e.target.value); }} /></Field>
-          <Field label="Height (px, optional)"><input className="input w-full" type="number" min="16" max="1080" step="2" value={resizeH}
+          <Field label="Height (px, optional)"><GuidedInput className="input w-full" type="number" min="16" max="1080" step="2" optional error={resizeH ? sizeError : ""} value={resizeH}
             onChange={(e) => { output.reset(); setResizeH(e.target.value); }} /></Field>
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={keepAspect}
             onChange={(e) => { output.reset(); setKeepAspect(e.target.checked); }} /> Keep aspect ratio when only one dimension is set</label>
@@ -217,23 +234,25 @@ function VideoExportTool({ mode }: { mode: Mode }) {
           {TRANSFORMS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select></Field>}
         {mode === "gif" && <>
-          <Field label="Width (16–640 px)"><input className="input w-full" type="number" min="16" max="640" step="1" value={gifW}
+          <Field label="Width (16–640 px)"><GuidedInput className="input w-full" type="number" min="16" max="640" step="1" value={gifW}
             onChange={(e) => { output.reset(); setGifW(e.target.value); }} /></Field>
-          <Field label="Frame rate (1–15 fps)"><input className="input w-full" type="number" min="1" max="15" step="1" value={fps}
+          <Field label="Frame rate (1–15 fps)"><GuidedInput className="input w-full" type="number" min="1" max="15" step="1" value={fps}
             onChange={(e) => { output.reset(); setFps(e.target.value); }} /></Field>
         </>}
         {mode !== "gif" && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={includeAudio}
           onChange={(e) => { output.reset(); setIncludeAudio(e.target.checked); }} /> Include audio (when the browser supports it; otherwise the export is video-only)</label>}
       </div>}
-      {progress && <p role="status" className="text-sm tabular-nums">{progress}</p>}
+      {output.busy && progress && <p role="status" className="text-sm tabular-nums">{progress}</p>}
+      {ready && mode !== "gif" && !exportSupported && <button type="button" className="btn btn-soft justify-self-start px-4 py-2" onClick={reset}>Reset</button>}
       {ready && (mode === "gif" || exportSupported) &&
         <Actions label={mode === "trim" ? "Trim video" : mode === "crop" ? "Crop video" : mode === "resize" ? "Resize video" : mode === "transform" ? "Apply transform" : "Convert to GIF"} busy={busy} reset={reset} />}
       {ready && (mode === "gif" || exportSupported) &&
-        <p className="text-xs text-[var(--desc)]">Exports are re-encoded locally in realtime — up to {VIDEO_EXPORT_MAX_SECONDS} s and {VIDEO_EXPORT_MAX_PIXELS / 1e6} MP per file. {mode === "gif" ? "GIF frames are limited to " + GIF_MAX_SECONDS + " s." : "Codec support depends on your browser."}</p>}
-      {resultUrl && <video ref={mediaPlayerRef} controls playsInline preload="metadata" className="max-h-80 w-full rounded-xl bg-black" src={resultUrl} aria-label="Exported video" />}
+        <p className="text-xs text-[var(--desc)]">{mode === "gif" ? "GIF segments can be up to " + GIF_MAX_SECONDS + " seconds. GIFs have no audio." : "Local video exports run in real time, up to " + VIDEO_EXPORT_MAX_SECONDS + " s and " + VIDEO_EXPORT_MAX_PIXELS / 1e6 + " MP. Codec support depends on your browser."}</p>}
+      {mode !== "gif" && resultUrl && <video ref={mediaPlayerRef} controls playsInline preload="metadata" className="max-h-80 w-full rounded-xl bg-black" src={resultUrl} aria-label="Exported video" />}
       {output.result && <>
+        <SuccessFeedback>Export ready.</SuccessFeedback>
         {output.result.note && <p className="text-sm text-[var(--desc)]">{output.result.note}</p>}
-        <ResultCard blob={output.result.blob} filename={output.result.name} preview={false} />
+        <ResultCard blob={output.result.blob} filename={output.result.name} preview={mode === "gif"} />
         <button type="button" className="btn btn-soft justify-self-start px-4 py-2" onClick={() => downloadBlob(output.result!.blob, output.result!.name)}>Download {output.result.name}</button>
       </>}
     </form>

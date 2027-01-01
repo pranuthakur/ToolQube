@@ -1,5 +1,9 @@
 "use client";
 
+import { ImageFacts, JpegHint } from "./image-guidance";
+
+import { GuidedInput, InputGuidance } from "./media-guidance";
+
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Link2, Link2Off, RotateCcw } from "lucide-react";
 import { UploadZone } from "@/components/upload-zone";
@@ -55,12 +59,14 @@ export function ImageResizeTool() {
   const [lock, setLock] = useState(true);
   const [format, setFormat] = useState<OutFormat>("original");
   const [quality, setQuality] = useState(90);
+  const request = useRef(0);
   const urlRef = useRef<string | null>(null);
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
   // Revoke the object URL whenever the loaded image changes or the tool unmounts.
   useEffect(() => {
     return () => {
+      request.current++;
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       urlRef.current = null;
     };
@@ -69,11 +75,13 @@ export function ImageResizeTool() {
   const addFiles = useCallback(async (fs: File[]) => {
     const f = fs.find(isAcceptedImage);
     if (!f) { toast("⚠ Please drop a JPG, PNG or WebP image."); return; }
+    const id = ++request.current;
     const url = URL.createObjectURL(f);
     try {
       const el = new Image();
       el.src = url;
       await el.decode();
+      if (id !== request.current) { URL.revokeObjectURL(url); return; }
       const w = el.naturalWidth, h = el.naturalHeight;
       if (!w || !h) throw new Error("undecodable image");
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -81,15 +89,17 @@ export function ImageResizeTool() {
       setImg({ file: f, name: f.name, size: f.size, type: f.type || mimeFromName(f.name), url, w, h });
       setOutW(String(w));
       setOutH(String(h));
-      setFormat("original");
+
       setResult(null);
     } catch {
       URL.revokeObjectURL(url);
+      if (id !== request.current) return;
       toast("⚠ That file couldn't be read as an image.");
     }
   }, [setResult]);
 
   const clearAll = useCallback(() => {
+    request.current++;
     if (urlRef.current) { URL.revokeObjectURL(urlRef.current); urlRef.current = null; }
     setImg(null);
     setOutW("");
@@ -98,18 +108,19 @@ export function ImageResizeTool() {
   }, [reset]);
 
   const applyWidth = (v: string) => {
-    setOutW(v);
-    const w = parseInt(v, 10);
+    setResult(null); setOutW(v);
+    const w = Number(v);
     if (lock && img && w > 0) setOutH(String(Math.max(1, Math.round((w * img.h) / img.w))));
   };
 
   const applyHeight = (v: string) => {
-    setOutH(v);
-    const h = parseInt(v, 10);
+    setResult(null); setOutH(v);
+    const h = Number(v);
     if (lock && img && h > 0) setOutW(String(Math.max(1, Math.round((h * img.w) / img.h))));
   };
 
   const resetDims = () => {
+    setResult(null);
     if (!img) return;
     setOutW(String(img.w));
     setOutH(String(img.h));
@@ -117,8 +128,8 @@ export function ImageResizeTool() {
 
   const process = () => run(async (setP) => {
     if (!img) return;
-    const w = parseInt(outW, 10), h = parseInt(outH, 10);
-    if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1 || w > MAX_DIM || h > MAX_DIM) {
+    const w = Number(outW), h = Number(outH);
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > MAX_DIM || h > MAX_DIM) {
       throw new Error(`Dimensions must be between 1 and ${MAX_DIM} pixels.`);
     }
     if (w * h > MAX_PIXELS) {
@@ -150,6 +161,7 @@ export function ImageResizeTool() {
     const blob = await new Promise<Blob | null>((resolve) =>
       c.toBlob(resolve, mime, mime === "image/png" ? undefined : quality / 100)
     );
+    if (urlRef.current !== img.url) return;
     if (!blob) throw new Error("Could not encode the resized image.");
     if (blob.type !== mime) throw new Error("The browser encoder cannot create " + mime + ". Choose another format.");
     setResult({
@@ -160,7 +172,11 @@ export function ImageResizeTool() {
     });
   });
 
-  const disabled = !img || !outW || !outH;
+  const w = Number(outW), h = Number(outH);
+  const dimensionError = (value: number) => Number.isInteger(value) && value >= 1 && value <= MAX_DIM
+    ? "" : "Enter a whole number from 1 to " + MAX_DIM + " pixels.";
+  const sizeError = w * h > MAX_PIXELS ? "Reduce the dimensions to at most " + MAX_PIXELS.toLocaleString("en-US") + " pixels in total." : "";
+  const disabled = !img || !!(dimensionError(w) || dimensionError(h) || sizeError);
 
   return (
     <Shell
@@ -179,13 +195,11 @@ export function ImageResizeTool() {
           <img
             src={img.url}
             alt={img.name}
-            className="mx-auto max-h-44 rounded-lg border border-[var(--line)] object-contain sm:mx-0"
+            className="mx-auto max-h-44 max-w-full rounded-lg sm:max-w-[45%] border border-[var(--line)] object-contain sm:mx-0"
           />
           <div className="min-w-0 flex-1 text-sm">
             <p className="truncate font-semibold">{img.name}</p>
-            <p className="mt-1 text-[var(--muted)]">
-              {img.w}×{img.h} px · {fmtSize(img.size)}
-            </p>
+            <ImageFacts img={img} />
             <button className="btn btn-ghost mt-3 px-3 py-1.5 text-xs" onClick={clearAll}>
               <RotateCcw size={13} className="mr-1 inline" /> Choose a different image
             </button>
@@ -195,12 +209,14 @@ export function ImageResizeTool() {
       options={img && (
         <div className="card space-y-5 p-5">
           <SectionLabel>Output size</SectionLabel>
+          <InputGuidance>{lock ? "Changing one dimension updates the other to keep the original proportions." : "Width and height are independent. Changing the proportions can stretch the image."}</InputGuidance>
+          {!disabled && (w > img.w || h > img.h) && <InputGuidance>Enlarging this image may reduce visual quality.</InputGuidance>}
           <div className="flex flex-wrap items-end gap-4">
             <div>
               <label className="label-mono mb-1.5 block" htmlFor="resize-w">Width (px)</label>
-              <input
+              <GuidedInput error={dimensionError(w)}
                 id="resize-w"
-                className="input w-28"
+                className="input block w-28"
                 type="number"
                 min={1}
                 max={MAX_DIM}
@@ -211,9 +227,9 @@ export function ImageResizeTool() {
             <span className="pb-2.5 text-[var(--muted)]">×</span>
             <div>
               <label className="label-mono mb-1.5 block" htmlFor="resize-h">Height (px)</label>
-              <input
+              <GuidedInput error={dimensionError(h) || sizeError}
                 id="resize-h"
-                className="input w-28"
+                className="input block w-28"
                 type="number"
                 min={1}
                 max={MAX_DIM}
@@ -239,10 +255,11 @@ export function ImageResizeTool() {
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <SectionLabel>Output format</SectionLabel>
+              {format === "jpeg" && img.type !== "image/jpeg" && <JpegHint white />}
               <select
                 className="input mt-1.5 w-full"
                 value={format}
-                onChange={(e) => setFormat(e.target.value as OutFormat)}
+                onChange={(e) => {setResult(null);setFormat(e.target.value as OutFormat)}}
                 aria-label="Output format"
               >
                 {(Object.keys(FORMAT_LABELS) as OutFormat[]).map((f) => (
@@ -258,7 +275,7 @@ export function ImageResizeTool() {
                 max={100}
                 step={5}
                 value={quality}
-                onChange={(e) => setQuality(+e.target.value)}
+                onChange={(e) => {setResult(null);setQuality(+e.target.value)}}
                 className="mt-3 w-full accent-[var(--primary)]"
                 aria-label="Quality"
               />

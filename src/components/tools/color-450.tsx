@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { borderRadiusCss, boxShadowCss, contrastRatio, glassmorphismCss, gradientCss, parseColor, rgbToCss, rgbToHex, rgbToHsl, rgbToHsv, wcagAssessment, type GradientStop, type RadiusCorner, type ShadowLayer } from "@/lib/color-450";
 import { Copy, Field, Output, Select } from "./expansion-shared";
+import { Alert, DisabledHint, InputGuidance, parseColorSafe } from "./guidance";
 
 function useParsed(input: string) {
   return useMemo(() => {
@@ -21,7 +22,8 @@ function Swatch({ color, label }: { color: string; label?: string }) {
 export function ColorCodeConverter() {
   const [input, setInput] = useState("#bc5636");
   const parsed = useParsed(input);
-  const [error, setError] = useState("");
+  const safe = input.trim() ? parseColorSafe(input) : null;
+  const issue = input.trim() && !parsed ? safe?.error ?? "Unrecognized color format." : "";
   const values = useMemo(() => {
     if (!parsed) return null;
     const { rgb } = parsed;
@@ -38,9 +40,10 @@ export function ColorCodeConverter() {
   return <div className="grid gap-4">
     <div className="card grid gap-3 p-4 sm:p-6">
       <Field label="Color (HEX, rgb(), hsl() or hsv())">
-        <input className="input w-full font-mono" value={input} onChange={(e) => { setInput(e.target.value); setError(""); }} placeholder="#bc5636 or rgb(188, 86, 54)" />
+        <input className="input w-full font-mono" value={input} onChange={(e) => setInput(e.target.value)} placeholder="#bc5636 or rgb(188, 86, 54)" aria-invalid={issue ? true : undefined} />
       </Field>
-      {input.trim() && !parsed && <p role="alert" className="text-sm font-semibold">Unrecognized color format. Try #rrggbb or rgb(188, 86, 54).</p>}
+      <InputGuidance>Enter a CSS color: #rgb/#rgba, #rrggbb/#rrggbbaa, rgb()/rgba(), hsl()/hsla() or hsv(). Alpha is preserved in RGBA/HSLA outputs; use a solid color when you need predictable printing.</InputGuidance>
+      {issue && <Alert tone="error" title="Unrecognized color format">{issue} Try #1a2b3c, rgb(26, 43, 60) or hsl(210, 39%, 19%).</Alert>}
     </div>
     {values && <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -63,14 +66,23 @@ export function ColorContrastChecker() {
   const [foreground, setForeground] = useState("#111827");
   const [background, setBackground] = useState("#ffffff");
   const fg = useParsed(foreground), bg = useParsed(background);
+  const fgSafe = foreground.trim() ? parseColorSafe(foreground) : null;
+  const bgSafe = background.trim() ? parseColorSafe(background) : null;
+  const fgIssue = foreground.trim() && !fg ? fgSafe?.error ?? "Invalid foreground color." : "";
+  const bgIssue = background.trim() && !bg ? bgSafe?.error ?? "Invalid background color." : "";
+  const issue = fgIssue || bgIssue;
   const assessment = fg && bg ? wcagAssessment(contrastRatio(fg.rgb, bg.rgb)) : null;
-  const error = (fg === null && foreground.trim()) || (bg === null && background.trim());
+  const alphaNote = fg && bg && (fg.rgb.a < 1 || bg.rgb.a < 1)
+    ? "At least one color has alpha. The ratio uses the RGB channels and the preview composites transparency over white; use opaque colors for a predictable audit."
+    : "";
   return <div className="grid gap-4">
     <div className="card grid gap-3 p-4 sm:grid-cols-2 sm:p-6">
-      <Field label="Foreground color"><input className="input w-full font-mono" value={foreground} onChange={(e) => setForeground(e.target.value)} /></Field>
-      <Field label="Background color"><input className="input w-full font-mono" value={background} onChange={(e) => setBackground(e.target.value)} /></Field>
+      <InputGuidance>Enter a foreground and background color in HEX, rgb()/rgba() or hsl()/hsla(). The checker reports WCAG 2.x ratios for normal and large text.</InputGuidance>
+      <Field label="Foreground color"><input className="input w-full font-mono" value={foreground} onChange={(e) => setForeground(e.target.value)} aria-invalid={fgIssue ? true : undefined} /></Field>
+      <Field label="Background color"><input className="input w-full font-mono" value={background} onChange={(e) => setBackground(e.target.value)} aria-invalid={bgIssue ? true : undefined} /></Field>
     </div>
-    {error && <p role="alert" className="text-sm font-semibold">Enter valid colors for both fields (HEX, rgb() or hsl()).</p>}
+    {issue && <Alert tone="error" title="Check the colors">{fgIssue ? `Foreground: ${fgIssue}` : ""}{bgIssue ? `${fgIssue ? " " : ""}Background: ${bgIssue}` : ""} Try #111827 on #ffffff, or rgb(17, 24, 39) on rgb(255, 255, 255).</Alert>}
+    {alphaNote && <Alert tone="info" title="Transparency note">{alphaNote}</Alert>}
     {assessment && <div className="card grid gap-3 p-4 sm:p-6">
       <div className="flex items-center gap-4">
         <div className="rounded-xl border border-[var(--border)] p-6" style={{ background: bg!.rgb.a < 1 ? "#fff" : rgbToCss(bg!.rgb), color: rgbToCss({ ...fg!.rgb, a: 1 }) }}>
@@ -85,7 +97,7 @@ export function ColorContrastChecker() {
             <dt>{label}</dt><dd className={"font-semibold " + (pass ? "text-green-600" : "text-red-500")}>{pass ? "Pass" : "Fail"}</dd>
           </div>)}
       </dl>
-      <p className="text-xs text-[var(--desc)]">WCAG 2.x contrast ratios for opaque colors. Alpha channels are ignored for the ratio calculation.</p>
+      <p className="text-xs text-[var(--desc)]">WCAG 2.x contrast ratios for opaque colors. Alpha channels are ignored for the ratio calculation; the preview composites transparency over white.</p>
     </div>}
   </div>;
 }
@@ -102,8 +114,20 @@ export function CssGradientGenerator() {
     catch (e) { setError(e instanceof Error ? e.message : "Invalid gradient."); return ""; }
   }, [kind, angle, stops]);
   const update = (i: number, patch: Partial<GradientStop>) => setStops((p) => p.map((s, j) => j === i ? { ...s, ...patch } : s));
+  const angleValue = Number(angle);
+  const stopIssues = stops.flatMap((stop, index) => {
+    const issues: string[] = [];
+    const safe = parseColorSafe(stop.color);
+    if (safe?.error) issues.push(`Stop ${index + 1} color: ${safe.error}`);
+    if (!Number.isFinite(stop.position) || stop.position < 0 || stop.position > 100) issues.push(`Stop ${index + 1} position must be between 0 and 100.`);
+    return issues;
+  });
+  const inputError = !Number.isFinite(angleValue) || angleValue < 0 || angleValue > 360
+    ? "Angle must be a number between 0 and 360 degrees."
+    : stopIssues[0] ?? "";
   return <div className="grid gap-4">
     <div className="card grid gap-4 p-4 sm:p-6">
+      <InputGuidance>Build a linear or radial gradient with up to 8 stops. Each stop needs a valid CSS color and a position from 0 to 100. For linear gradients, the angle defaults to 90deg; radial gradients use the default shape. Alpha is preserved; the preview composites transparency over white.</InputGuidance>
       <div className="grid gap-3 sm:grid-cols-3">
         <Select label="Type" value={kind} choices={["linear", "radial"]} change={(v) => setKind(v as "linear" | "radial")} />
         {kind === "linear" && <Field label="Angle (deg)"><input className="input w-full" type="number" min="0" max="360" value={angle} onChange={(e) => setAngle(e.target.value)} /></Field>}
@@ -122,7 +146,8 @@ export function CssGradientGenerator() {
         <button type="button" className="btn btn-soft px-3 py-1.5 text-sm" disabled={stops.length >= 8} onClick={() => setStops((p) => [...p, { color: "#3b82f6", position: Math.round(p[p.length - 1]?.position ?? 0) }])}>Add stop</button>
       </div>
     </div>
-    {error && <p role="alert" className="text-sm font-semibold">{error}</p>}
+    {inputError || error ? <Alert tone="error" title="Invalid gradient">{inputError || error}</Alert> : null}
+    {stops.length >= 8 && <DisabledHint>You reached the 8-stop limit. Remove a stop to add another.</DisabledHint>}
     {css && <div className="grid gap-3">
       <div className="h-32 w-full rounded-xl border border-[var(--border)]" style={{ background: css.replace("background: ", "").replace(/;$/, "") }} />
       <Output value={css} filename="gradient.css" />

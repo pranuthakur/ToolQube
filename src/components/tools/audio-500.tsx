@@ -1,5 +1,7 @@
 "use client";
 
+import { GuidedInput, InputGuidance, MediaDurationDisplay, segment } from "./media-guidance";
+
 import { useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
@@ -61,6 +63,10 @@ export function AudioSplitter() {
   const [points, setPoints] = useState("");
   const [segments, setSegments] = useState<{ start: number; end: number; blob: Blob }[] | null>(null);
 
+  const marks = points.trim().split(/[,\s]+/).map(Number).sort((a, b) => a - b);
+  const splitError = buffer && points.trim() && (marks.length > 20 ||
+    marks.some((mark, i) => !Number.isFinite(mark) || mark - (marks[i - 1] ?? 0) < 0.05 || buffer.duration - mark < 0.05))
+    ? "Enter up to 20 points inside the audio, leaving at least 0.05 seconds per segment." : "";
   function split() {
     if (!buffer) return;
     void output.run(() => {
@@ -109,13 +115,14 @@ export function AudioSplitter() {
   }
 
   return <div className="grid gap-4">
-    <UploadZone accept={accept} autoSavePdf={false} multiple={false} onFiles={load} title="Drop an audio file here"
+    <UploadZone accept={accept} autoSavePdf={false} multiple={false} onFiles={files => { setSegments(null); load(files); }} title="Drop an audio file here"
       subtitle="Up to 16 MiB and 90 seconds. Split points are in seconds." />
     <form className="card grid gap-4 p-4 sm:p-6" onSubmit={(event) => { event.preventDefault(); split(); }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
+      {decode.busy && <p role="status">Decoding audio...</p>}
       {buffer && <p className="text-sm tabular-nums">{buffer.duration.toFixed(3)} s · {buffer.sampleRate.toLocaleString()} Hz · {buffer.numberOfChannels === 1 ? "Mono" : "Stereo"}</p>}
-      {buffer && <Field label="Split points (seconds, comma separated)"><input className="input w-full font-mono" value={points}
-        onChange={(e) => { output.reset(); setPoints(e.target.value); }} placeholder="10, 25.5, 40" /></Field>}
+      {buffer && <Field label="Split points (seconds, comma separated)"><GuidedInput optional error={splitError} className="input w-full font-mono" value={points}
+        onChange={(e) => { output.reset(); setSegments(null); setPoints(e.target.value); }} placeholder="Seconds, separated by commas" /></Field>}
       <ToolError message={decode.error || output.error} />
       {buffer && <Actions label="Split audio" busy={busy} reset={() => { reset(); setPoints(""); setSegments(null); }} />}
       {segments && <>
@@ -151,6 +158,7 @@ export function AudioChannelExtractor() {
       });
     }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
+      {decode.busy && <p role="status">Decoding audio...</p>}
       {buffer && <>
         <p className="text-sm tabular-nums">{buffer.duration.toFixed(3)} s · {buffer.numberOfChannels === 1 ? "Mono (single channel)" : "Stereo — 2 channels"}</p>
         <Select label="Channel" value={String(channelIndex)} choices={buffer.numberOfChannels === 1 ? ["0"] : ["0", "1"]}
@@ -184,11 +192,12 @@ export function MonoToStereoConverter() {
       });
     }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
+      {decode.busy && <p role="status">Decoding audio...</p>}
       {buffer && <p className="text-sm tabular-nums">{buffer.duration.toFixed(3)} s · {buffer.numberOfChannels === 1 ? "Mono" : "Stereo — this tool needs mono input"}</p>}
       {buffer?.numberOfChannels === 1 && <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Left channel gain (0–2)"><input className="input w-full" type="number" min="0" max="2" step="0.05" value={leftGain}
+        <Field label="Left channel gain (0–2)"><GuidedInput className="input w-full" type="number" min="0" max="2" step="0.05" value={leftGain}
           onChange={(e) => { output.reset(); setLeftGain(e.target.value); }} /></Field>
-        <Field label="Right channel gain (0–2)"><input className="input w-full" type="number" min="0" max="2" step="0.05" value={rightGain}
+        <Field label="Right channel gain (0–2)"><GuidedInput className="input w-full" type="number" min="0" max="2" step="0.05" value={rightGain}
           onChange={(e) => { output.reset(); setRightGain(e.target.value); }} /></Field>
       </div>}
       <ToolError message={decode.error || output.error} />
@@ -205,7 +214,7 @@ export function MonoToStereoConverter() {
 export function AudioEqualizer() {
   const { file, buffer, decode, output, outputUrl, load, reset, busy } = useDecodedAudio();
   const [preset, setPreset] = useState("Flat");
-  const [bands, setBands] = useState({ bass: 0, mid: 0, treble: 0 });
+  const [bands, setBands] = useState({ bass: "0", mid: "0", treble: "0" });
   return <div className="grid gap-4">
     <UploadZone accept={accept} autoSavePdf={false} multiple={false} onFiles={load} title="Drop an audio file here"
       subtitle="Up to 16 MiB and 90 seconds. EQ uses native Web Audio filters." />
@@ -213,20 +222,21 @@ export function AudioEqualizer() {
       event.preventDefault();
       if (!buffer) return;
       void output.run(async () => {
-        const rendered = await applyEqualizer(buffer, bands);
+        const rendered = await applyEqualizer(buffer, { bass: Number(bands.bass), mid: Number(bands.mid), treble: Number(bands.treble) });
         const channels = channelsOf(rendered);
         return { blob: encodeWavChannels(channels, rendered.sampleRate), name: "audio-eq.wav" };
       });
     }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
+      {decode.busy && <p role="status">Decoding audio...</p>}
       {buffer && <>
         <Select label="Preset" value={preset} choices={Object.keys(EQ_PRESETS)} change={(v) => {
-          output.reset(); setPreset(v); setBands(EQ_PRESETS[v]);
+          output.reset(); setPreset(v); const eq = EQ_PRESETS[v]; setBands({ bass: String(eq.bass), mid: String(eq.mid), treble: String(eq.treble) });
         }} />
         <div className="grid gap-3 sm:grid-cols-3">
           {(["bass", "mid", "treble"] as const).map((band) => <Field key={band} label={band[0].toUpperCase() + band.slice(1) + " (dB, −24 to +24)"}>
-            <input className="input w-full" type="number" min="-24" max="24" step="1" value={bands[band]}
-              onChange={(e) => { output.reset(); setBands({ ...bands, [band]: Number(e.target.value) }); }} />
+            <GuidedInput className="input w-full" type="number" min="-24" max="24" step="1" value={bands[band]}
+              onChange={(e) => { output.reset(); setBands({ ...bands, [band]: e.target.value }); }} />
           </Field>)}
         </div>
         <p className="text-sm text-[var(--desc)]">3-band EQ: bass shelf ~200 Hz, mid peak ~1 kHz, treble shelf ~8 kHz.</p>
@@ -244,9 +254,9 @@ export function AudioEqualizer() {
 /* 17 — Audio Compressor */
 export function AudioCompressor() {
   const { file, buffer, decode, output, outputUrl, load, reset, busy } = useDecodedAudio();
-  const [settings, setSettings] = useState({ threshold: -20, ratio: 4, attack: 10, release: 100, knee: 6, makeup: 0 });
+  const [settings, setSettings] = useState({ threshold: "-20", ratio: "4", attack: "10", release: "100", knee: "6", makeup: "0" });
   const set = (key: keyof typeof settings) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    output.reset(); setSettings({ ...settings, [key]: Number(e.target.value) });
+    output.reset(); setSettings({ ...settings, [key]: e.target.value });
   };
   return <div className="grid gap-4">
     <UploadZone accept={accept} autoSavePdf={false} multiple={false} onFiles={load} title="Drop an audio file here"
@@ -255,18 +265,26 @@ export function AudioCompressor() {
       event.preventDefault();
       if (!buffer) return;
       void output.run(async () => {
-        const rendered = await applyCompressor(buffer, settings);
+        const rendered = await applyCompressor(buffer, {
+          threshold: Number(settings.threshold), ratio: Number(settings.ratio), attack: Number(settings.attack),
+          release: Number(settings.release), knee: Number(settings.knee), makeup: Number(settings.makeup),
+        });
         return { blob: encodeWavChannels(channelsOf(rendered), rendered.sampleRate), name: "audio-compressed.wav" };
       });
     }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
+      {decode.busy && <p role="status">Decoding audio...</p>}
       {buffer && <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Threshold (dB)"><input className="input w-full" type="number" min="-60" max="0" step="1" value={settings.threshold} onChange={set("threshold")} /></Field>
-        <Field label="Ratio (1–20)"><input className="input w-full" type="number" min="1" max="20" step="0.5" value={settings.ratio} onChange={set("ratio")} /></Field>
-        <Field label="Attack (ms)"><input className="input w-full" type="number" min="0.1" max="1000" step="0.1" value={settings.attack} onChange={set("attack")} /></Field>
-        <Field label="Release (ms)"><input className="input w-full" type="number" min="10" max="3000" step="10" value={settings.release} onChange={set("release")} /></Field>
-        <Field label="Knee (dB)"><input className="input w-full" type="number" min="0" max="40" step="1" value={settings.knee} onChange={set("knee")} /></Field>
-        <Field label="Makeup gain (dB)"><input className="input w-full" type="number" min="0" max="24" step="0.5" value={settings.makeup} onChange={set("makeup")} /></Field>
+        <div className="grid gap-1 sm:col-span-2">
+          <MediaDurationDisplay audio duration={buffer.duration} />
+          <InputGuidance>Compression reduces loud peaks. Lower the threshold for more compression. WAV duration stays the same.</InputGuidance>
+        </div>
+        <Field label="Threshold (dB)"><GuidedInput className="input w-full" type="number" min="-60" max="0" step="1" value={settings.threshold} onChange={set("threshold")} /></Field>
+        <Field label="Ratio (1–20)"><GuidedInput className="input w-full" type="number" min="1" max="20" step="0.5" value={settings.ratio} onChange={set("ratio")} /></Field>
+        <Field label="Attack (ms)"><GuidedInput className="input w-full" type="number" min="0.1" max="1000" step="0.1" value={settings.attack} onChange={set("attack")} /></Field>
+        <Field label="Release (ms)"><GuidedInput className="input w-full" type="number" min="10" max="3000" step="10" value={settings.release} onChange={set("release")} /></Field>
+        <Field label="Knee (dB)"><GuidedInput className="input w-full" type="number" min="0" max="40" step="1" value={settings.knee} onChange={set("knee")} /></Field>
+        <Field label="Makeup gain (dB)"><GuidedInput className="input w-full" type="number" min="0" max="24" step="0.5" value={settings.makeup} onChange={set("makeup")} /></Field>
       </div>}
       <ToolError message={decode.error || output.error} />
       {buffer && <Actions label="Compress audio" busy={busy} reset={reset} />}
@@ -300,12 +318,17 @@ export function AudioSilenceRemover() {
       });
     }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
+      {decode.busy && <p role="status">Decoding audio...</p>}
       {buffer && <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Threshold (dBFS)"><input className="input w-full" type="number" min="-80" max="0" step="1" value={threshold}
+        <div className="grid gap-1 sm:col-span-2">
+          <MediaDurationDisplay audio duration={buffer.duration} />
+          <InputGuidance>{Number(minSeconds) > buffer.duration ? "Minimum silence exceeds the recording. Choose a shorter interval to detect pauses." : "Lower the threshold to keep quiet sounds. Padding preserves audio around each cut."}</InputGuidance>
+        </div>
+        <Field label="Threshold (dBFS)"><GuidedInput className="input w-full" type="number" min="-80" max="0" step="1" value={threshold}
           onChange={(e) => { output.reset(); setThreshold(e.target.value); }} /></Field>
-        <Field label="Min silence (s)"><input className="input w-full" type="number" min="0.05" max="30" step="0.05" value={minSeconds}
+        <Field label="Min silence (s)"><GuidedInput className="input w-full" type="number" min="0.05" max="30" step="0.05" value={minSeconds}
           onChange={(e) => { output.reset(); setMinSeconds(e.target.value); }} /></Field>
-        <Field label="Padding (s)"><input className="input w-full" type="number" min="0" max="2" step="0.05" value={padding}
+        <Field label="Padding (s)"><GuidedInput className="input w-full" type="number" min="0" max="2" step="0.05" value={padding}
           onChange={(e) => { output.reset(); setPadding(e.target.value); }} /></Field>
       </div>}
       <ToolError message={decode.error || output.error} />
@@ -339,6 +362,7 @@ export function AudioResampler() {
       });
     }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
+      {decode.busy && <p role="status">Decoding audio...</p>}
       {buffer && <>
         <p className="text-sm tabular-nums">Source: {buffer.sampleRate.toLocaleString()} Hz · {buffer.duration.toFixed(3)} s · {buffer.numberOfChannels === 1 ? "Mono" : "Stereo"}</p>
         <Field label="Target sample rate"><select className="input w-full" value={rate} onChange={(e) => { output.reset(); setRate(e.target.value); }}>
@@ -379,6 +403,7 @@ export function AudioBitDepthConverter() {
       });
     }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
+      {decode.busy && <p role="status">Decoding audio...</p>}
       {buffer && <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Output bit depth"><select className="input w-full" value={depth} onChange={(e) => { output.reset(); setDepth(Number(e.target.value) as BitDepth); }}>
           {BIT_DEPTHS.map((d) => <option key={d} value={d}>{d}-bit PCM</option>)}
@@ -403,6 +428,11 @@ export function AudioLoopMaker() {
   const [end, setEnd] = useState("");
   const [count, setCount] = useState("4");
   const [crossfade, setCrossfade] = useState("0.1");
+  const range = segment(start, end, buffer?.duration ?? 0, true);
+  const rate = buffer?.sampleRate ?? 1;
+  const frames = Math.round(Number(end || buffer?.duration) * rate) - Math.round(Number(start) * rate);
+  const fadeFrames = Math.min(Math.round(Number(crossfade) * rate), Math.floor(frames / 4));
+  const expected = (frames * Number(count) - fadeFrames * (Number(count) - 1)) / rate;
   return <div className="grid gap-4">
     <UploadZone accept={accept} autoSavePdf={false} multiple={false} onFiles={load} title="Drop an audio file here"
       subtitle="Repeats a selected segment with optional crossfade. Up to 16 MiB and 90 seconds." />
@@ -427,21 +457,24 @@ export function AudioLoopMaker() {
       });
     }}>
       {file && <p className="break-all font-semibold">{file.name}</p>}
+      {decode.busy && <p role="status">Decoding audio...</p>}
       {buffer && <>
-        <p className="text-sm tabular-nums">{buffer.duration.toFixed(3)} s · {buffer.numberOfChannels === 1 ? "Mono" : "Stereo"}</p>
+        <p className="text-sm">· {buffer.numberOfChannels === 1 ? "Mono" : "Stereo"}</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Segment start (s)"><input className="input w-full" type="number" min="0" max={buffer.duration} step="any" value={start}
+          <div className="sm:col-span-2"><MediaDurationDisplay audio duration={buffer.duration} length={range.length}
+            expected={range.length && Number(count) >= 2 && Number(count) <= 100 ? expected : undefined} /></div>
+          <Field label="Segment start (s)"><GuidedInput className="input w-full" type="number" min="0" max={buffer.duration} step="any" error={range.startError} value={start}
             onChange={(e) => { output.reset(); setStart(e.target.value); }} /></Field>
-          <Field label="Segment end (s, blank = end)"><input className="input w-full" type="number" min="0" max={buffer.duration} step="any" value={end}
+          <Field label="Segment end (s, blank = end)"><GuidedInput className="input w-full" type="number" min="0" max={buffer.duration} step="any" optional error={range.endError} value={end}
             onChange={(e) => { output.reset(); setEnd(e.target.value); }} /></Field>
-          <Field label="Repetitions (2–100)"><input className="input w-full" type="number" min="2" max="100" step="1" value={count}
+          <Field label="Repetitions (2–100)"><GuidedInput className="input w-full" type="number" min="2" max="100" step="1" value={count}
             onChange={(e) => { output.reset(); setCount(e.target.value); }} /></Field>
-          <Field label="Crossfade (s, max 25% of segment)"><input className="input w-full" type="number" min="0" step="0.01" value={crossfade}
+          <Field label="Crossfade (s, max 25% of segment)"><GuidedInput className="input w-full" type="number" min="0" step="0.01" error={range.length && Number(crossfade) > frames / rate / 4 ? "Crossfade cannot exceed 25% of the segment." : ""} value={crossfade}
             onChange={(e) => { output.reset(); setCrossfade(e.target.value); }} /></Field>
         </div>
       </>}
       <ToolError message={decode.error || output.error} />
-      {buffer && <Actions label="Create loop" busy={busy} reset={reset} />}
+      {buffer && <Actions label="Create loop" busy={busy} reset={() => { reset(); setStart("0"); setEnd(""); setCount("4"); setCrossfade("0.1"); }} />}
       {output.result && <>
         {output.result.note && <p className="text-sm text-[var(--desc)]">{output.result.note}</p>}
         <audio ref={mediaPlayerRef} controls className="w-full" src={outputUrl} aria-label="Looped audio" />
@@ -477,15 +510,15 @@ export function ToneGenerator() {
       <Field label="Waveform"><select className="input w-full" value={shape} onChange={(e) => { output.reset(); setShape(e.target.value as WaveShape); }}>
         <option value="sine">Sine</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="sawtooth">Sawtooth</option>
       </select></Field>
-      <Field label="Frequency (20–20000 Hz)"><input className="input w-full" type="number" min="20" max="20000" step="any" value={frequency}
+      <Field label="Frequency (20–20000 Hz)"><GuidedInput className="input w-full" type="number" min="20" max="20000" step="any" value={frequency}
         onChange={(e) => { output.reset(); setFrequency(e.target.value); }} /></Field>
-      <Field label="Duration (s, max 60)"><input className="input w-full" type="number" min="0.1" max="60" step="any" value={duration}
+      <Field label="Duration (s, max 60)"><GuidedInput className="input w-full" type="number" min="0.1" max="60" step="any" value={duration}
         onChange={(e) => { output.reset(); setDuration(e.target.value); }} /></Field>
-      <Field label="Amplitude (0–0.5)"><input className="input w-full" type="number" min="0.01" max="0.5" step="0.01" value={amplitude}
+      <Field label="Amplitude (0–0.5)"><GuidedInput className="input w-full" type="number" min="0.01" max="0.5" step="0.01" value={amplitude}
         onChange={(e) => { output.reset(); setAmplitude(e.target.value); }} /></Field>
-      <Field label="Fade in (s)"><input className="input w-full" type="number" min="0" step="0.01" value={fadeIn}
+      <Field label="Fade in (s)"><GuidedInput className="input w-full" type="number" min="0" step="0.01" value={fadeIn}
         onChange={(e) => { output.reset(); setFadeIn(e.target.value); }} /></Field>
-      <Field label="Fade out (s)"><input className="input w-full" type="number" min="0" step="0.01" value={fadeOut}
+      <Field label="Fade out (s)"><GuidedInput className="input w-full" type="number" min="0" step="0.01" error={Number(fadeIn) + Number(fadeOut) > Number(duration) ? "Combined fades must fit within the tone." : ""} value={fadeOut}
         onChange={(e) => { output.reset(); setFadeOut(e.target.value); }} /></Field>
       <Field label="Sample rate"><select className="input w-full" value={rate} onChange={(e) => { output.reset(); setRate(e.target.value); }}>
         {[8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000].map((r) => <option key={r} value={r}>{r.toLocaleString()} Hz</option>)}

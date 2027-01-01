@@ -1,5 +1,8 @@
 "use client";
 
+import { useLatestRead } from "./pdf-guidance";
+import { InputGuidance } from "./media-guidance";
+
 import { useState, useCallback, useEffect } from "react";
 import { loadJSZip } from "@/lib/lazy-deps";
 import { UploadZone } from "@/components/upload-zone";
@@ -22,6 +25,7 @@ export function PdfToPngTool() {
   const [rendering, setRendering] = useState(false);
   const { progress, result, setResult, busy, run, reset } = useProcessor();
 
+  const begin = useLatestRead();
   const addFile = useCallback(async (fs: File[]) => {
     const f = fs.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("⚠ Please drop a PDF file."); return; }
@@ -29,7 +33,9 @@ export function PdfToPngTool() {
     setResult(null);
     setNumPages(0);
     setSelected(new Set());
+    const current = begin();
     const pf: PdfFile = { id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() };
+    if (!current()) return;
     setFile(pf);
     // read page count up-front so the picker is ready
     try {
@@ -37,14 +43,16 @@ export function PdfToPngTool() {
       ensurePdfWorker();
       const pdf = await loadPdfDocument(new Uint8Array(pf.buf.slice(0)));
       try {
+        if (!current()) return;
         setNumPages(pdf.numPages);
         setSelected(new Set(Array.from({ length: pdf.numPages }, (_, i) => i + 1)));
       } finally { await pdf.destroy(); }
     } catch {
+      if (!current()) return;
       toast("⚠ Could not read that PDF — it may be corrupted or password-protected.");
       setFile(null);
     }
-  }, [setResult]);
+  }, [begin, setResult]);
 
   useEffect(() => () => { pages?.forEach((p) => URL.revokeObjectURL(p.url)); }, [pages]);
 
@@ -162,6 +170,8 @@ export function PdfToPngTool() {
                 </button>
               ))}
             </div>
+            {!selected.size && <InputGuidance>Select at least one page to convert.</InputGuidance>}
+            <InputGuidance>At this scale, a standard PDF inch renders as {Number(scale) * 72} pixels. Lower the scale to use less memory.</InputGuidance>
             <p className="text-xs text-[var(--muted)]">Larger PDFs take longer — pages are rendered one at a time.</p>
           </div>
         </div>

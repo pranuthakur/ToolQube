@@ -1,5 +1,7 @@
 "use client";
 
+import { ImageFacts } from "./image-guidance";
+
 import { useImageProcessor } from "./use-image-processor";
 
 import { useState } from "react";
@@ -243,6 +245,7 @@ export function ImageHistogramTool() {
       preview={
         <div className="card space-y-2 p-4">
           <SectionLabel>Source</SectionLabel>
+          <ImageFacts img={img} />
           <img src={img.url} alt="Source" className="mx-auto max-h-48 rounded-lg object-contain" />
           {result && stats && (
             <p className="text-center text-xs text-[var(--muted)]">

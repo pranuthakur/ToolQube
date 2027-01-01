@@ -1,5 +1,7 @@
 "use client";
 
+import { JpegHint } from "./image-guidance";
+
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { ResultCard } from "@/components/result-card";
@@ -102,7 +104,7 @@ function useBlobUrl(blob: Blob | null) {
 }
 
 function FormatSelect({ value, onChange, label = "Output format" }: { value: OutFormat; onChange: (value: OutFormat) => void; label?: string }) {
-  return <label className="label-mono">{label}<select aria-label={label} className="input mt-1 block w-full" value={value} onChange={(event) => onChange(event.target.value as OutFormat)}>{FORMATS.map((format) => <option key={format} value={format}>{format === "jpeg" ? "JPG" : format.toUpperCase()}</option>)}</select></label>;
+  return <div className="grid min-w-0 gap-1"><label className="label-mono">{label}<select aria-label={label} className="input mt-1 block w-full" value={value} onChange={(event) => onChange(event.target.value as OutFormat)}>{FORMATS.map((format) => <option key={format} value={format}>{format === "jpeg" ? "JPG" : format.toUpperCase()}</option>)}</select></label>{value === "jpeg" && <JpegHint />}</div>;
 }
 
 type Point = { x: number; y: number };

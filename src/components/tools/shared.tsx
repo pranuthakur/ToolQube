@@ -14,10 +14,10 @@ export interface PdfFile {
 
 export interface Progress { pct: number; msg: string }
 export interface Result { blob: Blob; name: string; meta: string; original?: File }
-
 export function useProcessor() {
   const [progress, setProgressState] = useState<Progress | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const setProgress = useCallback((pct: number, msg?: string) => {
@@ -27,20 +27,23 @@ export function useProcessor() {
   const run = useCallback(async (fn: (setP: (pct: number, msg?: string) => void) => Promise<void>) => {
     setBusy(true);
     setResult(null);
+    setError("");
     setProgressState({ pct: 0, msg: "Starting…" });
     try {
       await fn(setProgress);
     } catch (e) {
-      toast("⚠ " + (e instanceof Error ? e.message : "Something went wrong"));
+      const message = e instanceof Error ? e.message : "Something went wrong";
+      setError(message);
+      toast("⚠ " + message);
     } finally {
       setBusy(false);
       setProgressState(null);
     }
   }, [setProgress]);
 
-  const reset = useCallback(() => setResult(null), []);
+  const reset = useCallback(() => { setResult(null); setError(""); }, []);
 
-  return { progress, result, setResult, busy, run, reset, setProgress };
+  return { progress, result, setResult, busy, run, reset, setProgress, error };
 }
 
 export function PdfFileList({ files, onRemove, onMove }: {

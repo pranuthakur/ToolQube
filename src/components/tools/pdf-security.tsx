@@ -1,5 +1,7 @@
 "use client";
 
+import { GuidedInput, InputGuidance } from "./media-guidance";
+
 import { useRef, useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { Shell } from "./shell";
@@ -67,7 +69,8 @@ export function PdfEncryptTool() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <SectionLabel>User password (required to open)</SectionLabel>
-              <input type="password" disabled={busy} className="input w-full" value={userPw} onChange={(e) => { setResult(null); setUserPw(e.target.value); }} placeholder="At least 4 characters" aria-label="User password" autoComplete="off" />
+              <GuidedInput error={userPw && userPw.length < 4 ? "Use at least four characters." : ""} type="password" disabled={busy} className="input w-full" value={userPw} onChange={(e) => { setResult(null); setUserPw(e.target.value); }} placeholder="At least 4 characters" aria-label="User password" autoComplete="off" />
+              {!userPw && <InputGuidance>Enter at least four characters to encrypt this PDF.</InputGuidance>}
             </div>
             <div className="space-y-2">
               <SectionLabel>Owner password (optional — permissions)</SectionLabel>

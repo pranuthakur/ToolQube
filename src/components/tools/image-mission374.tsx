@@ -1,10 +1,16 @@
 "use client";
 
+import { ImageFacts } from "./image-guidance";
+
+import { InputGuidance, InlineValidationMessage } from "./media-guidance";
+
 import { useEffect, useRef, useState } from "react";
 import { UploadZone } from "@/components/upload-zone";
 import { ResultCard } from "@/components/result-card";
 import { toast } from "@/lib/toast";
 import { SectionLabel, useProcessor } from "./shared";
+
+import { useImageInfo, takeBitmap } from "./image-guidance";
 
 type ImageFile = { file: File; name: string };
 type Output = { blob: Blob; name: string; meta: string };
@@ -23,9 +29,8 @@ function decodeRaw(buffer: ArrayBuffer) {
 }
 
 async function readImage(file: File) {
-  const buffer = await file.arrayBuffer();
-  if (/\.tqrgba$/i.test(file.name)) return decodeRaw(buffer);
-  const bitmap = await createImageBitmap(file);
+  if (/\.tqrgba$/i.test(file.name)) return decodeRaw(await file.arrayBuffer());
+  const bitmap = await takeBitmap(file);
   let canvas: HTMLCanvasElement | null = null;
   try {
     if (!bitmap.width || !bitmap.height || bitmap.width * bitmap.height > MAX_IMAGE_PIXELS) throw new Error("Image processing is limited to 4 megapixels.");
@@ -67,6 +72,10 @@ function Image374Panel({ title, operation }: { title: string; operation: "gradie
   const release = () => { worker.current?.terminate(); worker.current = null; for (const url of urls.current) URL.revokeObjectURL(url); urls.current = []; };
   useEffect(() => () => release(), []);
   const clear = () => { release(); setFirst(null); setSecond(null); setOutputs([]); setPreviews([]); setStats(""); reset(); };
+  const aInfo = useImageInfo(first?.file), bInfo = useImageInfo(second?.file);
+  const issue = aInfo?.error || bInfo?.error || (operation === "align" && aInfo && bInfo
+    ? aInfo.w !== bInfo.w || aInfo.h !== bInfo.h ? "Both images must have the same width and height."
+      : 2 * aInfo.w * aInfo.h > MAX_IMAGE_PIXELS ? "Resize each image to at most 2 megapixels for alignment." : "" : "");
   const pick = (which: "first" | "second") => (files: File[]) => {
     const file = files[0]; if (!file) return;
     if (file.size > 30 * 1024 * 1024 || (which === "second" && operation !== "align")) { toast("Choose a supported image under 30 MB."); return; }
@@ -127,7 +136,11 @@ function Image374Panel({ title, operation }: { title: string; operation: "gradie
       <p className="text-sm text-[var(--muted)]">{operation === "gradient" ? "Generate and apply a grayscale linear or radial transparency mask without changing image dimensions." : operation === "alpha" ? "Convert explicit straight or premultiplied RGBA pixel representations locally. The TQRGBA1 file preserves exact selected pixel data." : "Align equal-sized images using a bounded translation search. Rotation, scaling, perspective and local deformation are unsupported."} Processing is capped at 4 megapixels and 20 seconds per worker.
       </p>
       {upload("first", first)}
+      {aInfo && aInfo.w > 0 && <ImageFacts img={aInfo} />}
       {operation === "align" && upload("second", second)}
+      {bInfo && bInfo.w > 0 && <ImageFacts img={bInfo} />}
+      {operation === "align" && (!first || !second) && <InputGuidance>Select two images with matching pixel dimensions.</InputGuidance>}
+      {issue && <InlineValidationMessage>{issue}</InlineValidationMessage>}
       {operation === "gradient" && <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Gradient shape<select aria-label="Gradient shape" className="input mt-1 w-full" value={mode} onChange={(event) => setMode(event.target.value)}><option value="linear">Linear</option><option value="radial">Radial</option></select></label>
         {mode === "linear" ? <label className="block text-sm">Direction angle: {angle}°<input aria-label="Direction angle" className="input mt-1 w-full" type="range" min="0" max="359" value={angle} onChange={(event) => setAngle(Number(event.target.value))} /></label> : <><label className="block text-sm">Center X: {centerX}%<input aria-label="Center X" className="input mt-1 w-full" type="range" min="0" max="100" value={centerX} onChange={(event) => setCenterX(Number(event.target.value))} /></label><label className="block text-sm">Center Y: {centerY}%<input aria-label="Center Y" className="input mt-1 w-full" type="range" min="0" max="100" value={centerY} onChange={(event) => setCenterY(Number(event.target.value))} /></label></>}
@@ -135,7 +148,7 @@ function Image374Panel({ title, operation }: { title: string; operation: "gradie
       </div>}
       {operation === "alpha" && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm">Input representation<select aria-label="Input representation" className="input mt-1 w-full" value={fromAlpha} onChange={(event) => setFromAlpha(event.target.value)}><option value="auto">Use file representation (image files are straight)</option><option value="straight">Straight alpha</option><option value="premultiplied">Premultiplied alpha</option></select></label><label className="block text-sm">Output representation<select aria-label="Output representation" className="input mt-1 w-full" value={toAlpha} onChange={(event) => setToAlpha(event.target.value)}><option value="straight">Straight alpha</option><option value="premultiplied">Premultiplied alpha</option></select></label><p className="text-xs text-[var(--muted)] sm:col-span-2">Image files decode to straight-alpha pixels in the browser. TQRGBA1 exports preserve the selected representation in raw bytes; preview PNGs convert to ordinary straight alpha.</p></div>}
       {operation === "align" && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm">Maximum automatic shift: {maxShift}px<input aria-label="Maximum automatic shift" className="input mt-1 w-full" type="range" min="0" max="128" value={maxShift} onChange={(event) => setMaxShift(Number(event.target.value))} /></label><label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" checked={manual} onChange={(event) => setManual(event.target.checked)} />Set manual translation</label>{manual && <><label className="block text-sm">Horizontal translation: {shiftX}px<input aria-label="Horizontal translation" className="input mt-1 w-full" type="range" min={-maxShift} max={maxShift} value={shiftX} onChange={(event) => setShiftX(Number(event.target.value))} /></label><label className="block text-sm">Vertical translation: {shiftY}px<input aria-label="Vertical translation" className="input mt-1 w-full" type="range" min={-maxShift} max={maxShift} value={shiftY} onChange={(event) => setShiftY(Number(event.target.value))} /></label></>}</div>}
-      <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-primary px-5 py-2.5 text-sm" disabled={!first || busy || (operation === "align" && !second)} onClick={process}>Process images</button><button type="button" className="btn btn-ghost px-4 py-2.5 text-sm" onClick={clear}>Reset</button></div>
+      <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-primary px-5 py-2.5 text-sm" disabled={!first || busy || !!issue || (operation === "align" && !second)} onClick={process}>Process images</button><button type="button" className="btn btn-ghost px-4 py-2.5 text-sm" onClick={clear}>Reset</button></div>
     </div>
     {progress && <div className="card p-4" aria-live="polite">{progress.msg}</div>}
     {!!previews.length && <div className="card space-y-3 p-4"><SectionLabel>Preview</SectionLabel><div className="grid gap-3 sm:grid-cols-2">{previews.map((src, index) => <figure key={`${src}-${index}`} className="space-y-2"><img src={src} alt={`${title} preview ${index + 1}`} className="max-h-[28rem] max-w-full rounded-lg object-contain"/><figcaption className="text-xs text-[var(--muted)]">{operation === "gradient" ? index === 0 ? "Generated mask" : "Mask applied to image alpha" : operation === "align" ? index === 0 ? "Overlay preview" : "Difference preview" : "Appearance preview"}</figcaption></figure>)}</div>{stats && <pre className="overflow-auto whitespace-pre-wrap text-xs" aria-label="Alignment measurements">{stats}</pre>}</div>}

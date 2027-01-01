@@ -1,5 +1,7 @@
 "use client";
 
+import { takeView, takePdf, PdfSummary, usePdfInfo, useLatestRead } from "./pdf-guidance";
+
 import { useState } from "react";
 import type { PDFDocument } from "pdf-lib";
 import { UploadZone } from "@/components/upload-zone";
@@ -15,11 +17,15 @@ const yieldUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function usePdfUpload() {
   const [file, setFile] = useState<PdfFile | null>(null);
+  const begin = useLatestRead();
   const add = async (files: File[]) => {
     const f = files.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     if (!f) { toast("Choose a PDF file."); return; }
     if (f.size > MAX_BYTES) { toast("PDF processing is limited to 100 MB per file."); return; }
-    setFile({ id: 1, name: f.name, size: f.size, buf: await f.arrayBuffer() });
+    const current = begin();
+    const buf = await f.arrayBuffer();
+    if (!current()) return;
+    setFile({ id: 1, name: f.name, size: f.size, buf });
   };
   return { file, add };
 }
@@ -33,7 +39,7 @@ function CsvTool({ mode }: { mode: PdfMode }) {
     if (!file) return;
     if (mode === "margin") {
       const { PDFDocument } = await import("pdf-lib");
-      const pdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false }), pages = pdf.getPages();
+      const pdf = await takePdf(file.buf, true), pages = pdf.getPages();
       if (!pages.length || pages.length > MAX_PAGES) throw new Error(`Margin adjustment supports 1–${MAX_PAGES} pages.`);
       for (let i = 0; i < pages.length; i++) {
         setP(12 + 75 * (i + 1) / pages.length, `Adding margin to page ${i + 1}/${pages.length}…`);
@@ -48,10 +54,10 @@ function CsvTool({ mode }: { mode: PdfMode }) {
     if (mode === "duplicates") {
       const { ensurePdfWorker, loadPdfDocument } = await import("@/lib/pdf-view");
       ensurePdfWorker();
-      doc = await loadPdfDocument(new Uint8Array(file.buf.slice(0)));
+      doc = await takeView(file.buf);
       pageCount = doc.numPages;
     } else {
-      sourcePdf = await PDFDocument.load(new Uint8Array(file.buf), { ignoreEncryption: false });
+      sourcePdf = await takePdf(file.buf, true);
       pageCount = sourcePdf.getPageCount();
     }
     if (pageCount > MAX_PAGES) { await doc?.destroy(); throw new Error(`Analysis is limited to ${MAX_PAGES} pages per PDF.`); }
@@ -136,8 +142,10 @@ function CsvTool({ mode }: { mode: PdfMode }) {
   });
   const headings: Record<PdfMode, string> = { margin: "Margin size", boxes: "Page boxes", duplicates: "Similarity threshold", fonts: "Font report", links: "Link report", annotations: "Annotation report" };
   const action: Record<PdfMode, string> = { margin: "Add margins", boxes: "Inspect page boxes", duplicates: "Find duplicate pages", fonts: "Inspect fonts", links: "Extract links", annotations: "Inspect annotations" };
-  const preview = file && <div className="card space-y-3 p-4"><p className="text-sm">PDF: <strong>{file.name}</strong> · {fmtSize(file.size)}</p>{rows.length > 0 && <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr>{Object.keys(rows[0]).map((h) => <th className="border-b border-[var(--line)] p-2" key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i}>{Object.values(row).map((v, j) => <td className="border-b border-[var(--line)] p-2" key={j}>{v}</td>)}</tr>)}</tbody></table>{result && <p className="text-xs text-[var(--muted)]">Previewing up to 20 rows; download the CSV for the complete report.</p>}</div>}</div>;
-  return <Shell upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={add} title={file ? "Replace PDF" : "Drop a PDF here"} subtitle={mode === "margin" ? "Adds equal space around page content while retaining vector content" : "Analyzes the PDF locally and exports a CSV report"} compact={!!file} />} preview={preview} options={file && <div className="card space-y-3 p-4"><SectionLabel>{headings[mode]}</SectionLabel>{mode === "margin" ? <SliderField label="Margin" value={margin} min={0} max={100} onChange={setMargin} display={`${margin} pt`} /> : mode === "duplicates" ? <SliderField label="Maximum thumbnail difference" value={threshold * 10} min={0} max={100} onChange={(v) => setThreshold(v / 10)} display={`${threshold.toFixed(1)}%`} /> : <p className="text-sm text-[var(--muted)]">{mode === "fonts" ? "Reports font resources referenced by extractable page text. PDF.js may not resolve every font family; embedded status is not inferred." : mode === "boxes" ? "Reports MediaBox, CropBox, BleedBox, TrimBox and ArtBox in PDF points." : mode === "links" ? "Extracts supported link annotations, URL actions and page destinations." : mode === "annotations" ? "Lists supported PDF.js annotations, including page, type and available text." : ""}</p>}</div>} action={{ label: action[mode], disabled: !file, busy, onClick: process }} progress={progress} result={result} onReset={() => { reset(); setRows([]); }} />;
+  const info = usePdfInfo(file?.buf, mode === "duplicates" ? "view" : "strict");
+  const limit = MAX_PAGES;
+  const preview = file && <div className="card space-y-3 p-4"><p className="text-sm">PDF: <strong>{file.name}</strong> · {fmtSize(file.size)}</p><PdfSummary info={info} limit={limit} />{rows.length > 0 && <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr>{Object.keys(rows[0]).map((h) => <th className="border-b border-[var(--line)] p-2" key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i}>{Object.values(row).map((v, j) => <td className="border-b border-[var(--line)] p-2" key={j}>{v}</td>)}</tr>)}</tbody></table>{result && <p className="text-xs text-[var(--muted)]">Previewing up to 20 rows; download the CSV for the complete report.</p>}</div>}</div>;
+  return <Shell upload={<UploadZone accept={PDF_ACCEPT} multiple={false} onFiles={add} title={file ? "Replace PDF" : "Drop a PDF here"} subtitle={mode === "margin" ? "Adds equal space around page content while retaining vector content" : "Analyzes the PDF locally and exports a CSV report"} compact={!!file} />} preview={preview} options={file && <div className="card space-y-3 p-4"><SectionLabel>{headings[mode]}</SectionLabel>{mode === "margin" ? <SliderField label="Margin" value={margin} min={0} max={100} onChange={setMargin} display={`${margin} pt`} /> : mode === "duplicates" ? <SliderField label="Maximum thumbnail difference" value={threshold * 10} min={0} max={100} onChange={(v) => setThreshold(v / 10)} display={`${threshold.toFixed(1)}%`} /> : <p className="text-sm text-[var(--muted)]">{mode === "fonts" ? "Reports font resources referenced by extractable page text. PDF.js may not resolve every font family; embedded status is not inferred." : mode === "boxes" ? "Reports MediaBox, CropBox, BleedBox, TrimBox and ArtBox in PDF points." : mode === "links" ? "Extracts supported link annotations, URL actions and page destinations." : mode === "annotations" ? "Lists supported PDF.js annotations, including page, type and available text." : ""}</p>}</div>} action={{ label: action[mode], disabled: !file || info.total > limit, busy, onClick: process }} progress={progress} result={result} onReset={() => { reset(); setRows([]); }} />;
 }
 
 export const PdfMarginAdjusterTool = () => <CsvTool mode="margin" />;
